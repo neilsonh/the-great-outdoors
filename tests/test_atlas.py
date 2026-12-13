@@ -66,14 +66,27 @@ class MapTests(unittest.TestCase):
         )
         self.assertEqual(self.by_name()["Watchman"]["booked"], 0.0)
 
-    def test_write_puts_every_place_into_one_page_and_counts_the_unmapped(self):
+    def test_location_borrowed_from_the_park_is_marked_approximate(self):
+        places = self.by_name()
+        self.assertTrue(places["Deer Creek Campground"]["approx"])
+        self.assertFalse(places["Watchman"]["approx"])
+
+    def test_each_place_carries_its_type(self):
+        self.assertEqual({p["type"] for p in atlas.rows(self.conn)}, {"campground"})
+
+    def test_write_puts_the_page_beside_its_data_and_counts_the_unmapped(self):
         folder = Path(tempfile.mkdtemp())
         self.assertEqual(atlas.write(self.conn, folder), {"mapped": 2, "unmapped": 1})
-        page = (folder / "index.html").read_text()
-        self.assertNotIn("__DATA__", page)
-        data = json.loads(page.split("const DATA = ", 1)[1].split(";\n", 1)[0])
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["data.js", "index.html", "map.css", "map.js"])
+        script = (folder / "data.js").read_text()
+        prefix = "window.GREAT_OUTDOORS = "
+        self.assertTrue(script.startswith(prefix))
+        data = json.loads(script[len(prefix) :].rstrip().removesuffix(";"))
         self.assertEqual(data["day"], DAY)
+        self.assertEqual(data["unmapped"], 1)
         self.assertEqual(len(data["places"]), 2)
+        self.assertIn("campground", data["types"])
+        self.assertIn('<script src="data.js"></script>', (folder / "index.html").read_text())
 
 
 if __name__ == "__main__":

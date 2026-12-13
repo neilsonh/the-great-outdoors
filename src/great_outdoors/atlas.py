@@ -6,10 +6,16 @@ from great_outdoors import popularity
 from great_outdoors.catalog import STATE_NAMES, title
 
 MIN_NIGHTS = 30
+PAGE = ("index.html", "map.css", "map.js")
+TYPES = {
+    "campground": {"one": "Campground", "many": "Campgrounds"},
+    "permit": {"one": "Permit", "many": "Permits"},
+}
 
 ROWS = """
     SELECT f.id, f.provider_id, pr.name AS provider, pr.booking_url, f.name, f.kind, f.state, f.url, f.sites,
            f.overnight, pl.name AS place, COALESCE(f.lat, pl.lat) AS lat, COALESCE(f.lon, pl.lon) AS lon,
+           f.lat IS NULL AS approx,
            p.available, p.reserved, p.booked_pct, p.weekend_booked_pct, p.weekend_available, p.weekend_reserved,
            p.cabins_booked_pct
     FROM facilities f
@@ -24,11 +30,22 @@ ROWS = """
 def write(conn, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    places = rows(conn)
-    data = {"day": popularity.latest_day(conn), "states": STATE_NAMES, "places": places}
-    page = files("great_outdoors").joinpath("data/map.html").read_text()
-    (folder / "index.html").write_text(page.replace("__DATA__", json.dumps(data, separators=(",", ":"))))
-    return {"mapped": len(places), "unmapped": unmapped(conn)}
+    data = dataset(conn)
+    page = files("great_outdoors").joinpath("data/map")
+    for name in PAGE:
+        (folder / name).write_text(page.joinpath(name).read_text())
+    (folder / "data.js").write_text(f"window.GREAT_OUTDOORS = {json.dumps(data, separators=(',', ':'))};\n")
+    return {"mapped": len(data["places"]), "unmapped": data["unmapped"]}
+
+
+def dataset(conn):
+    return {
+        "day": popularity.latest_day(conn),
+        "states": STATE_NAMES,
+        "types": TYPES,
+        "unmapped": unmapped(conn),
+        "places": rows(conn),
+    }
 
 
 def rows(conn):
@@ -41,10 +58,11 @@ def place(r):
         "id": r["id"],
         "name": r["name"],
         "park": r["place"] if r["place"] and r["place"] != r["name"] else None,
-        "kind": r["kind"],
+        "type": r["kind"],
         "state": r["state"],
         "lat": round(r["lat"], 5),
         "lon": round(r["lon"], 5),
+        "approx": bool(r["approx"]),
         "url": r["url"] or r["booking_url"],
         "site": title(r["provider_id"], r["provider"]),
         "federal": r["provider_id"] == "recgov",

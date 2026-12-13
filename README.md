@@ -71,7 +71,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 
 ## Map
 
-`great-outdoors map` writes one page, `~/.great-outdoors/map/index.html`, with every campground and permit on a map, coloured by how booked up the next two months are. Filter by federal or state, state, and how hard it is to get. Click a place for its booking link.
+`great-outdoors map` writes the map to `~/.great-outdoors/map/`: open `index.html`. Every campground and permit is on it, coloured by how booked up the next two months are. Filter by federal or state, type, state and how hard it is to get; click a place for its booking link. The address bar keeps the view, so a link opens the same map. The page (`src/great_outdoors/data/map/`) reads its places from `data.js`, which `map` rewrites from the database.
 
 ## How it's organized
 
