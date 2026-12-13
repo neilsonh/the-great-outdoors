@@ -63,12 +63,17 @@ class TransportTests(unittest.TestCase):
             transport.request("https://x.test", headers={"Accept": "a"}, timeout=7)
             transport.request("https://x.test", "{}")
             transport.request("https://x.test", b"a=1", headers={"Content-Type": "application/x-www-form-urlencoded"})
+            transport.request(
+                "https://x.test", {"view": "parkwide", "d": "1/2"}, headers={"Accept": "application/json"}
+            )
         finally:
             transport._plain_session = real
         self.assertEqual(sent[0], ("GET", {"headers": {"Accept": "a"}, "timeout": 7}))
         self.assertEqual(sent[1][1]["data"], b"{}")
         self.assertEqual(sent[1][1]["headers"]["Content-Type"], "application/json")
         self.assertEqual(sent[2][1]["headers"]["Content-Type"], "application/x-www-form-urlencoded")
+        self.assertEqual(sent[3][1]["data"], b"view=parkwide&d=1%2F2")
+        self.assertEqual(sent[3][1]["headers"]["Content-Type"], "application/x-www-form-urlencoded")
 
     def test_plain_request_is_chrome_on_a_mac(self):
         seen = []

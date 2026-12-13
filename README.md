@@ -59,7 +59,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | Rhode Island | [reserveamerica.com](https://www.reserveamerica.com/) | ReserveAmerica | not yet |
 | [South Carolina](parks/south-carolina.md) | [South Carolina State Parks](https://reserve.southcarolinaparks.com) | Own site | [`southcarolina.py`](src/great_outdoors/collectors/state/southcarolina.py) |
 | [South Dakota](parks/south-dakota.md) | [South Dakota State Parks](https://reservations.gooutdoorssouthdakota.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
-| Tennessee | [reserve.tnstateparks.com](https://reserve.tnstateparks.com/) | Own site | not yet |
+| [Tennessee](parks/tennessee.md) | [Tennessee State Parks](https://reserve.tnstateparks.com) | Own site | [`tennessee.py`](src/great_outdoors/collectors/state/tennessee.py) |
 | [Texas](parks/texas.md) | [Texas State Parks](https://texasstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | Vermont | [vtstateparks-visit.com](https://vtstateparks-visit.com/) | ReserveAmerica | not yet |

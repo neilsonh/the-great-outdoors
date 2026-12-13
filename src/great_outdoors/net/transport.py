@@ -1,5 +1,6 @@
 import atexit
 import threading
+from urllib.parse import urlencode
 
 from great_outdoors import config
 from great_outdoors.net.challenge import cloudflare_challenge
@@ -80,9 +81,13 @@ def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=F
         elif body is None:
             page = _plain_session(timeout).get(url, headers=headers or {}, timeout=timeout)
         else:
-            data = body.encode("utf-8") if isinstance(body, str) else body
+            form = isinstance(body, dict)
+            data = urlencode(body) if form else body
+            sent = {"Content-Type": "application/json", **(headers or {})}
+            if form:
+                sent["Content-Type"] = "application/x-www-form-urlencoded"
             page = _plain_session(timeout).post(
-                url, data=data, timeout=timeout, headers={"Content-Type": "application/json", **(headers or {})}
+                url, data=data.encode("utf-8") if isinstance(data, str) else data, timeout=timeout, headers=sent
             )
         return page.status, page.body
     except (ImportError, TypeError, AttributeError):

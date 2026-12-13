@@ -71,13 +71,14 @@ def parse_grid(page, start):
         if not cells or not cells[0].has_class("site"):
             continue
         site = cells[0].attrib
+        name = " ".join((site.get("data-description") or "").split())
         for i, cell in enumerate(cells[1 : len(days) + 1]):
             kind = (cell.attrib.get("class") or "").split()
             raw = kind[0] if kind else ""
             nights.append(
                 {
-                    "unit": site.get("data-uniqueid") or site.get("data-pikey"),
-                    "name": " ".join((site.get("data-description") or "").split()),
+                    "unit": site.get("data-uniqueid") or site.get("data-pikey") or site.get("data-site") or name,
+                    "name": name,
                     "loop": None,
                     "night": (start + timedelta(days=i)).isoformat(),
                     "status": STATUS.get(raw, "unknown"),
