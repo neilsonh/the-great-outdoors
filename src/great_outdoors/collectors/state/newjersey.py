@@ -41,13 +41,13 @@ def site_types(site):
     return [t["Name"] for t in site.get("SiteTypes") or []]
 
 
-def overnight(site):
+def stays_overnight(site):
     types = site_types(site)
     return bool(types) and not set(types) <= DAY_USE
 
 
 def parse_sites(page):
-    return [s for s in script_value(page, "siteIcons") or [] if overnight(s)]
+    return [s for s in script_value(page, "siteIcons") or [] if stays_overnight(s)]
 
 
 def token(page):
