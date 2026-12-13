@@ -69,6 +69,10 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Wisconsin](parks/wisconsin.md) | [Wisconsin State Parks](https://wisconsin.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | [Wyoming](parks/wyoming.md) | [Wyoming State Parks](https://reserve.wyoming.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 
+## Map
+
+`great-outdoors map` writes one page, `~/.great-outdoors/map/index.html`, with every campground and permit on a map, coloured by how booked up the next two months are. Filter by federal or state, state, and how hard it is to get. Click a place for its booking link.
+
 ## How it's organized
 
 ```

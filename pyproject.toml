@@ -18,7 +18,7 @@ great-outdoors = "great_outdoors.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-great_outdoors = ["data/*.json"]
+great_outdoors = ["data/*.json", "data/*.html"]
 
 [tool.ruff]
 line-length = 120
