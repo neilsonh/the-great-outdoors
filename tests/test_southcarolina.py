@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 
 from great_outdoors import fetch
-from great_outdoors.collectors import southcarolina as sc
+from great_outdoors.collectors.state import southcarolina as sc
 from tests.helpers import FIXTURES, setup_db
 
 

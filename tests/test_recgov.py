@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from great_outdoors import popularity
-from great_outdoors.collectors import recgov
+from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import connect, save_night_counts, upsert_facility
 from tests.helpers import AT, TODAY, camp_payload, search_payload, setup_db
 

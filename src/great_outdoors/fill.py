@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from great_outdoors import popularity, schedule
-from great_outdoors.collectors import recgov
+from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import now, parse_stamp
 
 HOT_COUNT = 300

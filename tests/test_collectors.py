@@ -1,7 +1,8 @@
 import unittest
 
 from great_outdoors.cli import lanes
-from great_outdoors.collectors import COLLECTORS, for_provider, reserveamerica, usedirect
+from great_outdoors.collectors import COLLECTORS, for_provider
+from great_outdoors.collectors.state import reserveamerica, usedirect
 
 
 class CollectorContractTests(unittest.TestCase):

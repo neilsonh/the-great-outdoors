@@ -1,7 +1,8 @@
 import random
 from datetime import timedelta
 
-from great_outdoors.collectors import COLLECTORS, reserveamerica
+from great_outdoors.collectors import COLLECTORS
+from great_outdoors.collectors.state import reserveamerica
 from great_outdoors.db import parse_stamp, stamp
 from great_outdoors.fetch import group
 

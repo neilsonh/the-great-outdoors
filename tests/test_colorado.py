@@ -3,7 +3,7 @@ import unittest.mock
 from collections import Counter
 from datetime import date
 
-from great_outdoors.collectors import colorado as co
+from great_outdoors.collectors.state import colorado as co
 from tests.helpers import FIXTURES
 
 

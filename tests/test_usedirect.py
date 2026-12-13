@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import timedelta
 
 from great_outdoors import collect, fill
-from great_outdoors.collectors import usedirect
+from great_outdoors.collectors.state import usedirect
 from great_outdoors.db import now, upsert_facility, upsert_provider
 from great_outdoors.schedule import ensure_plan
 from tests.helpers import AT, TODAY, setup_db

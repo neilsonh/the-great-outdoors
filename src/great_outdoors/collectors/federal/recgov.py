@@ -31,7 +31,7 @@ SEARCH_NIGHT = (
 RIDB_DOWNLOADS = "https://ridb.recreation.gov/downloads/"
 RIDB_FULL_EXPORT = RIDB_DOWNLOADS + "RIDBFullExport_V1_CSV.zip"
 RIDB_RESERVATIONS = RIDB_DOWNLOADS + "reservations{year}.zip"
-FAMOUS = Path(__file__).resolve().parents[1] / "data" / "famous.json"
+FAMOUS = Path(__file__).resolve().parents[2] / "data" / "famous.json"
 SEARCH_PAGE = 500
 
 CAMP_STATUS = {

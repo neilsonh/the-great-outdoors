@@ -5,7 +5,8 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-from great_outdoors.collectors import for_provider, recgov
+from great_outdoors.collectors import for_provider
+from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import apply_snapshot, connect, is_watched, now, save_night_counts
 from great_outdoors.fetch import (
     DELAY,

@@ -2,7 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from great_outdoors.collectors import recgov
+from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import apply_snapshot, connect, save_night_counts, upsert_provider
 
 AT = "2026-12-08T12:00:00Z"

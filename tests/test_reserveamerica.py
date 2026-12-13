@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 
 from great_outdoors import fetch
-from great_outdoors.collectors import reserveamerica as ra
+from great_outdoors.collectors.state import reserveamerica as ra
 from great_outdoors.db import save_night_counts, upsert_facility, upsert_provider
 from great_outdoors.names import state_code
 from great_outdoors.schedule import ensure_plan
