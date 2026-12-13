@@ -23,7 +23,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Arizona](parks/arizona.md) | [Arizona State Parks](https://ArizonaStateParks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | Arkansas | [reserve.arkansasstateparks.com](https://reserve.arkansasstateparks.com/) | Itinio | not yet |
 | [California](parks/california.md) | [ReserveCalifornia](https://www.reservecalifornia.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Colorado](parks/colorado.md) | [Colorado Parks and Wildlife](https://www.cpwshop.com) | Aspira | [`colorado.py`](src/great_outdoors/collectors/state/colorado.py) |
+| [Colorado](parks/colorado.md) | [Colorado Parks and Wildlife](https://www.cpwshop.com) | Own site | [`colorado.py`](src/great_outdoors/collectors/state/colorado.py) |
 | Connecticut | [connecticutstateparks.reserveamerica.com](https://connecticutstateparks.reserveamerica.com/) | ReserveAmerica | not yet |
 | Delaware | [delawarestateparks.reserveamerica.com](https://delawarestateparks.reserveamerica.com/) | ReserveAmerica | not yet |
 | [Florida](parks/florida.md) | [Florida State Parks](https://www.reserve.floridastateparks.org) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
