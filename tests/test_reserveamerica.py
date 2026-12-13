@@ -51,6 +51,21 @@ class ReserveAmericaTests(unittest.TestCase):
         self.assertEqual({n["unit"] for n in nights}, {"100", "125"})
         self.assertEqual(len(nights), 2 * 31)
 
+    def test_a_park_opened_for_the_first_time_is_asked_again_when_it_shows_today(self):
+        conn = setup_db()
+        upsert_provider(conn, "reserveamerica:UT", "Utah", "reserveamerica", "https://ut.test")
+        provider = conn.execute("SELECT * FROM providers WHERE id='reserveamerica:UT'").fetchone()
+        urls = []
+
+        def fetcher(c, source, url, body, browser=False):
+            urls.append(url)
+            start = 8 if len(urls) == 1 else int(url.split("calarvdate=")[1][3:5])
+            return ra_calendar(start, 1, [ra_row("100", "S1", "Loop", "r" * 14)])
+
+        nights, pages = ra.fetch_month(conn, provider, {"ext_id": "343061"}, "2027-01", TODAY, fetcher)
+        self.assertEqual((urls[0], len(pages)), (urls[1], 3))
+        self.assertEqual(len(nights), 31)
+
     def test_past_the_booking_window_one_page_is_enough(self):
         conn = setup_db()
         upsert_provider(conn, "reserveamerica:OR", "Oregon", "reserveamerica", "https://or.test")

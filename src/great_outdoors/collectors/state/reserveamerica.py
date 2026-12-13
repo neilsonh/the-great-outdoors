@@ -143,9 +143,13 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
         while sites is None or idx < sites:
             url = calendar_url(provider["base_url"], code, facility["ext_id"], start, idx)
             page = fetcher(conn, provider["id"], url, None, browser=True)
+            try:
+                found = parse_calendar(page, start)
+            except WrongDates:
+                page = fetcher(conn, provider["id"], url, None, browser=True)
+                found = parse_calendar(page, start)
             pages.append(page)
             sites = total(page, "resulttotal_dr_top")
-            found = parse_calendar(page, start)
             if idx == 0 and found and (start - today).days > EDGE_DAYS and all(n["raw"].lower() == "x" for n in found):
                 nights += [n | {"status": "not_released"} for n in found if n["night"].startswith(month)]
                 unique = {(n["unit"], n["night"]): n for n in nights}
