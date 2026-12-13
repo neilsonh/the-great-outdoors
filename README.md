@@ -1,6 +1,6 @@
 # The Great Outdoors
 
-Which campgrounds in the US are hardest to get, and how fast do they fill up?
+Which campgrounds, cabins and permits in the US are hardest to get? Every one is checked the same way: how booked up the next two months are, read once a week.
 
 This collects campsite availability every day from Recreation.gov and state park booking sites, for about 8,000 campgrounds, and ranks them by how booked they are.
 

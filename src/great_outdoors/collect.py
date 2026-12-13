@@ -6,7 +6,6 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from great_outdoors.collectors import for_provider
-from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import apply_snapshot, connect, is_watched, now, save_night_counts
 from great_outdoors.fetch import (
     DELAY,
@@ -53,7 +52,6 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
             "unknown": Counter(),
             "status": "complete",
             "note": None,
-            "search_failed": set(),
         }
     conn.commit()
     active = list(lanes)
@@ -63,34 +61,18 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
             lane = lanes[pid]
             background_ok = not paused_until(conn, pid)
             task = next_task(conn, pid, now(), background=background_ok)
-            night = None
-            if background_ok and pid == recgov.API and not (task and task["watched"]):
-                night = recgov.next_night(conn, today, lane["search_failed"])
-            if not task and not night:
+            if not task:
                 if not background_ok:
                     lane["status"] = "paused"
                 active.remove(pid)
                 continue
             errors_before = lane["counts"]["errors"]
             try:
-                if night:
-                    try:
-                        lane["counts"]["requests"] += recgov.search_night(
-                            conn,
-                            night,
-                            lambda url: fetcher(conn, pid, url, None),  # noqa: B023 (called right away)
-                        )
-                        lane["counts"]["search_nights"] += 1
-                    except (IOError, ValueError) as e:
-                        lane["search_failed"].add(night)
-                        lane["counts"]["errors"] += 1
-                        lane["note"] = f"search {night}: {type(e).__name__}: {str(e)[:150]}"
-                else:
-                    facility = conn.execute("SELECT * FROM facilities WHERE id=?", (task["facility_id"],)).fetchone()
-                    f = fetcher
-                    if task["watched"]:
-                        f = lambda c, source, url, body, **kw: fetcher(c, source, url, body, watch=True, **kw)  # noqa: E731
-                    step(conn, lane["provider"], facility, task, today, lane["counts"], lane["unknown"], f)
+                facility = conn.execute("SELECT * FROM facilities WHERE id=?", (task["facility_id"],)).fetchone()
+                f = fetcher
+                if task["watched"]:
+                    f = lambda c, source, url, body, **kw: fetcher(c, source, url, body, watch=True, **kw)  # noqa: E731
+                step(conn, lane["provider"], facility, task, today, lane["counts"], lane["unknown"], f)
             except Blocked as e:
                 lane["status"], lane["note"] = "blocked", str(e)
                 for other in active:
@@ -101,7 +83,7 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
             except Exception as e:
                 lane["status"], lane["note"] = "failed", f"{type(e).__name__}: {e}"
                 lane["counts"]["errors"] += 1
-                if task and not night:
+                if task:
                     mark_fetched(conn, task["facility_id"], task["month"], "retry", now(), task["last_hash"], pid)
                     conn.commit()
             errors_in_row = errors_in_row + 1 if lane["counts"]["errors"] > errors_before else 0
@@ -206,21 +188,13 @@ def month_kind(conn, facility, month, watched):
     if facility["overnight"] == 0 and not watched:
         return "day_use"
     row = conn.execute(
-        "SELECT SUM(available + reserved + walk_up) AS bookable, SUM(not_released) AS nyr"
+        "SELECT SUM(available + reserved + walk_up + not_released) AS bookable"
         " FROM night_counts WHERE facility_id=? AND night LIKE ?",
         (facility["id"], f"{month}%"),
     ).fetchone()
-    if row["nyr"] and row["bookable"]:
-        return "edge"
-    if row["nyr"]:
-        return "unreleased"
     if not row["bookable"] and not watched:
         return "empty"
-    if facility["kind"] == "permit":
-        return "permit" if facility["tier"] == "famous" else "permit_broad"
-    if facility["tier"] == "famous":
-        return "hot"
-    return "broad"
+    return "weekly"
 
 
 def load(conn, provider, facility, month, today, fetcher, counts):

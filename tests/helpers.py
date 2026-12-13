@@ -2,7 +2,6 @@ import json
 from datetime import date
 from pathlib import Path
 
-from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import apply_snapshot, connect, save_night_counts, upsert_provider
 
 AT = "2026-12-08T12:00:00Z"
@@ -35,24 +34,6 @@ def setup_db():
     upsert_provider(conn, "recgov", "Recreation.gov", "recgov")
     upsert_provider(conn, "usedirect:X", "X", "usedirect", "https://x.test/")
     return conn
-
-
-def search_payload(rows, full=False):
-    results = [
-        {
-            "entity_id": ext,
-            "entity_type": "campground",
-            "campsites_count": str(sites),
-            "availability_counts": {"available": n},
-        }
-        for ext, n, sites in rows
-    ]
-    results += (
-        [{"entity_id": f"x{i}", "entity_type": "campground"} for i in range(recgov.SEARCH_PAGE - len(rows))]
-        if full
-        else []
-    )
-    return json.dumps({"results": results})
 
 
 def ra_row(site_id, label, loop, letters):

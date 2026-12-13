@@ -109,7 +109,7 @@ def tick(conn, seconds, sources="all"):
         f"{sources} tick done: pruned {pruned} past nights; derived {derived}; "
         + (
             "; ".join(
-                f"{r['source']} {r['status']} req={r.get('requests', 0)} nights={r.get('search_nights', 0)}"
+                f"{r['source']} {r['status']} req={r.get('requests', 0)}"
                 f" same={r.get('unchanged', 0)} changes={r.get('changes', 0)} err={r.get('errors', 0)}"
                 for r in busy
             )
@@ -152,21 +152,11 @@ def inventory(conn, which, only=None):
             log(f"{name} inventory failed: {type(e).__name__}: {e}")
         finally:
             lock.close()
-        if name == recgov.API:
-            from great_outdoors import rank
-
-            rank.hot(conn, popularity_day(conn))
     from great_outdoors import places
 
     log(f"states, test entries and coordinates: {places.fill_missing_states(conn)}")
     checks.report(conn, log)
     return 0
-
-
-def popularity_day(conn):
-    from great_outdoors import popularity
-
-    return popularity.latest_day(conn) or date.today().isoformat()
 
 
 def log(msg):

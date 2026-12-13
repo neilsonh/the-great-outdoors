@@ -129,12 +129,12 @@ class CollectStepTests(unittest.TestCase):
         self.run_step(lambda *a: text)
         self.assertGreater(self.conn.execute("SELECT checked_at FROM night_counts").fetchone()[0], "2026-12")
 
-    def test_a_month_with_nothing_released_waits_two_weeks_not_one(self):
+    def test_a_month_with_nothing_released_is_read_again_within_eight_days(self):
         self.run_step(lambda *a: camp_payload({"1": {"2027-01-20": "NYR"}}))
         due = self.conn.execute(
             "SELECT next_due FROM fetch_plan WHERE facility_id=? AND month='2027-01'", (self.fid,)
         ).fetchone()[0]
-        self.assertGreater(due, (datetime.now(timezone.utc) + timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.assertLess(due, (datetime.now(timezone.utc) + timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
     def test_a_failed_month_is_retried_within_hours(self):
         def broken(*a):

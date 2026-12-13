@@ -6,38 +6,14 @@ from great_outdoors.collectors.state import reserveamerica
 from great_outdoors.db import parse_stamp, stamp
 from great_outdoors.fetch import group
 
-MONTHS_AHEAD = 12
 LOOKAHEAD_DAYS = 60
 
 WATCH_MIN_SECONDS = 60
 
-INTERVALS = {
-    "recgov": {
-        "hot": 72,
-        "permit": 24,
-        "edge": 168,
-        "broad": 168,
-        "empty": 336,
-        "unreleased": 336,
-        "retry": 6,
-        "day_use": 720,
-        "permit_broad": 168,
-    },
-    "other": {
-        "hot": 24,
-        "permit": 24,
-        "edge": 168,
-        "broad": 168,
-        "empty": 336,
-        "unreleased": 168,
-        "retry": 6,
-        "day_use": 720,
-        "permit_broad": 168,
-    },
-}
+INTERVALS = {"weekly": 168, "empty": 336, "retry": 6, "day_use": 720}
 
 
-def months(today, ahead=MONTHS_AHEAD):
+def months(today, ahead=12):
     out, y, m = [], today.year, today.month
     for _ in range(ahead + 1):
         out.append(f"{y:04d}-{m:02d}")
@@ -50,9 +26,8 @@ def lookahead_months(today, days=LOOKAHEAD_DAYS):
     return [m for m in months(today) if m <= last]
 
 
-def interval_hours(kind, provider_id="recgov"):
-    table = INTERVALS["recgov" if provider_id == "recgov" else "other"]
-    return table.get(kind, table["broad"])
+def interval_hours(kind, provider_id=None):
+    return INTERVALS.get(kind, INTERVALS["weekly"])
 
 
 def ensure_plan(conn, today, at):
@@ -64,7 +39,7 @@ def ensure_plan(conn, today, at):
     )
     for table, column in (("fetch_plan", "month"), ("night_counts", "substr(night, 1, 7)")):
         conn.execute(
-            f"DELETE FROM {table} WHERE {column} > ? AND facility_id IN (SELECT id FROM facilities WHERE tier != 'famous')"
+            f"DELETE FROM {table} WHERE {column} > ?"
             " AND facility_id NOT IN (SELECT facility_id FROM watches WHERE active = 1)",
             (near[-1],),
         )
@@ -86,10 +61,8 @@ def ensure_plan(conn, today, at):
         ra_args = [x for pid, beyond in ra.items() for x in (pid, month, beyond)]
         conn.execute(
             "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
-            " SELECT id, ?, ? FROM facilities WHERE active=1 AND tier != 'off'"
-            + ("" if month in near else " AND tier = 'famous'")
-            + ra_sql,
-            (month, at, *ra_args),
+            " SELECT id, ?, ? FROM facilities WHERE active=1 AND tier != 'off' AND ? <= ?" + ra_sql,
+            (month, at, month, near[-1], *ra_args),
         )
         conn.execute(
             "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
@@ -136,7 +109,7 @@ def next_task(conn, provider_id, at, background=True):
         "SELECT p.facility_id, p.month, p.last_fetched, p.last_hash FROM fetch_plan p"
         " JOIN facilities f ON f.id = p.facility_id"
         " WHERE f.provider_id=? AND f.active=1 AND f.tier != 'off' AND p.next_due <= ?"
-        " ORDER BY f.tier='famous' DESC, p.next_due, p.month LIMIT 1",
+        " ORDER BY p.next_due, p.month LIMIT 1",
         (provider_id, at),
     ).fetchone()
     return dict(row) | {"watched": False} if row else None

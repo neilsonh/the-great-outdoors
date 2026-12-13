@@ -4,13 +4,12 @@ import os
 import unittest
 import unittest.mock
 import zipfile
-from datetime import timedelta
 from pathlib import Path
 
 from great_outdoors import popularity
 from great_outdoors.collectors.federal import recgov
 from great_outdoors.db import connect, save_night_counts, upsert_facility
-from tests.helpers import AT, TODAY, camp_payload, search_payload, setup_db
+from tests.helpers import AT, camp_payload, setup_db
 
 
 class RecgovParseTests(unittest.TestCase):
@@ -93,32 +92,13 @@ class PermitCountTests(unittest.TestCase):
         self.assertEqual(tuple(row), (10, 110))
 
 
-class RecgovSearchTests(unittest.TestCase):
+class RecgovNightTests(unittest.TestCase):
     def setUp(self):
         self.conn = setup_db()
         self.a = upsert_facility(self.conn, "recgov", "100", "campground", "camp", "A")
         self.b = upsert_facility(self.conn, "recgov", "200", "campground", "camp", "B")
 
-    def test_night_counts_replace_the_previous_search_and_page_until_short(self):
-        pages = [search_payload([("100", 3, 40)], full=True), search_payload([("200", 1, 10)])]
-        urls = []
-        n = recgov.search_night(self.conn, "2027-01-02", lambda url: (urls.append(url), pages[len(urls) - 1])[1])
-        self.assertEqual((n, "start=500" in urls[1]), (2, True))
-        got = dict(self.conn.execute("SELECT facility_id, open_sites FROM search_open").fetchall())
-        self.assertEqual(got, {self.a: 3, self.b: 1})
-        self.assertEqual(self.conn.execute("SELECT sites FROM facilities WHERE id=?", (self.a,)).fetchone()[0], 40)
-        recgov.search_night(self.conn, "2027-01-02", lambda url: search_payload([("100", 2, 40)]))
-        got = dict(self.conn.execute("SELECT facility_id, open_sites FROM search_open").fetchall())
-        self.assertEqual(got, {self.a: 2})
-
-    def test_near_nights_daily_far_nights_a_third_each_day(self):
-        nights = recgov.nights_due(TODAY)
-        self.assertEqual(nights[:60], [(TODAY + timedelta(days=i)).isoformat() for i in range(60)])
-        far = [n for n in nights if n >= (TODAY + timedelta(days=60)).isoformat()]
-        self.assertTrue(95 <= len(far) <= 110)
-        self.assertEqual(recgov.next_night(self.conn, TODAY), TODAY.isoformat())
-
-    def test_a_search_that_leaves_a_campground_out_does_not_make_it_look_booked(self):
+    def test_nights_split_into_open_booked_and_closed(self):
         night = "2027-01-02"
         save_night_counts(
             self.conn,
@@ -126,7 +106,6 @@ class RecgovSearchTests(unittest.TestCase):
             [{"night": night, "status": s} for s in ("available", "available", "reserved", "reserved", "closed")],
             AT,
         )
-        self.conn.execute("INSERT INTO search_nights VALUES (?, ?, 1)", (night, "2026-12-09T00:00:00Z"))
         got = popularity.nights(self.conn, self.a, "2027-01-01", "2027-01-05")[night]
         self.assertEqual(got, {"available": 2, "reserved": 2, "closed": 1})
 
@@ -194,7 +173,7 @@ class InventoryTests(unittest.TestCase):
         path = Path(os.environ["GREAT_OUTDOORS_DATA"]) / "ridb.zip"
         path.write_bytes(buf.getvalue())
         conn = connect(":memory:")
-        result = recgov.load_ridb(conn, path, {"recgov_permit": [234652]})
+        result = recgov.load_ridb(conn, path, {})
         self.assertEqual(result, {"facilities": 2, "places": 2, "units": 1})
         rows = {
             r["ext_id"]: dict(r)
@@ -206,5 +185,5 @@ class InventoryTests(unittest.TestCase):
         )
         self.assertEqual(
             (rows["234652"]["state"], rows["234652"]["tier"], rows["234652"]["url"]),
-            ("CA", "famous", "https://www.recreation.gov/permits/234652"),
+            ("CA", "broad", "https://www.recreation.gov/permits/234652"),
         )

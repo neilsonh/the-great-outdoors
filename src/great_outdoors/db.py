@@ -8,8 +8,8 @@ from great_outdoors.config import DATA
 DB_PATH = DATA / "campsites.db"
 
 STATUSES = ("available", "reserved", "not_released", "closed", "walk_up", "lottery", "unknown")
-KINDS = ("campground", "permit", "timed_entry", "tour")
-TIERS = ("famous", "broad", "off")
+KINDS = ("campground", "permit")
+TIERS = ("broad", "off")
 
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS providers (
@@ -138,17 +138,6 @@ CREATE TABLE IF NOT EXISTS night_counts (
     checked_at TEXT NOT NULL,
     PRIMARY KEY (facility_id, night)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS search_nights (
-    night TEXT PRIMARY KEY,
-    searched_at TEXT NOT NULL,
-    campgrounds INTEGER NOT NULL
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS search_open (
-    facility_id INTEGER NOT NULL REFERENCES facilities(id),
-    night TEXT NOT NULL,
-    open_sites INTEGER NOT NULL,
-    PRIMARY KEY (facility_id, night)
-) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -162,7 +151,6 @@ ADDED_COLUMNS = {
         "cabins_available INTEGER",
         "cabins_reserved INTEGER",
         "cabins_booked_pct REAL",
-        "release_booked_pct REAL",
     ),
 }
 
@@ -195,6 +183,10 @@ def connect(path=None):
         for column in columns:
             if column.split()[0] not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+    conn.execute("UPDATE facilities SET tier = 'broad' WHERE tier = 'famous'")
+    conn.execute("DROP TABLE IF EXISTS search_open")
+    conn.execute("DROP TABLE IF EXISTS search_nights")
+    conn.execute("DROP TABLE IF EXISTS fill_daily")
     return conn
 
 
@@ -303,8 +295,6 @@ def apply_snapshot(conn, facility_id, nights, seen_at, last_checked_at=None):
 def prune_past(conn, today):
     n = conn.execute("DELETE FROM availability WHERE night < ?", (today,)).rowcount
     conn.execute("DELETE FROM night_counts WHERE night < ?", (today,))
-    conn.execute("DELETE FROM search_open WHERE night < ?", (today,))
-    conn.execute("DELETE FROM search_nights WHERE night < ?", (today,))
     return n
 
 

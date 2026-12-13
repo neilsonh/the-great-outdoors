@@ -2,8 +2,6 @@ import re
 from datetime import date, timedelta
 
 WINDOW_DAYS = 60
-RELEASE_NIGHTS = 14
-MIN_RELEASE_BOOKABLE = 10
 MIN_BOOKABLE = 100
 MIN_WEEKEND_BOOKABLE = 30
 NOT_OVERNIGHT = re.compile(r"day use|picnic|shelter|pavilion|parking|boat|marina|launch|tour|ticket", re.I)
@@ -64,28 +62,6 @@ def snapshot(conn, day=None, window=WINDOW_DAYS):
     )
     conn.commit()
     return conn.execute("SELECT COUNT(*) FROM popularity_daily WHERE day=?", (day,)).fetchone()[0]
-
-
-def release(conn, day=None, nights=RELEASE_NIGHTS):
-    day = day or date.today().isoformat()
-    conn.execute(
-        """
-        UPDATE popularity_daily SET release_booked_pct = r.pct
-        FROM (SELECT nc.facility_id, 1.0 * SUM(nc.reserved) / SUM(nc.available + nc.reserved) AS pct
-              FROM night_counts nc
-              JOIN (SELECT facility_id, MAX(night) AS edge FROM night_counts
-                    WHERE available + reserved > 0 AND night >= :day GROUP BY facility_id) e
-                ON e.facility_id = nc.facility_id
-              JOIN facilities f ON f.id = nc.facility_id AND f.tier = 'famous'
-              WHERE nc.night > date(e.edge, :back) AND nc.night <= e.edge
-              GROUP BY nc.facility_id HAVING SUM(nc.available + nc.reserved) >= :least) r
-        WHERE popularity_daily.facility_id = r.facility_id AND popularity_daily.day = :day""",
-        {"day": day, "back": f"-{nights} days", "least": MIN_RELEASE_BOOKABLE},
-    )
-    conn.commit()
-    return conn.execute(
-        "SELECT COUNT(*) FROM popularity_daily WHERE day = ? AND release_booked_pct >= 0.95", (day,)
-    ).fetchone()[0]
 
 
 def nights(conn, facility_id, start, end):

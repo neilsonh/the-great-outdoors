@@ -82,13 +82,13 @@ class ReserveAmericaTests(unittest.TestCase):
     def test_months_past_the_booking_window_are_not_planned(self):
         conn = setup_db()
         upsert_provider(conn, "reserveamerica:OR", "Oregon", "reserveamerica", "https://or.test")
-        fid = upsert_facility(conn, "reserveamerica:OR", "402165", "campground", "camp", "South Beach", tier="famous")
+        fid = upsert_facility(conn, "reserveamerica:OR", "402165", "campground", "camp", "South Beach")
         save_night_counts(conn, fid, [{"night": "2027-09-01", "status": "closed"}], AT)
         ensure_plan(conn, TODAY, AT)
         planned = [
             r[0] for r in conn.execute("SELECT month FROM fetch_plan WHERE facility_id=? ORDER BY month", (fid,))
         ]
-        self.assertEqual((planned[0], planned[-1]), ("2026-12", "2027-07"))
+        self.assertEqual((planned[0], planned[-1]), ("2026-12", "2027-02"))
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM night_counts").fetchone()[0], 0)
 
     def test_directory_pages_into_parks_and_facilities(self):

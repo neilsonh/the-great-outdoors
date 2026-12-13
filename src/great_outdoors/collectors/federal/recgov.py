@@ -3,7 +3,6 @@ import csv
 import io
 import json
 import zipfile
-from datetime import date, timedelta
 from pathlib import Path
 
 from great_outdoors.config import DATA
@@ -23,16 +22,10 @@ PERMITINYO = (
 )
 CAMP_PAGE = BASE + "/camping/campgrounds/{id}"
 PERMIT_PAGE = BASE + "/permits/{id}"
-SEARCH_NIGHT = (
-    BASE + "/api/search?fq=entity_type%3Acampground&start_date={night}T00%3A00%3A00.000Z"
-    "&end_date={end}T00%3A00%3A00.000Z&include_unavailable=false&size={size}&start={start}"
-    "&exact=false"
-)
 RIDB_DOWNLOADS = "https://ridb.recreation.gov/downloads/"
 RIDB_FULL_EXPORT = RIDB_DOWNLOADS + "RIDBFullExport_V1_CSV.zip"
 RIDB_RESERVATIONS = RIDB_DOWNLOADS + "reservations{year}.zip"
-FAMOUS = Path(__file__).resolve().parents[2] / "data" / "famous.json"
-SEARCH_PAGE = 500
+PERMIT_ENDPOINTS = Path(__file__).resolve().parents[2] / "data" / "permit_endpoints.json"
 
 CAMP_STATUS = {
     "Available": "available",
@@ -151,80 +144,6 @@ def parse_permitinyo(data, month):
     return out
 
 
-DAILY_NIGHTS = 60
-HORIZON_NIGHTS = 365
-ROTATE = 3
-
-
-def search_url(night, start=0):
-    end = (date.fromisoformat(night) + timedelta(days=1)).isoformat()
-    return SEARCH_NIGHT.format(night=night, end=end, size=SEARCH_PAGE, start=start)
-
-
-def nights_due(today):
-    out = []
-    for i in range(HORIZON_NIGHTS):
-        night = today + timedelta(days=i)
-        if i < DAILY_NIGHTS or night.toordinal() % ROTATE == today.toordinal() % ROTATE:
-            out.append(night.isoformat())
-    return out
-
-
-def next_night(conn, today, skip=()):
-    done = {r[0] for r in conn.execute("SELECT night FROM search_nights WHERE searched_at >= ?", (today.isoformat(),))}
-    return next((n for n in nights_due(today) if n not in done and n not in skip), None)
-
-
-def parse_search(text):
-    rows = json.loads(text).get("results") or []
-    out = []
-    for r in rows:
-        if r.get("entity_type") not in (None, "campground"):
-            continue
-        open_sites = (r.get("availability_counts") or {}).get("available") or 0
-        try:
-            sites = int(r.get("campsites_count")) if r.get("campsites_count") else None
-        except ValueError:
-            sites = None
-        out.append((str(r.get("entity_id")), int(open_sites), sites))
-    return out, len(rows) >= SEARCH_PAGE
-
-
-def search_night(conn, night, get):
-    found, start, pages = [], 0, 0
-    while True:
-        rows, full = parse_search(get(search_url(night, start)))
-        pages += 1
-        found += rows
-        if not full or pages >= 20:
-            break
-        start += SEARCH_PAGE
-    ids = {
-        ext: fid
-        for fid, ext in conn.execute("SELECT id, ext_id FROM facilities WHERE provider_id='recgov' AND endpoint='camp'")
-    }
-    rows = [(ids[ext], night, n) for ext, n, _ in found if ext in ids and n > 0]
-    conn.execute("DELETE FROM search_open WHERE night=?", (night,))
-    conn.executemany("INSERT OR REPLACE INTO search_open (facility_id, night, open_sites) VALUES (?, ?, ?)", rows)
-    conn.executemany(
-        "UPDATE facilities SET sites=? WHERE id=? AND (sites IS NULL OR sites != ?)",
-        [(sites, ids[ext], sites) for ext, _, sites in found if ext in ids and sites],
-    )
-    conn.execute(
-        "INSERT OR REPLACE INTO search_nights (night, searched_at, campgrounds) VALUES (?, ?, ?)",
-        (night, now(), len(rows)),
-    )
-    conn.commit()
-    return pages
-
-
-RIDB_KINDS = {
-    "Campground": ("campground", "camp"),
-    "Permit": ("permit", "permit"),
-}
-ADDRESS_RANK = {"Physical": 0, "Default": 1, "Mailing": 2}
-
-
 def rows(zf, name):
     with zf.open(name) as f:
         yield from csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
@@ -236,6 +155,13 @@ def coord(value):
     except (TypeError, ValueError):
         return None
     return v if v else None
+
+
+RIDB_KINDS = {
+    "Campground": ("campground", "camp"),
+    "Permit": ("permit", "permit"),
+}
+ADDRESS_RANK = {"Physical": 0, "Default": 1, "Mailing": 2}
 
 
 def best_states(records, id_field, state_field="AddressStateCode", type_field=None):
@@ -251,9 +177,9 @@ def best_states(records, id_field, state_field="AddressStateCode", type_field=No
     return {k: v[1] for k, v in best.items()}
 
 
-def load_ridb(conn, zip_path=None, famous=None):
+def load_ridb(conn, zip_path=None, endpoints=None):
     zip_path = zip_path or DATA / "ridb" / "RIDBFullExport_V1_CSV.zip"
-    famous = famous if famous is not None else load_famous()
+    endpoints = endpoints if endpoints is not None else permit_endpoints()
     upsert_provider(conn, API, "Recreation.gov", "recgov", BASE, BASE)
     with zipfile.ZipFile(zip_path) as zf:
         facilities = [
@@ -287,15 +213,11 @@ def load_ridb(conn, zip_path=None, famous=None):
                     coord(a["RecAreaLatitude"]),
                     coord(a["RecAreaLongitude"]),
                 )
-        tiers = famous_tiers(famous)
         fac_ids = {}
         for r in facilities:
             kind, endpoint = RIDB_KINDS[r["FacilityTypeDescription"]]
             ext = r["FacilityID"]
-            if ext in tiers:
-                endpoint, tier = tiers[ext]
-            else:
-                tier = "broad"
+            endpoint = endpoints.get(ext, endpoint)
             state = fac_state.get(ext) or area_state.get(r["ParentRecAreaID"])
             fac_ids[ext] = upsert_facility(
                 conn,
@@ -309,7 +231,6 @@ def load_ridb(conn, zip_path=None, famous=None):
                 coord(r["FacilityLatitude"]),
                 coord(r["FacilityLongitude"]),
                 booking_url(endpoint, ext),
-                tier,
             )
         seen_at = now()
         units = [
@@ -337,20 +258,15 @@ def load_ridb(conn, zip_path=None, famous=None):
     conn.execute(
         "UPDATE facilities SET active = 0 WHERE provider_id = ? AND kind NOT IN ('campground', 'permit')", (API,)
     )
+    conn.execute(
+        "UPDATE facilities SET tier = 'broad' WHERE provider_id = ? AND kind = 'permit' AND tier = 'off'", (API,)
+    )
     conn.commit()
     return {"facilities": len(fac_ids), "places": len(place_ids), "units": len(units)}
 
 
-def load_famous():
-    return json.loads(FAMOUS.read_text())
-
-
-def famous_tiers(famous):
-    out = {}
-    for key, endpoint in (("recgov_permit", "permit"), ("recgov_permitinyo", "permitinyo")):
-        for ext in famous.get(key, []):
-            out[str(ext)] = (endpoint, "famous")
-    return out
+def permit_endpoints():
+    return {str(ext): endpoint for endpoint, ids in json.loads(PERMIT_ENDPOINTS.read_text()).items() for ext in ids}
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
