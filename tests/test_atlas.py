@@ -19,7 +19,7 @@ class MapTests(unittest.TestCase):
         self.own = self.facility("recgov", "9", "Watchman", lat=37.2, lon=-112.98, url="r9")
         self.facility("reserveamerica:UT", "2", "Nowhere Camp", url="u2")
         self.facility("recgov", "10", "Riverside Picnic Area", lat=37.0, lon=-112.0, url="r10")
-        self.booked(self.own, available=20, reserved=80, weekend_available=2, weekend_reserved=10)
+        self.booked(self.own, available=20, reserved=80, weekend_available=1, weekend_reserved=5)
         self.booked(self.inside, available=10, reserved=10, weekend_available=0, weekend_reserved=0)
 
     def facility(self, provider, ext, name, place=None, lat=None, lon=None, url=None):
@@ -50,8 +50,22 @@ class MapTests(unittest.TestCase):
     def test_missing_booking_link_falls_back_to_the_booking_site(self):
         self.assertEqual(self.by_name()["Deer Creek Campground"]["url"], "https://ut.test")
 
-    def test_too_few_nights_read_gives_no_score(self):
+    def test_a_small_place_is_scored_by_how_full_it_is(self):
+        self.assertEqual(self.by_name()["Deer Creek Campground"]["booked"], 0.5)
+
+    def test_a_place_closed_most_of_the_window_gives_no_score(self):
+        self.conn.execute("UPDATE popularity_daily SET closed = 30 WHERE facility_id = ?", (self.inside,))
         self.assertIsNone(self.by_name()["Deer Creek Campground"]["booked"])
+
+    def test_the_score_averages_every_reading(self):
+        self.conn.execute(
+            "INSERT INTO popularity_daily (facility_id, day, window_days, available, reserved, closed, not_released,"
+            " walk_up, weekend_available, weekend_reserved, booked_pct, weekend_booked_pct, cancellations_30d)"
+            " VALUES (?, '2026-12-06', 60, 20, 0, 0, 0, 0, 0, 0, 0, NULL, 0)",
+            (self.inside,),
+        )
+        camp = self.by_name()["Deer Creek Campground"]
+        self.assertEqual((camp["booked"], camp["readings"]), (0.25, 2))
 
     def test_score_is_the_overall_share_when_weekends_are_too_few(self):
         watchman = self.by_name()["Watchman"]

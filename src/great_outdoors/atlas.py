@@ -5,7 +5,6 @@ from pathlib import Path
 from great_outdoors import popularity
 from great_outdoors.catalog import STATE_NAMES, title
 
-MIN_NIGHTS = 30
 PAGE = ("index.html", "map.css", "map.js")
 TYPES = {
     "campground": {"one": "Campground", "many": "Campgrounds"},
@@ -50,10 +49,11 @@ def dataset(conn):
 
 def rows(conn):
     day = popularity.latest_day(conn)
-    return [place(r) for r in conn.execute(ROWS, {"day": day}) if popularity.overnight(r)]
+    hard = popularity.hard_to_get(conn)
+    return [place(r, hard.get(r["id"])) for r in conn.execute(ROWS, {"day": day}) if popularity.overnight(r)]
 
 
-def place(r):
+def place(r, hard=None):
     return {
         "id": r["id"],
         "name": r["name"],
@@ -67,22 +67,16 @@ def place(r):
         "site": title(r["provider_id"], r["provider"]),
         "federal": r["provider_id"] == "recgov",
         "sites": r["sites"],
-        "booked": score(r),
+        "booked": rounded(hard["hard"]) if hard else None,
+        "readings": hard["readings"] if hard else 0,
         "weekend": share(r["weekend_reserved"], r["weekend_available"]),
         "cabins": rounded(r["cabins_booked_pct"]),
     }
 
 
-def score(r):
-    if (r["available"] or 0) + (r["reserved"] or 0) < MIN_NIGHTS:
-        return None
-    weekend = share(r["weekend_reserved"], r["weekend_available"])
-    return rounded(r["booked_pct"]) if weekend is None else weekend
-
-
 def share(reserved, available):
     total = (reserved or 0) + (available or 0)
-    return rounded(reserved / total) if total >= MIN_NIGHTS else None
+    return rounded(reserved / total) if total >= popularity.MIN_WEEKEND_BOOKABLE else None
 
 
 def rounded(pct):

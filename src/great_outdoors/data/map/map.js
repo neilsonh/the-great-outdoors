@@ -272,8 +272,9 @@ function detail(p) {
 }
 
 function caption(p) {
-  if (p.booked == null) return "Not enough nights read yet to say how booked it is.";
-  return `of nights booked over the next 60 days${p.weekend != null ? ", Friday and Saturday nights" : ""}.`;
+  if (p.booked == null) return "Not enough open nights read yet to say how hard it is to get.";
+  const days = p.readings === 1 ? "1 day" : `${p.readings} days`;
+  return `of nights booked over the next 60 days${p.weekend != null ? ", Friday and Saturday nights" : ""}, averaged over ${days} of readings.`;
 }
 
 function writeHash() {

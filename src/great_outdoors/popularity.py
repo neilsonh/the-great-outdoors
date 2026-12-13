@@ -2,8 +2,9 @@ import re
 from datetime import date, timedelta
 
 WINDOW_DAYS = 60
-MIN_BOOKABLE = 100
-MIN_WEEKEND_BOOKABLE = 30
+MIN_BOOKABLE = 10
+MIN_WEEKEND_BOOKABLE = 8
+MIN_OPEN_SHARE = 0.5
 NOT_OVERNIGHT = re.compile(r"day use|picnic|shelter|pavilion|parking|boat|marina|launch|tour|ticket", re.I)
 OVERNIGHT = re.compile(r"camp|cabin|yurt", re.I)
 
@@ -84,6 +85,29 @@ def nights(conn, facility_id, start, end):
     return out
 
 
+DAY_SCORE = """
+    SELECT facility_id, day,
+           CASE WHEN weekend_available + weekend_reserved >= :weekend
+                THEN 1.0 * weekend_reserved / (weekend_available + weekend_reserved)
+                ELSE 1.0 * reserved / (available + reserved) END
+               AS score
+    FROM popularity_daily
+    WHERE available + reserved >= :bookable
+          AND available + reserved >= :open_share * (available + reserved + closed)
+"""
+HARD_TO_GET = f"""
+    SELECT facility_id, AVG(score) AS hard, COUNT(*) AS readings FROM ({DAY_SCORE}) GROUP BY facility_id
+"""
+
+
+def score_args():
+    return {"weekend": MIN_WEEKEND_BOOKABLE, "bookable": MIN_BOOKABLE, "open_share": MIN_OPEN_SHARE}
+
+
+def hard_to_get(conn):
+    return {r["facility_id"]: dict(r) for r in conn.execute(HARD_TO_GET, score_args())}
+
+
 def latest_day(conn):
     return conn.execute("SELECT MAX(day) FROM popularity_daily").fetchone()[0]
 
@@ -95,24 +119,17 @@ def hardest(conn, state=None, limit=10, day=None, kind="campground"):
         SELECT f.id, f.provider_id, f.ext_id, f.name, f.state, f.kind, f.url, f.lat, f.lon, f.overnight, pl.name AS place,
                p.available, p.reserved, p.closed, p.not_released, p.walk_up, p.booked_pct, p.weekend_booked_pct,
                p.weekend_available, p.weekend_reserved, p.cancellations_30d,
-               COALESCE(CASE WHEN p.weekend_available + p.weekend_reserved >= ? THEN p.weekend_booked_pct END,
-                        p.booked_pct) AS score,
-               h.reservations AS reservations_last_year
-        FROM popularity_daily p
-        JOIN facilities f ON f.id = p.facility_id
+               s.hard AS score, s.readings, h.reservations AS reservations_last_year
+        FROM ({HARD_TO_GET}) s
+        JOIN facilities f ON f.id = s.facility_id
+        LEFT JOIN popularity_daily p ON p.facility_id = f.id AND p.day = :day
         LEFT JOIN places pl ON pl.id = f.place_id
         LEFT JOIN ({LAST_YEAR}) h ON h.facility_id = f.id
-        WHERE p.day = ? AND p.available + p.reserved >= ? AND f.kind = ? AND f.active = 1 AND f.tier != 'off'
-              {"AND f.state = ?" if state else "AND f.state IS NOT NULL"}
-        ORDER BY f.state, score DESC, p.reserved DESC, h.reservations DESC
+        WHERE f.kind = :kind AND f.active = 1 AND f.tier != 'off'
+              {"AND f.state = :state" if state else "AND f.state IS NOT NULL"}
+        ORDER BY f.state, score DESC, s.readings DESC, h.reservations DESC
     """,
-        (
-            MIN_WEEKEND_BOOKABLE if kind == "campground" else 10**9,
-            day,
-            MIN_BOOKABLE if kind == "campground" else 1,
-            kind,
-            *([state] if state else []),
-        ),
+        {**score_args(), "day": day, "kind": kind, "state": state},
     ).fetchall()
     out = {}
     for r in rows:
