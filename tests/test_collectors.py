@@ -45,12 +45,15 @@ class LaneTests(unittest.TestCase):
             },
         )
 
-    def test_recgov_brandt_and_the_other_state_parks_each_run_apart(self):
+    def test_recgov_brandt_reserveamerica_and_the_other_state_parks_each_run_apart(self):
         self.assertEqual(lanes(self.PROVIDERS, "recgov"), [(["recgov"], COLLECTORS["recgov"].DELAY)])
         self.assertEqual(lanes(self.PROVIDERS, "brandt"), [(["brandt:SD"], COLLECTORS["brandt"].DELAY)])
+        self.assertEqual(
+            lanes(self.PROVIDERS, "reserveamerica"),
+            [(["reserveamerica:NY", "reserveamerica:UT"], reserveamerica.DELAY)],
+        )
         state = [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")]
-        self.assertNotIn(["recgov"], state)
-        self.assertNotIn(["brandt:SD"], state)
+        self.assertEqual(state, [["colorado"], ["usedirect:A", "usedirect:B"]])
 
 
 if __name__ == "__main__":

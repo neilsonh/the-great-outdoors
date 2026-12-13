@@ -8,13 +8,13 @@ from great_outdoors import checks
 from great_outdoors.collect import work
 from great_outdoors.collectors import COLLECTORS
 from great_outdoors.collectors.federal import recgov
-from great_outdoors.collectors.state import brandt
+from great_outdoors.collectors.state import brandt, reserveamerica
 from great_outdoors.config import DATA
 from great_outdoors.db import connect, now, prune_past
 from great_outdoors.fetch import group, group_lock, paused_until
 from great_outdoors.schedule import ensure_plan
 
-OWN_TICK = (recgov.API, brandt.API)
+OWN_TICK = (recgov.API, brandt.API, reserveamerica.API)
 
 
 def main(argv=None):
