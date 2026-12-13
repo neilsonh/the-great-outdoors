@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Great Outdoors — map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<div class="app">
+  <aside>
+    <header>
+      <h1>The Great Outdoors</h1>
+      <div class="sub" id="sub"></div>
+    </header>
+    <div class="stats">
+      <div class="stat"><b id="s-shown">0</b><span>on the map</span></div>
+      <div class="stat"><b id="s-states">0</b><span>states</span></div>
+      <div class="stat"><b id="s-hard">0</b><span>90%+ booked</span></div>
+    </div>
+    <div class="filters">
+      <input type="search" id="q" placeholder="Search a park or place" aria-label="Search a park or place">
+      <div class="seg" id="owner" role="group" aria-label="Who runs it"></div>
+      <div class="seg" id="type" role="group" aria-label="Type of place"></div>
+      <select id="state" aria-label="State"><option value="">Every state</option></select>
+      <div class="legend" id="legend" role="group" aria-label="How booked up, click to show or hide"></div>
+    </div>
+    <div class="panel" id="panel" aria-live="polite"></div>
+  </aside>
+  <div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="data.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

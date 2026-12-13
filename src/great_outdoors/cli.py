@@ -41,6 +41,8 @@ def main(argv=None):
     sub.add_parser("status", help="what was collected and what is failing")
     pk = sub.add_parser("parks", help="write one page per state listing its state parks")
     pk.add_argument("--out", default="parks")
+    mp = sub.add_parser("map", help="write a map of every campground and permit, as one page")
+    mp.add_argument("--out", default=str(DATA / "map"))
     args = ap.parse_args(argv)
     conn = connect()
     if args.cmd == "tick":
@@ -65,6 +67,11 @@ def main(argv=None):
         from great_outdoors import catalog
 
         log(f"parks pages: {catalog.write(conn, args.out)}")
+        return 0
+    if args.cmd == "map":
+        from great_outdoors import atlas
+
+        log(f"map: {atlas.write(conn, args.out)} -> {args.out}/index.html")
         return 0
     from great_outdoors import report
 
