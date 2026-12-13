@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import SHARED_BACKEND_DELAY, Blocked, fetch, paused_until
-from great_outdoors.names import clean_name
+from great_outdoors.names import clean_name, sleeps_overnight
 
 API = "camis"
 NAME = "Camis state park systems"
@@ -22,22 +22,10 @@ SYSTEMS = {
 BOOKING_CATEGORIES = (0, 1, 2)
 STATUS = {0: "available", 7: "available", 1: "reserved", 8: "reserved", 2: "closed", 4: "closed", 3: "walk_up"}
 WRONG_CATEGORY = (5, 6)
-OVERNIGHT = re.compile(
-    r"camp|site|cabin|yurt|te+pee|tipi|cottage|lodge|house|home|villa|platform|adirondack|backpack|backcountry"
-    r"|boat|geodome|overflow|equestrian|horse|group|marine trail|retreat",
-    re.I,
-)
-NOT_OVERNIGHT = re.compile(
-    r"day|marina|harbor|moor|slip|staging|conference|delete|monthly|seasonal|museum|event|party|entry|add-on", re.I
-)
 
 
 def provider_id(code):
     return f"camis:{code}"
-
-
-def is_overnight(category_name):
-    return bool(OVERNIGHT.search(category_name or "")) and not NOT_OVERNIGHT.search(category_name or "")
 
 
 def coordinates(text):
@@ -73,7 +61,7 @@ def parse_locations(rows, categories):
         names = row.get("localizedValues") or []
         if not row.get("rootMapId") or not names:
             continue
-        if not any(is_overnight(categories.get(c)) for c in row.get("resourceCategoryIds") or []):
+        if not any(sleeps_overnight(categories.get(c)) for c in row.get("resourceCategoryIds") or []):
             continue
         lat, lon = coordinates(row.get("gpsCoordinates"))
         out.append(
@@ -140,7 +128,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
     resources = {
         unit: r
         for unit, r in json.loads(texts[-1]).items()
-        if is_overnight(categories.get(r.get("resourceCategoryId")))
+        if sleeps_overnight(categories.get(r.get("resourceCategoryId")))
     }
     found = {}
     for booking_category in BOOKING_CATEGORIES:

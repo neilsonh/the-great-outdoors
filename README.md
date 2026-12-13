@@ -35,7 +35,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Iowa](parks/iowa.md) | [Iowa State Parks](https://iowastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | Kansas | [campitks.gov](https://www.campitks.gov/) | ReserveAmerica | not yet |
 | [Kentucky](parks/kentucky.md) | [Kentucky State Parks](https://kentuckystateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| Louisiana | [reservations.gooutdoorslouisiana.com](https://reservations.gooutdoorslouisiana.com/) | Brandt | not yet |
+| [Louisiana](parks/louisiana.md) | [Louisiana State Parks](https://reservations.gooutdoorslouisiana.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
 | Maine | [cg-public-prod.web.maine.gov](https://cg-public-prod.web.maine.gov/public/index) | Own site (Tyler) | not yet |
 | [Maryland](parks/maryland.md) | [Maryland Park Reservations](https://parkreservations.maryland.gov) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Massachusetts](parks/massachusetts.md) | [Massachusetts State Parks](https://massdcrcamping.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
@@ -58,7 +58,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Pennsylvania](parks/pennsylvania.md) | [Pennsylvania State Parks](https://pennsylvaniastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | Rhode Island | [reserveamerica.com](https://www.reserveamerica.com/) | ReserveAmerica | not yet |
 | [South Carolina](parks/south-carolina.md) | [South Carolina State Parks](https://reserve.southcarolinaparks.com) | Own site | [`southcarolina.py`](src/great_outdoors/collectors/state/southcarolina.py) |
-| South Dakota | [reservations.gooutdoorssouthdakota.com](https://reservations.gooutdoorssouthdakota.com/) | Brandt | not yet |
+| [South Dakota](parks/south-dakota.md) | [South Dakota State Parks](https://reservations.gooutdoorssouthdakota.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
 | Tennessee | [reserve.tnstateparks.com](https://reserve.tnstateparks.com/) | Own site | not yet |
 | [Texas](parks/texas.md) | [Texas State Parks](https://texasstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |

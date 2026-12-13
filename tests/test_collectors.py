@@ -22,13 +22,22 @@ class CollectorContractTests(unittest.TestCase):
 
 
 class LaneTests(unittest.TestCase):
-    PROVIDERS = ["colorado", "recgov", "reserveamerica:NY", "reserveamerica:UT", "usedirect:A", "usedirect:B"]
+    PROVIDERS = [
+        "brandt:SD",
+        "colorado",
+        "recgov",
+        "reserveamerica:NY",
+        "reserveamerica:UT",
+        "usedirect:A",
+        "usedirect:B",
+    ]
 
     def test_each_site_gets_one_lane_at_its_own_pace(self):
         got = {tuple(pids): delay for pids, delay in lanes(self.PROVIDERS)}
         self.assertEqual(
             got,
             {
+                ("brandt:SD",): COLLECTORS["brandt"].DELAY,
                 ("colorado",): COLLECTORS["colorado"].DELAY,
                 ("recgov",): COLLECTORS["recgov"].DELAY,
                 ("reserveamerica:NY", "reserveamerica:UT"): reserveamerica.DELAY,
@@ -36,9 +45,12 @@ class LaneTests(unittest.TestCase):
             },
         )
 
-    def test_recgov_and_state_parks_run_apart(self):
+    def test_recgov_brandt_and_the_other_state_parks_each_run_apart(self):
         self.assertEqual(lanes(self.PROVIDERS, "recgov"), [(["recgov"], COLLECTORS["recgov"].DELAY)])
-        self.assertNotIn(["recgov"], [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")])
+        self.assertEqual(lanes(self.PROVIDERS, "brandt"), [(["brandt:SD"], COLLECTORS["brandt"].DELAY)])
+        state = [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")]
+        self.assertNotIn(["recgov"], state)
+        self.assertNotIn(["brandt:SD"], state)
 
 
 if __name__ == "__main__":

@@ -139,3 +139,19 @@ def nearest_state(lat, lon, known, max_km=40):
         if d <= max_km and (best is None or d < best[0]):
             best = (d, code)
     return best[1] if best else None
+
+
+OVERNIGHT = re.compile(
+    r"camp|site|cabin|yurt|te+pee|tipi|cottage|lodge|house|home|villa|platform|adirondack|backpack|backcountry"
+    r"|boat|geodome|overflow|equestrian|horse|group|marine trail|retreat",
+    re.I,
+)
+NOT_OVERNIGHT = re.compile(
+    r"day|marina|harbor|moor|slip|staging|conference|delete|monthly|seasonal|museum|event|party|entry|add-on"
+    r"|pavilion|shelter|meeting",
+    re.I,
+)
+
+
+def sleeps_overnight(kind):
+    return bool(OVERNIGHT.search(kind or "")) and not NOT_OVERNIGHT.search(kind or "")

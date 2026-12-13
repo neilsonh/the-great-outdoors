@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 from great_outdoors.collectors.state import camis
 from great_outdoors.db import upsert_facility, upsert_provider
+from great_outdoors.names import sleeps_overnight
 from tests.helpers import TODAY, setup_db
 
 CATEGORIES = [
@@ -38,11 +39,11 @@ class CamisTests(unittest.TestCase):
         kept = [
             n
             for n in ("Campsite", "Rustic Cabin", "Yurt", "Tepee", "Group Camp", "Vacation House")
-            if camis.is_overnight(n)
+            if sleeps_overnight(n)
         ]
         self.assertEqual(len(kept), 6)
         for name in ("Day Use Facility", "Seasonal Marina", "Harbor", "Moorage", "Monthly Campsite", "Dune Pass", None):
-            self.assertFalse(camis.is_overnight(name), name)
+            self.assertFalse(sleeps_overnight(name), name)
 
     def test_only_parks_with_somewhere_to_sleep_are_loaded(self):
         conn = setup_db()

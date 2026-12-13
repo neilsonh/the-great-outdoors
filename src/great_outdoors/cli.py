@@ -8,10 +8,13 @@ from great_outdoors import checks
 from great_outdoors.collect import work
 from great_outdoors.collectors import COLLECTORS
 from great_outdoors.collectors.federal import recgov
+from great_outdoors.collectors.state import brandt
 from great_outdoors.config import DATA
 from great_outdoors.db import connect, now, prune_past
 from great_outdoors.fetch import group, group_lock, paused_until
 from great_outdoors.schedule import ensure_plan
+
+OWN_TICK = (recgov.API, brandt.API)
 
 
 def main(argv=None):
@@ -19,7 +22,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("tick", help="fetch whatever is due, then stop")
     t.add_argument("--seconds", type=int, default=270)
-    t.add_argument("--sources", choices=["recgov", "stateparks", "all"], default="all")
+    t.add_argument("--sources", choices=[*OWN_TICK, "stateparks", "all"], default="all")
     sub.add_parser("derive", help="rebuild the rankings and the hot list")
     i = sub.add_parser("inventory", help="load the list of campgrounds from each booking system")
     i.add_argument("which", choices=[*COLLECTORS, "states", "all"], nargs="?", default="all")
@@ -70,10 +73,18 @@ def main(argv=None):
     return 0
 
 
+def runs_in(site, sources):
+    if sources == "all":
+        return True
+    if sources in OWN_TICK:
+        return site == sources
+    return site not in OWN_TICK
+
+
 def lanes(providers, sources="all"):
     by_site = {}
     for pid in providers:
-        if sources == "all" or (sources == "recgov") == (group(pid) == recgov.API):
+        if runs_in(group(pid), sources):
             by_site.setdefault(group(pid), []).append(pid)
     return [(pids, COLLECTORS[site].DELAY) for site, pids in by_site.items()]
 
