@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "great-outdoors"
+version = "0.1.0"
+description = "Collects campsite availability across US federal and state park booking systems, to see which campgrounds fill up first."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["scrapling[fetchers]==0.5.3"]
+
+[project.scripts]
+great-outdoors = "great_outdoors.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+great_outdoors = ["data/*.json"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "B"]
+ignore = ["E501", "E731", "B905"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["great_outdoors"]

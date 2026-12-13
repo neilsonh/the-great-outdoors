@@ -1,0 +1,44 @@
+import unittest
+
+from great_outdoors.cli import lanes
+from great_outdoors.collectors import COLLECTORS, for_provider, reserveamerica, usedirect
+
+
+class CollectorContractTests(unittest.TestCase):
+    def test_every_collector_has_the_same_shape(self):
+        for name, site in COLLECTORS.items():
+            with self.subTest(name):
+                self.assertEqual(site.API, name)
+                self.assertTrue(site.NAME)
+                self.assertEqual(len(site.DELAY), 2)
+                self.assertGreater(site.WATCH_BUDGET, 0)
+                self.assertTrue(callable(site.read_month))
+                self.assertTrue(callable(site.inventory))
+
+    def test_provider_ids_find_their_collector(self):
+        self.assertIs(for_provider("usedirect:OhioStateParks"), usedirect)
+        self.assertIs(for_provider("reserveamerica:UT"), reserveamerica)
+
+
+class LaneTests(unittest.TestCase):
+    PROVIDERS = ["colorado", "recgov", "reserveamerica:NY", "reserveamerica:UT", "usedirect:A", "usedirect:B"]
+
+    def test_each_site_gets_one_lane_at_its_own_pace(self):
+        got = {tuple(pids): delay for pids, delay in lanes(self.PROVIDERS)}
+        self.assertEqual(
+            got,
+            {
+                ("colorado",): COLLECTORS["colorado"].DELAY,
+                ("recgov",): COLLECTORS["recgov"].DELAY,
+                ("reserveamerica:NY", "reserveamerica:UT"): reserveamerica.DELAY,
+                ("usedirect:A", "usedirect:B"): usedirect.DELAY,
+            },
+        )
+
+    def test_recgov_and_state_parks_run_apart(self):
+        self.assertEqual(lanes(self.PROVIDERS, "recgov"), [(["recgov"], COLLECTORS["recgov"].DELAY)])
+        self.assertNotIn(["recgov"], [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")])
+
+
+if __name__ == "__main__":
+    unittest.main()
