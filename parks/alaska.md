@@ -12,7 +12,7 @@
 | Caines Head State Recreation Area | [Public Use Cabin](https://reservealaskastateparks.com/park/10/33) |
 | Channel Islands State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/36/34) |
 | Chena Pump Wayside State Recreation Site | [Shelter](https://reservealaskastateparks.com/park/27/36) |
-| Chena River State Recreation Area | [Group Camping](https://reservealaskastateparks.com/park/28/25), [Ice Hut](https://reservealaskastateparks.com/park/28/23), [Public Use Cabin](https://reservealaskastateparks.com/park/28/22), [Shelter](https://reservealaskastateparks.com/park/28/24) |
+| Chena River State Recreation Area | [Group Camping](https://reservealaskastateparks.com/park/28/25), [Public Use Cabin](https://reservealaskastateparks.com/park/28/22), [Shelter](https://reservealaskastateparks.com/park/28/24) |
 | Chilkat State Park | [Shelter](https://reservealaskastateparks.com/park/37/41) |
 | Chilkoot Lake State Recreation Site | [Shelter](https://reservealaskastateparks.com/park/38/43) |
 | Clam Gulch State Recreation Area | [Shelter](https://reservealaskastateparks.com/park/11/44) |
@@ -49,6 +49,5 @@
 | St. James Bay State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/47/98) |
 | Taku Harbor State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/48/99) |
 | Thumb Cove State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/18/100) |
-| Totem Bight State Historical Park | [Shelter](https://reservealaskastateparks.com/park/49/101) |
 | Wood-Tikchik State Park | [Chikuminuk Camping Permit](https://reservealaskastateparks.com/park/50/102), [Nishlik Camping Permit](https://reservealaskastateparks.com/park/50/103), [Slate Camping Permit](https://reservealaskastateparks.com/park/50/104), [Tikchik River Float/Camp Permit](https://reservealaskastateparks.com/park/50/105), [Upnuk Camping Permit](https://reservealaskastateparks.com/park/50/106) |
 | Woody Island State Recreation Site | [Public Use Cabin](https://reservealaskastateparks.com/park/6/107) |

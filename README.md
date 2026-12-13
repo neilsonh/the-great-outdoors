@@ -2,7 +2,7 @@
 
 Which campgrounds, cabins and permits in the US are hardest to get? Every one is checked the same way: how booked up the next two months are, read once a week.
 
-This reads campsite availability from Recreation.gov and state park booking sites for about 8,000 campgrounds and permits, and ranks them by how booked they are.
+This reads campsite availability from Recreation.gov and state park booking sites for about 9,000 campgrounds and permits, and ranks them by how booked they are.
 
 ## Federal
 
@@ -39,9 +39,9 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | Maine | [cg-public-prod.web.maine.gov](https://cg-public-prod.web.maine.gov/public/index) | Own site (Tyler) | not yet |
 | [Maryland](parks/maryland.md) | [Maryland Park Reservations](https://parkreservations.maryland.gov) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Massachusetts](parks/massachusetts.md) | [Massachusetts State Parks](https://massdcrcamping.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| Michigan | [midnrreservations.com](https://midnrreservations.com/) | Camis | not yet |
+| [Michigan](parks/michigan.md) | [Michigan State Parks](https://midnrreservations.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | [Minnesota](parks/minnesota.md) | [Reserve MN](https://reservemn.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| Mississippi | [reserve.mdwfp.com](https://reserve.mdwfp.com/) | Camis | not yet |
+| [Mississippi](parks/mississippi.md) | [Mississippi State Parks](https://reserve.mdwfp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | [Missouri](parks/missouri.md) | [Missouri State Parks](https://icampmo1.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | [Montana](parks/montana.md) | [Montana State Parks](https://montanastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Nebraska](parks/nebraska.md) | [Nebraska State Parks](https://nebraskastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
@@ -64,9 +64,9 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | Vermont | [vtstateparks-visit.com](https://vtstateparks-visit.com/) | ReserveAmerica | not yet |
 | [Virginia](parks/virginia.md) | [Reserve VA Parks](https://reservevaparks.com), [Fairfax County Parks](https://fairfax.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| Washington | [washington.goingtocamp.com](https://washington.goingtocamp.com/) | Camis | not yet |
+| [Washington](parks/washington.md) | [Washington State Parks](https://washington.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | West Virginia | [reservations.wvstateparks.com](https://reservations.wvstateparks.com/) | Inntopia | not yet |
-| Wisconsin | [wisconsin.goingtocamp.com](https://wisconsin.goingtocamp.com/) | Camis | not yet |
+| [Wisconsin](parks/wisconsin.md) | [Wisconsin State Parks](https://wisconsin.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | [Wyoming](parks/wyoming.md) | [Wyoming State Parks](https://reserve.wyoming.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 
 ## How it's organized

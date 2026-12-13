@@ -14,4 +14,4 @@
 | Polihale State Park | [Polihale](https://explore.ehawaii.gov/Web#!park/11/32) |
 | Polipoli Spring State Recreation Area | [Campsite](https://explore.ehawaii.gov/Web#!park/12/43) |
 | Wai'anapanapa State Park | [Cabin](https://explore.ehawaii.gov/Web#!park/14/35), [Campervan](https://explore.ehawaii.gov/Web#!park/14/36), [Wai'anapanapa](https://explore.ehawaii.gov/Web#!park/14/37) |
-| Wailoa River State Recreation Area | [Pavilion Daily](https://explore.ehawaii.gov/Web#!park/15/25), [Pavilion Hourly](https://explore.ehawaii.gov/Web#!park/15/46) |
+| Wailoa River State Recreation Area | [Pavilion Hourly](https://explore.ehawaii.gov/Web#!park/15/46) |

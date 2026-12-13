@@ -75,20 +75,6 @@
 
 | Park | Campgrounds |
 |---|---|
-| Carpenter Creek South Natural Area | [Carpenter Creek South Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Cazadero Natural Area | [Cazadero Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Cazadero North Natural Area | [Cazadero North Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Chastain Creek Natural Area | [Chastain Creek Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Chehalem Ridge Nature Park | [Chehalem Ridge Nature Park SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Chinook Landing Marine Park | [Chinook Landing Marine Park SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Chinquapin Bluffs Natural Area | [Chinquapin Bluffs Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Chinquapin Bluffs West Natural Area | [Chinquapin Bluffs West Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Clackamas Bluff Habitat Preserve | [Clackamas Bluff Habitat Preserve SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Clear Creek Canyon Natural Area | [Clear Creek Canyon Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Clear Creek North Natural Area | [Clear Creek North Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Coffee Lake Creek Wetlands Natural Area | [Coffee Lake Creek Wetlands Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Columbia Pioneer Cemetery | [Columbia Pioneer Cemetery SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Columbia River Shoreline B Natural Area | [Columbia River Shoreline B Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Columbia Shoreline Natural Area | [Columbia Shoreline Natuarl Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Cooper Mountain Nature Park | [Cooper Mountain Nature Park SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Corral Creek Natural Area | [Corral Creek Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
