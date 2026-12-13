@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "great-outdoors"
 version = "0.1.0"
-description = "Collects campsite availability across US federal and state park booking systems, to see which campgrounds fill up first."
+description = "Collects campsite availability across US federal and state park booking systems, to see which campgrounds are hardest to get."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

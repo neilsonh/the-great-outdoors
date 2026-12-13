@@ -20,7 +20,7 @@ def main(argv=None):
     t = sub.add_parser("tick", help="fetch whatever is due, then stop")
     t.add_argument("--seconds", type=int, default=270)
     t.add_argument("--sources", choices=["recgov", "stateparks", "all"], default="all")
-    sub.add_parser("derive", help="rebuild fill curves, popularity and the hot list")
+    sub.add_parser("derive", help="rebuild the rankings and the hot list")
     i = sub.add_parser("inventory", help="load the list of campgrounds from each booking system")
     i.add_argument("which", choices=[*COLLECTORS, "states", "all"], nargs="?", default="all")
     i.add_argument("--only", help="systems or contracts within one collector, e.g. TX,NY or OhioStateParks")
@@ -43,9 +43,9 @@ def main(argv=None):
     if args.cmd == "tick":
         return tick(conn, args.seconds, args.sources)
     if args.cmd == "derive":
-        from great_outdoors import fill
+        from great_outdoors import rank
 
-        log(f"derived: {fill.derive(conn)}")
+        log(f"derived: {rank.derive(conn)}")
         return 0
     if args.cmd == "inventory":
         return inventory(conn, args.which, args.only)
@@ -125,11 +125,11 @@ def after_tick(today):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return "skipped (other tick busy)"
-    from great_outdoors import fill
+    from great_outdoors import rank
 
     conn = connect()
     try:
-        return fill.derive(conn, today) if fill.due(conn) else "not due"
+        return rank.derive(conn, today) if rank.due(conn) else "not due"
     finally:
         conn.close()
 
@@ -153,9 +153,9 @@ def inventory(conn, which, only=None):
         finally:
             lock.close()
         if name == recgov.API:
-            from great_outdoors import fill
+            from great_outdoors import rank
 
-            fill.hot(conn, popularity_day(conn))
+            rank.hot(conn, popularity_day(conn))
     from great_outdoors import places
 
     log(f"states, test entries and coordinates: {places.fill_missing_states(conn)}")

@@ -81,7 +81,7 @@ Each script has everything for its site: the addresses, how to list its parks, a
 
 The park lists in `parks/` are written from the collected data by `great-outdoors parks`.
 
-Everything else in `src/great_outdoors/` is shared: when to check each park (`schedule.py`), the database (`db.py`), the polite, human-paced requests (`net/`), and the rankings (`fill.py`, `popularity.py`).
+Everything else in `src/great_outdoors/` is shared: when to check each park (`schedule.py`), the database (`db.py`), the polite, human-paced requests (`net/`), and the rankings (`rank.py`, `popularity.py`).
 
 ## License
 

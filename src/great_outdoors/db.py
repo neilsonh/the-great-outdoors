@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -148,18 +149,22 @@ CREATE TABLE IF NOT EXISTS search_open (
     open_sites INTEGER NOT NULL,
     PRIMARY KEY (facility_id, night)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS fill_daily (
-    facility_id INTEGER NOT NULL REFERENCES facilities(id),
-    month TEXT NOT NULL,
-    day TEXT NOT NULL,
-    open_nights INTEGER NOT NULL,
-    bookable_nights INTEGER NOT NULL,
-    pct_open REAL,
-    PRIMARY KEY (facility_id, month, day)
-) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
+
+CABIN = re.compile(r"cabin|yurt|cottage|lodge|tipi|teepee", re.I)
+ADDED_COLUMNS = {
+    "facilities": ("sites INTEGER", "overnight INTEGER"),
+    "watches": ("days TEXT",),
+    "night_counts": ("cabins_available INTEGER NOT NULL DEFAULT 0", "cabins_reserved INTEGER NOT NULL DEFAULT 0"),
+    "popularity_daily": (
+        "cabins_available INTEGER",
+        "cabins_reserved INTEGER",
+        "cabins_booked_pct REAL",
+        "release_booked_pct REAL",
+    ),
+}
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -185,14 +190,16 @@ def connect(path=None):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(facilities)")}
-    if "sites" not in cols:
-        conn.execute("ALTER TABLE facilities ADD COLUMN sites INTEGER")
-    if "overnight" not in cols:
-        conn.execute("ALTER TABLE facilities ADD COLUMN overnight INTEGER")
-    if "days" not in {r[1] for r in conn.execute("PRAGMA table_info(watches)")}:
-        conn.execute("ALTER TABLE watches ADD COLUMN days TEXT")
+    for table, columns in ADDED_COLUMNS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for column in columns:
+            if column.split()[0] not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
     return conn
+
+
+def is_cabin(night):
+    return bool(CABIN.search(" ".join(str(night.get(k) or "") for k in ("unit_type", "name", "loop"))))
 
 
 def upsert_provider(conn, id, name, api, base_url=None, booking_url=None, state=None):
@@ -305,17 +312,22 @@ def save_night_counts(conn, facility_id, nights, checked_at):
     by_night = {}
     for n in nights:
         c = by_night.setdefault(
-            n["night"], dict.fromkeys(("available", "reserved", "closed", "not_released", "walk_up"), 0)
+            n["night"],
+            dict.fromkeys(
+                ("available", "reserved", "closed", "not_released", "walk_up", "cabins_available", "cabins_reserved"), 0
+            ),
         )
         if n.get("total") and n["status"] in ("available", "reserved"):
             left = max(min(n.get("quantity") or 0, n["total"]), 0)
             c["available"] += left
             c["reserved"] += n["total"] - left
-        elif n["status"] in c:
+        elif n["status"] in ("available", "reserved", "closed", "not_released", "walk_up"):
             c[n["status"]] += 1
+            if n["status"] in ("available", "reserved") and is_cabin(n):
+                c["cabins_" + n["status"]] += 1
     conn.executemany(
         "INSERT OR REPLACE INTO night_counts (facility_id, night, available, reserved, closed,"
-        " not_released, walk_up, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        " not_released, walk_up, cabins_available, cabins_reserved, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 facility_id,
@@ -325,6 +337,8 @@ def save_night_counts(conn, facility_id, nights, checked_at):
                 c["closed"],
                 c["not_released"],
                 c["walk_up"],
+                c["cabins_available"],
+                c["cabins_reserved"],
                 checked_at,
             )
             for night, c in by_night.items()

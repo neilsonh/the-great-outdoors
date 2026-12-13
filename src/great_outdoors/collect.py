@@ -216,8 +216,10 @@ def month_kind(conn, facility, month, watched):
         return "unreleased"
     if not row["bookable"] and not watched:
         return "empty"
+    if facility["kind"] == "permit":
+        return "permit" if facility["tier"] == "famous" else "permit_broad"
     if facility["tier"] == "famous":
-        return "permit" if facility["kind"] == "permit" else "hot"
+        return "hot"
     return "broad"
 
 

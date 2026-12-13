@@ -82,7 +82,7 @@ class ReserveAmericaTests(unittest.TestCase):
     def test_months_past_the_booking_window_are_not_planned(self):
         conn = setup_db()
         upsert_provider(conn, "reserveamerica:OR", "Oregon", "reserveamerica", "https://or.test")
-        fid = upsert_facility(conn, "reserveamerica:OR", "402165", "campground", "camp", "South Beach")
+        fid = upsert_facility(conn, "reserveamerica:OR", "402165", "campground", "camp", "South Beach", tier="famous")
         save_night_counts(conn, fid, [{"night": "2027-09-01", "status": "closed"}], AT)
         ensure_plan(conn, TODAY, AT)
         planned = [

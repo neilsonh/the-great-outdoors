@@ -221,8 +221,6 @@ def search_night(conn, night, get):
 RIDB_KINDS = {
     "Campground": ("campground", "camp"),
     "Permit": ("permit", "permit"),
-    "Timed Entry": ("timed_entry", "timedentry"),
-    "Ticket Facility": ("tour", "ticket"),
 }
 ADDRESS_RANK = {"Physical": 0, "Default": 1, "Mailing": 2}
 
@@ -297,7 +295,7 @@ def load_ridb(conn, zip_path=None, famous=None):
             if ext in tiers:
                 endpoint, tier = tiers[ext]
             else:
-                tier = "broad" if kind == "campground" else "off"
+                tier = "broad"
             state = fac_state.get(ext) or area_state.get(r["ParentRecAreaID"])
             fac_ids[ext] = upsert_facility(
                 conn,
@@ -336,6 +334,9 @@ def load_ridb(conn, zip_path=None, famous=None):
             " lat=excluded.lat, lon=excluded.lon",
             units,
         )
+    conn.execute(
+        "UPDATE facilities SET active = 0 WHERE provider_id = ? AND kind NOT IN ('campground', 'permit')", (API,)
+    )
     conn.commit()
     return {"facilities": len(fac_ids), "places": len(place_ids), "units": len(units)}
 

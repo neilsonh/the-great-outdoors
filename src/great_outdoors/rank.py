@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 
 from great_outdoors import popularity, schedule
 from great_outdoors.collectors.federal import recgov
@@ -7,7 +7,6 @@ from great_outdoors.db import now, parse_stamp
 HOT_COUNT = 300
 HOT_PERMITS = 50
 EVERY_MINUTES = 60
-FILL_DAYS = 400
 
 
 def due(conn, at=None):
@@ -29,9 +28,9 @@ def derive(conn, today=None):
     out = {
         "no_sites": no_sites(conn),
         "popularity": popularity.snapshot(conn, day),
-        "fill_rows": fill(conn, today),
         "hot": hot(conn, day),
         "regrid": regrid(conn, today),
+        "gone_at_release": popularity.release(conn, day),
     }
     conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('derived_at', ?)", (now(),))
     conn.commit()
@@ -47,48 +46,6 @@ def no_sites(conn):
           AND NOT EXISTS (SELECT 1 FROM fetch_plan p WHERE p.facility_id = facilities.id AND p.last_hash IS NULL)
           AND NOT EXISTS (SELECT 1 FROM night_counts n WHERE n.facility_id = facilities.id)"""
     )
-    conn.commit()
-    return cur.rowcount
-
-
-def fill(conn, today):
-    day = today.isoformat()
-    first_next = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
-    end = (today + timedelta(days=FILL_DAYS)).isoformat()
-    conn.execute("DELETE FROM fill_daily WHERE day = ?", (day,))
-    conn.execute("DROP TABLE IF EXISTS temp.fill_now")
-    conn.execute(
-        f"""
-        CREATE TEMP TABLE fill_now AS
-        SELECT facility_id, substr(night, 1, 7) AS month, SUM(open) AS open_nights,
-               SUM(MAX(grid_bookable, open)) AS bookable_nights
-        FROM ({popularity.NIGHTLY}) GROUP BY facility_id, month""",
-        {"start": first_next.isoformat(), "end": end},
-    )
-    conn.execute(
-        """
-        INSERT INTO temp.fill_now (facility_id, month, open_nights, bookable_nights)
-        SELECT d.facility_id, d.month, 0, 0 FROM (SELECT DISTINCT facility_id, month FROM fill_daily
-                                                  WHERE month >= ? AND bookable_nights > 0) d
-        WHERE NOT EXISTS (SELECT 1 FROM temp.fill_now n WHERE n.facility_id = d.facility_id AND n.month = d.month)""",
-        (first_next.isoformat()[:7],),
-    )
-    cur = conn.execute(
-        """
-        INSERT INTO fill_daily (facility_id, month, day, open_nights, bookable_nights, pct_open)
-        SELECT n.facility_id, n.month, :day, n.open_nights, n.bookable_nights,
-               CASE WHEN n.bookable_nights > 0 THEN 1.0 * n.open_nights / n.bookable_nights END
-        FROM temp.fill_now n
-        WHERE NOT EXISTS (
-            SELECT 1 FROM (SELECT open_nights, bookable_nights FROM fill_daily l
-                           WHERE l.facility_id = n.facility_id AND l.month = n.month AND l.day < :day
-                           ORDER BY l.day DESC LIMIT 1) last
-            WHERE last.open_nights = n.open_nights AND last.bookable_nights = n.bookable_nights)
-          AND (n.bookable_nights > 0 OR EXISTS (SELECT 1 FROM fill_daily l WHERE l.facility_id = n.facility_id
-                                                 AND l.month = n.month))""",
-        {"day": day},
-    )
-    conn.execute("DROP TABLE temp.fill_now")
     conn.commit()
     return cur.rowcount
 
@@ -112,7 +69,7 @@ def hot(conn, day, count=HOT_COUNT, permits=HOT_PERMITS, famous=None):
     listed = sorted(recgov.famous_tiers(recgov.load_famous() if famous is None else famous))
     conn.execute(
         f"""
-        UPDATE facilities SET tier = 'off' WHERE kind = 'permit' AND tier = 'famous'
+        UPDATE facilities SET tier = 'broad' WHERE kind = 'permit' AND tier = 'famous'
         AND NOT (provider_id = 'recgov' AND ext_id IN ({",".join("?" * len(listed))}))""",
         listed,
     )
@@ -159,21 +116,3 @@ def regrid(conn, today):
     )
     conn.commit()
     return cur.rowcount
-
-
-def curve(conn, facility_id, today=None):
-    today = today or date.today()
-    week_ago = (today - timedelta(days=7)).isoformat()
-    out = {}
-    for r in conn.execute(
-        "SELECT month, day, open_nights, bookable_nights, pct_open FROM fill_daily"
-        " WHERE facility_id = ? AND month >= ? ORDER BY month, day",
-        (facility_id, today.isoformat()[:7]),
-    ):
-        m = out.setdefault(r["month"], {"month": r["month"], "points": [], "week_ago": None})
-        m["points"].append({"day": r["day"], "pct_open": r["pct_open"]})
-        if r["day"] <= week_ago:
-            m["week_ago"] = r["pct_open"]
-    for m in out.values():
-        m["pct_open"] = m["points"][-1]["pct_open"]
-    return list(out.values())

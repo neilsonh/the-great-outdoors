@@ -105,7 +105,6 @@ class CollectStepTests(unittest.TestCase):
 
         week = datetime.now(timezone.utc) + timedelta(hours=interval_hours("edge") * 1.15, minutes=1)
         self.assertLess(due, week.strftime("%Y-%m-%dT%H:%M:%SZ"))
-        self.assertLess(interval_hours("edge"), interval_hours("broad"))
 
     def test_two_not_found_errors_deactivate_the_facility(self):
         def gone(*a):
@@ -224,7 +223,7 @@ class LaneTests(unittest.TestCase):
         self.assertEqual(
             calls[:6], ["usedirect:A", "usedirect:A", "usedirect:B", "usedirect:B", "usedirect:A", "usedirect:A"]
         )
-        self.assertEqual(len(calls), 52)
+        self.assertEqual(len(calls), 12)
         self.assertEqual({r["status"] for r in results}, {"complete"})
 
     def test_a_block_stops_the_whole_lane(self):

@@ -4,7 +4,7 @@ import unittest.mock
 from collections import Counter
 from datetime import timedelta
 
-from great_outdoors import collect, fill
+from great_outdoors import collect, rank
 from great_outdoors.collectors.state import usedirect
 from great_outdoors.db import now, upsert_facility, upsert_provider
 from great_outdoors.schedule import ensure_plan
@@ -90,8 +90,8 @@ class DayUseTests(unittest.TestCase):
 
     def test_no_sites_in_any_month_means_nothing_to_book_but_one_empty_month_does_not(self):
         self.assertEqual(self.step(), (None, None))
-        self.assertEqual(fill.no_sites(self.conn), 0)
+        self.assertEqual(rank.no_sites(self.conn), 0)
         for (month,) in self.conn.execute("SELECT month FROM fetch_plan WHERE facility_id=?", (self.fid,)).fetchall():
             self.step(month=month)
-        self.assertEqual(fill.no_sites(self.conn), 1)
+        self.assertEqual(rank.no_sites(self.conn), 1)
         self.assertEqual(self.step(4), (1, 1))

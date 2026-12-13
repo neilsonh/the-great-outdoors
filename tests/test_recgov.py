@@ -118,7 +118,7 @@ class RecgovSearchTests(unittest.TestCase):
         self.assertTrue(95 <= len(far) <= 110)
         self.assertEqual(recgov.next_night(self.conn, TODAY), TODAY.isoformat())
 
-    def test_newer_search_replaces_the_grid_open_count(self):
+    def test_a_search_that_leaves_a_campground_out_does_not_make_it_look_booked(self):
         night = "2027-01-02"
         save_night_counts(
             self.conn,
@@ -127,9 +127,8 @@ class RecgovSearchTests(unittest.TestCase):
             AT,
         )
         self.conn.execute("INSERT INTO search_nights VALUES (?, ?, 1)", (night, "2026-12-09T00:00:00Z"))
-        self.conn.execute("INSERT INTO search_open VALUES (?, ?, 1)", (self.a, night))
         got = popularity.nights(self.conn, self.a, "2027-01-01", "2027-01-05")[night]
-        self.assertEqual(got, {"available": 1, "reserved": 3, "closed": 1})
+        self.assertEqual(got, {"available": 2, "reserved": 2, "closed": 1})
 
 
 class InventoryTests(unittest.TestCase):

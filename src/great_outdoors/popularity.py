@@ -1,7 +1,9 @@
 import re
 from datetime import date, timedelta
 
-WINDOW_DAYS = 365
+WINDOW_DAYS = 60
+RELEASE_NIGHTS = 14
+MIN_RELEASE_BOOKABLE = 10
 MIN_BOOKABLE = 100
 MIN_WEEKEND_BOOKABLE = 30
 NOT_OVERNIGHT = re.compile(r"day use|picnic|shelter|pavilion|parking|boat|marina|launch|tour|ticket", re.I)
@@ -13,21 +15,10 @@ LAST_YEAR = """SELECT facility_id, SUM(reservations) AS reservations FROM histor
 
 
 NIGHTLY = """
-    SELECT nc.facility_id, nc.night,
-           CASE WHEN sn.searched_at > nc.checked_at THEN COALESCE(so.open_sites, 0) ELSE nc.available END AS open,
-           nc.available + nc.reserved
-             + CASE WHEN sn.searched_at > nc.checked_at AND nc.night <= rel.through THEN nc.not_released ELSE 0 END
-             AS grid_bookable,
-           nc.closed,
-           CASE WHEN sn.searched_at > nc.checked_at AND nc.night <= rel.through THEN 0 ELSE nc.not_released END
-             AS not_released,
-           nc.walk_up
+    SELECT nc.facility_id, nc.night, nc.available AS open, nc.available + nc.reserved AS grid_bookable,
+           nc.closed, nc.not_released, nc.walk_up
     FROM night_counts nc
     JOIN facilities f ON f.id = nc.facility_id AND f.active = 1 AND f.tier != 'off'
-    LEFT JOIN search_nights sn ON sn.night = nc.night AND f.provider_id = 'recgov' AND f.endpoint = 'camp'
-    LEFT JOIN search_open so ON so.facility_id = nc.facility_id AND so.night = nc.night
-    LEFT JOIN (SELECT facility_id, MAX(night) AS through FROM search_open GROUP BY facility_id) rel
-           ON rel.facility_id = nc.facility_id
     WHERE nc.night >= :start AND nc.night < :end
 """
 
@@ -60,8 +51,41 @@ def snapshot(conn, day=None, window=WINDOW_DAYS):
     """,
         {"day": day, "window": window, "start": day, "end": end, "since": since},
     )
+    conn.execute(
+        """
+        UPDATE popularity_daily SET
+            cabins_available = c.available, cabins_reserved = c.reserved,
+            cabins_booked_pct = CASE WHEN c.available + c.reserved > 0 THEN 1.0 * c.reserved / (c.available + c.reserved) END
+        FROM (SELECT facility_id, SUM(cabins_available) AS available, SUM(cabins_reserved) AS reserved
+              FROM night_counts WHERE night >= :start AND night < :end GROUP BY facility_id
+              HAVING SUM(cabins_available + cabins_reserved) > 0) c
+        WHERE popularity_daily.facility_id = c.facility_id AND popularity_daily.day = :day""",
+        {"day": day, "start": day, "end": end},
+    )
     conn.commit()
     return conn.execute("SELECT COUNT(*) FROM popularity_daily WHERE day=?", (day,)).fetchone()[0]
+
+
+def release(conn, day=None, nights=RELEASE_NIGHTS):
+    day = day or date.today().isoformat()
+    conn.execute(
+        """
+        UPDATE popularity_daily SET release_booked_pct = r.pct
+        FROM (SELECT nc.facility_id, 1.0 * SUM(nc.reserved) / SUM(nc.available + nc.reserved) AS pct
+              FROM night_counts nc
+              JOIN (SELECT facility_id, MAX(night) AS edge FROM night_counts
+                    WHERE available + reserved > 0 AND night >= :day GROUP BY facility_id) e
+                ON e.facility_id = nc.facility_id
+              JOIN facilities f ON f.id = nc.facility_id AND f.tier = 'famous'
+              WHERE nc.night > date(e.edge, :back) AND nc.night <= e.edge
+              GROUP BY nc.facility_id HAVING SUM(nc.available + nc.reserved) >= :least) r
+        WHERE popularity_daily.facility_id = r.facility_id AND popularity_daily.day = :day""",
+        {"day": day, "back": f"-{nights} days", "least": MIN_RELEASE_BOOKABLE},
+    )
+    conn.commit()
+    return conn.execute(
+        "SELECT COUNT(*) FROM popularity_daily WHERE day = ? AND release_booked_pct >= 0.95", (day,)
+    ).fetchone()[0]
 
 
 def nights(conn, facility_id, start, end):
