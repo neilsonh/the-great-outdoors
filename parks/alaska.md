@@ -5,9 +5,8 @@
 | Park | Campgrounds |
 |---|---|
 | Afognak Island State Park | [Public Use Cabin](https://reservealaskastateparks.com/park/1/26) |
-| Birch Lake State Recreation Site | [Ice Hut](https://reservealaskastateparks.com/park/26/29), [Public Use Cabin](https://reservealaskastateparks.com/park/26/28) |
+| Birch Lake State Recreation Site | [Public Use Cabin](https://reservealaskastateparks.com/park/26/28) |
 | Bird Creek Campground | [Public Use Cabin](https://reservealaskastateparks.com/park/9/30) |
-| Buskin River State Recreation Site | [Shelter](https://reservealaskastateparks.com/park/2/31) |
 | Byers Lake Campground | [Public Use Cabin](https://reservealaskastateparks.com/park/20/32) |
 | Caines Head State Recreation Area | [Public Use Cabin](https://reservealaskastateparks.com/park/10/33) |
 | Channel Islands State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/36/34) |

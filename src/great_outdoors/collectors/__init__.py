@@ -1,8 +1,17 @@
 from great_outdoors.collectors.federal import recgov
-from great_outdoors.collectors.state import brandt, camis, colorado, reserveamerica, southcarolina, tennessee, usedirect
+from great_outdoors.collectors.state import (
+    brandt,
+    camis,
+    colorado,
+    itinio,
+    newjersey,
+    reserveamerica,
+    southcarolina,
+    usedirect,
+)
 
 FEDERAL = (recgov,)
-STATE = (usedirect, reserveamerica, camis, brandt, southcarolina, colorado, tennessee)
+STATE = (usedirect, reserveamerica, camis, brandt, itinio, newjersey, southcarolina, colorado)
 COLLECTORS = {site.API: site for site in FEDERAL + STATE}
 
 

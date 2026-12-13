@@ -197,6 +197,7 @@ def upsert_provider(conn, id, name, api, base_url=None, booking_url=None, state=
         " booking_url=excluded.booking_url, state=excluded.state",
         (id, name, api, base_url, booking_url, state),
     )
+    conn.commit()
 
 
 def upsert_place(conn, provider_id, ext_id, name, state=None, lat=None, lon=None):

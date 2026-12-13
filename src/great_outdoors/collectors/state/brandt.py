@@ -121,10 +121,12 @@ def load(conn, code, fetcher=None, delay=DELAY):
     system, pid = SYSTEMS[code], provider_id(code)
     base = system["base"]
     upsert_provider(conn, pid, system["name"], API, base, base, code)
-    kept = 0
-    for p in parse_search(fetcher(conn, pid, base + SEARCH)):
-        if not parse_sites(fetcher(conn, pid, base + DETAILS.format(facility=p["id"]))):
-            continue
+    parks = [
+        p
+        for p in parse_search(fetcher(conn, pid, base + SEARCH))
+        if parse_sites(fetcher(conn, pid, base + DETAILS.format(facility=p["id"])))
+    ]
+    for p in parks:
         name = clean_name(p["name"])
         place = upsert_place(conn, pid, p["id"], name, code, p["lat"], p["lon"])
         upsert_facility(
@@ -140,9 +142,8 @@ def load(conn, code, fetcher=None, delay=DELAY):
             p["lon"],
             url=base + DETAILS.format(facility=p["id"]),
         )
-        kept += 1
     conn.commit()
-    return {"parks": kept}
+    return {"parks": len(parks)}
 
 
 def inventory(conn, only=None, log=print):
