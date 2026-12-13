@@ -56,13 +56,13 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Oklahoma](parks/oklahoma.md) | [Oklahoma State Parks](https://okstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Oregon](parks/oregon.md) | [Oregon State Parks](https://oregonstateparks.reserveamerica.com), [Oregon Metro](https://reservemetro.usedirect.com) | ReserveAmerica, UseDirect | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | [Pennsylvania](parks/pennsylvania.md) | [Pennsylvania State Parks](https://pennsylvaniastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| Rhode Island | [reserveamerica.com](https://www.reserveamerica.com/) | ReserveAmerica | not yet |
+| [Rhode Island](parks/rhode-island.md) | [Rhode Island State Parks](https://rhodeislandstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [South Carolina](parks/south-carolina.md) | [South Carolina State Parks](https://reserve.southcarolinaparks.com) | Own site | [`southcarolina.py`](src/great_outdoors/collectors/state/southcarolina.py) |
 | [South Dakota](parks/south-dakota.md) | [South Dakota State Parks](https://reservations.gooutdoorssouthdakota.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
 | [Tennessee](parks/tennessee.md) | [Tennessee State Parks](https://reserve.tnstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py) |
 | [Texas](parks/texas.md) | [Texas State Parks](https://texasstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| Vermont | [vtstateparks-visit.com](https://vtstateparks-visit.com/) | ReserveAmerica | not yet |
+| [Vermont](parks/vermont.md) | [Vermont State Parks](https://vtstateparks-visit.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Virginia](parks/virginia.md) | [Reserve VA Parks](https://reservevaparks.com), [Fairfax County Parks](https://fairfax.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | [Washington](parks/washington.md) | [Washington State Parks](https://washington.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
 | West Virginia | [reservations.wvstateparks.com](https://reservations.wvstateparks.com/) | Inntopia | not yet |

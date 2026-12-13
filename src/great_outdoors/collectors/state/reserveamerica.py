@@ -30,6 +30,12 @@ CONTRACTS = {
         "slug": None,
     },
     "MD": {"name": "Maryland State Parks", "base": "https://parkreservations.maryland.gov", "slug": None},
+    "RI": {
+        "name": "Rhode Island State Parks",
+        "base": "https://rhodeislandstateparks.reserveamerica.com",
+        "slug": None,
+    },
+    "VT": {"name": "Vermont State Parks", "base": "https://vtstateparks-visit.com", "slug": None},
     "CT": {"name": "Connecticut State Parks", "base": "https://connecticutstateparks.reserveamerica.com", "slug": None},
     "DE": {"name": "Delaware State Parks", "base": "https://delawarestateparks.reserveamerica.com", "slug": None},
     "IN": {"name": "Indiana State Parks", "base": "https://indianastateparks.reserveamerica.com", "slug": None},

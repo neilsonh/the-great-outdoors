@@ -75,11 +75,6 @@
 
 | Park | Campgrounds |
 |---|---|
-| East Bliss Butte Natural Area | [East Bliss Butte Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Ennis Creek Forest Habitat Preserve | [Ennis Creek Forest Habitat Preserve SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Escobar Cemetery | [Escobar Cemetery SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Farmington Paddle Launch Nature Park | [Farmington Paddle Launch Nature Park SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Fern Hill Forest Natural Area | [Fern Hill Forest Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Gabbert Butte Natural Area | [Gabbert Butte Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Gabbert Hill East Natural Area | [Gabbert Hill East Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 | Gales Forest Grove Natural Area | [Gales Forest Grove Natural Area SUP](https://reservemetro.usedirect.com/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx) |
