@@ -36,7 +36,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | Kansas | [campitks.gov](https://www.campitks.gov/) | ReserveAmerica | not yet |
 | [Kentucky](parks/kentucky.md) | [Kentucky State Parks](https://kentuckystateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Louisiana](parks/louisiana.md) | [Louisiana State Parks](https://reservations.gooutdoorslouisiana.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
-| Maine | [cg-public-prod.web.maine.gov](https://cg-public-prod.web.maine.gov/public/index) | Own site (Tyler) | not yet |
+| [Maine](parks/maine.md) | [Maine State Parks](https://www.campwithme.com) | Own site | not yet |
 | [Maryland](parks/maryland.md) | [Maryland Park Reservations](https://parkreservations.maryland.gov) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Massachusetts](parks/massachusetts.md) | [Massachusetts State Parks](https://massdcrcamping.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
 | [Michigan](parks/michigan.md) | [Michigan State Parks](https://midnrreservations.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |

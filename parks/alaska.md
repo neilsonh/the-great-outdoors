@@ -10,7 +10,6 @@
 | Byers Lake Campground | [Public Use Cabin](https://reservealaskastateparks.com/park/20/32) |
 | Caines Head State Recreation Area | [Public Use Cabin](https://reservealaskastateparks.com/park/10/33) |
 | Channel Islands State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/36/34) |
-| Chena Pump Wayside State Recreation Site | [Shelter](https://reservealaskastateparks.com/park/27/36) |
 | Chena River State Recreation Area | [Group Camping](https://reservealaskastateparks.com/park/28/25), [Public Use Cabin](https://reservealaskastateparks.com/park/28/22) |
 | Chilkat State Park | [Shelter](https://reservealaskastateparks.com/park/37/41) |
 | Chilkoot Lake State Recreation Site | [Shelter](https://reservealaskastateparks.com/park/38/43) |
