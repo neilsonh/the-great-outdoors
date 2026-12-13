@@ -10,7 +10,7 @@ from pathlib import Path
 
 from great_outdoors import collect, fetch, watches
 from great_outdoors.db import apply_snapshot, connect, upsert_facility, upsert_provider
-from great_outdoors.schedule import ensure_plan
+from great_outdoors.schedule import ensure_plan, interval_hours
 from tests.helpers import AT, TODAY, camp_payload, setup_db
 
 
@@ -103,8 +103,9 @@ class CollectStepTests(unittest.TestCase):
         ).fetchone()[0]
         from datetime import datetime, timezone
 
-        week = (datetime.now(timezone.utc) + timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.assertLess(due, week)
+        week = datetime.now(timezone.utc) + timedelta(hours=interval_hours("edge") * 1.15, minutes=1)
+        self.assertLess(due, week.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.assertLess(interval_hours("edge"), interval_hours("broad"))
 
     def test_two_not_found_errors_deactivate_the_facility(self):
         def gone(*a):

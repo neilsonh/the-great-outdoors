@@ -1,0 +1,24 @@
+# Arizona state parks
+
+## [Arizona State Parks](https://ArizonaStateParks.com)
+
+| Park | Campgrounds |
+|---|---|
+| Alamo Lake | [Cabins](https://ArizonaStateParks.com/reserve#!park/1/1), [Campground A Loop](https://ArizonaStateParks.com/reserve#!park/1/2), [Campground B Loop](https://ArizonaStateParks.com/reserve#!park/1/3), [Campground C Loop](https://ArizonaStateParks.com/reserve#!park/1/4), [Campground D Loop](https://ArizonaStateParks.com/reserve#!park/1/5), [Campground E Loop](https://ArizonaStateParks.com/reserve#!park/1/6), [Campground Full Hookup Loop](https://ArizonaStateParks.com/reserve#!park/1/7), [Ramada Camping](https://ArizonaStateParks.com/reserve#!park/1/11) |
+| Buckskin Mountain | [Main Campground](https://ArizonaStateParks.com/reserve#!park/2/13) |
+| Catalina | [Campground A Loop](https://ArizonaStateParks.com/reserve#!park/3/17), [Campground B Loop](https://ArizonaStateParks.com/reserve#!park/3/18), [Campground Ringtail Loop](https://ArizonaStateParks.com/reserve#!park/3/19) |
+| Cattail Cove | [Lower Campground](https://ArizonaStateParks.com/reserve#!park/4/25), [Upper Cattail Cove Campground](https://ArizonaStateParks.com/reserve#!park/4/112) |
+| Dead Horse Ranch | [Blackhawk Loop Campground](https://ArizonaStateParks.com/reserve#!park/5/27), [Cabins](https://ArizonaStateParks.com/reserve#!park/5/28), [Cooper's Hawk Loop Campground](https://ArizonaStateParks.com/reserve#!park/5/29), [Quail Loop Campground](https://ArizonaStateParks.com/reserve#!park/5/34), [Red-Tailed Hawk Loop Campground](https://ArizonaStateParks.com/reserve#!park/5/36) |
+| Fool Hollow Lake | [Bald Eagle Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/37), [Cinnamon Teal Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/38), [Mallard Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/40), [Northern Harrier Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/41), [Osprey Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/42), [Redhead Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/44), [Ruddy Duck Loop Campground](https://ArizonaStateParks.com/reserve#!park/6/45) |
+| Homolovi | [East Loop Campground](https://ArizonaStateParks.com/reserve#!park/9/46), [West Loop Campground](https://ArizonaStateParks.com/reserve#!park/9/48) |
+| Kartchner Caverns | [Cabins](https://ArizonaStateParks.com/reserve#!park/11/49), [Campground Lower Loop](https://ArizonaStateParks.com/reserve#!park/11/50), [Campground Upper Loop](https://ArizonaStateParks.com/reserve#!park/11/51) |
+| Lake Havasu | [Cabin Loop](https://ArizonaStateParks.com/reserve#!park/12/56), [Cabin Loop Campsites](https://ArizonaStateParks.com/reserve#!park/12/55), [Main Campground](https://ArizonaStateParks.com/reserve#!park/12/58), [TerrainHopper](https://ArizonaStateParks.com/reserve#!park/12/115) |
+| Lost Dutchman | [Cabin Loop](https://ArizonaStateParks.com/reserve#!park/13/60), [Main Campground](https://ArizonaStateParks.com/reserve#!park/13/64), [Sites 105-134 Campground](https://ArizonaStateParks.com/reserve#!park/13/66), [Sites 75-104 Campground](https://ArizonaStateParks.com/reserve#!park/13/67) |
+| Lyman Lake | [Bass Campground](https://ArizonaStateParks.com/reserve#!park/14/72), [Cabins](https://ArizonaStateParks.com/reserve#!park/14/69), [Walleye Campground](https://ArizonaStateParks.com/reserve#!park/14/73) |
+| Oracle | [TerrainHopper](https://ArizonaStateParks.com/reserve#!park/15/114) |
+| Patagonia Lake | [Boat-In Campsites](https://ArizonaStateParks.com/reserve#!park/16/74), [Cabin Loop Campsites](https://ArizonaStateParks.com/reserve#!park/16/75), [Cabins](https://ArizonaStateParks.com/reserve#!park/16/76), [East Campground](https://ArizonaStateParks.com/reserve#!park/16/78), [West Campground](https://ArizonaStateParks.com/reserve#!park/16/81) |
+| Picacho Peak | [Bobcat Rustic](https://ArizonaStateParks.com/reserve#!park/17/111), [Campground A Loop](https://ArizonaStateParks.com/reserve#!park/17/82), [Campground B Loop](https://ArizonaStateParks.com/reserve#!park/17/83), [Campground C Loop](https://ArizonaStateParks.com/reserve#!park/17/84), [Day Use Areas](https://ArizonaStateParks.com/reserve#!park/17/86), [Group Area Campground](https://ArizonaStateParks.com/reserve#!park/17/87) |
+| River Island | [Main Campground](https://ArizonaStateParks.com/reserve#!park/20/94) |
+| Rockin' River Ranch | [TerrainHopper](https://ArizonaStateParks.com/reserve#!park/25/113) |
+| Roper Lake | [Cabins](https://ArizonaStateParks.com/reserve#!park/21/96), [Cottonwood Campground](https://ArizonaStateParks.com/reserve#!park/21/97), [Gila Campground](https://ArizonaStateParks.com/reserve#!park/21/100), [Gila Loop](https://ArizonaStateParks.com/reserve#!park/21/101), [Hacienda Campground](https://ArizonaStateParks.com/reserve#!park/21/102) |
+| Slide Rock | [Day Use Areas](https://ArizonaStateParks.com/reserve#!park/22/104) |

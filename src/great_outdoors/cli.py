@@ -36,6 +36,8 @@ def main(argv=None):
     h = sub.add_parser("history", help="load a Recreation.gov reservations zip")
     h.add_argument("zip")
     sub.add_parser("status", help="what was collected and what is failing")
+    pk = sub.add_parser("parks", help="write one page per state listing its state parks")
+    pk.add_argument("--out", default="parks")
     args = ap.parse_args(argv)
     conn = connect()
     if args.cmd == "tick":
@@ -55,6 +57,11 @@ def main(argv=None):
         from great_outdoors import history
 
         log(f"history: {history.load(conn, args.zip)}")
+        return 0
+    if args.cmd == "parks":
+        from great_outdoors import catalog
+
+        log(f"parks pages: {catalog.write(conn, args.out)}")
         return 0
     from great_outdoors import report
 
