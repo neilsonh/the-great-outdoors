@@ -20,7 +20,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 |---|---|---|---|
 | Alabama | [reserve.alapark.com](https://reserve.alapark.com/) | Itinio | not yet |
 | Alaska | [reservealaskastateparks.com](https://reservealaskastateparks.com) | UseDirect | not yet |
-| [Arizona](parks/arizona.md) | [Arizona State Parks](https://ArizonaStateParks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
+| [Arizona](parks/arizona.md) | [Arizona State Parks](https://azstateparks.com/reserve/) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | Arkansas | [reserve.arkansasstateparks.com](https://reserve.arkansasstateparks.com/) | Itinio | not yet |
 | [California](parks/california.md) | [ReserveCalifornia](https://www.reservecalifornia.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
 | [Colorado](parks/colorado.md) | [Colorado Parks and Wildlife](https://www.cpwshop.com) | Own site | [`colorado.py`](src/great_outdoors/collectors/state/colorado.py) |

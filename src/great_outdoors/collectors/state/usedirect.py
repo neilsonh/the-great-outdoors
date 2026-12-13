@@ -92,8 +92,8 @@ SYSTEMS = {
         "title": "Arizona State Parks",
         "state": "AZ",
         "api": "https://azrdr.usedirect.com/azrdr/",
-        "site": "https://ArizonaStateParks.com",
-        "book": "/reserve#!park/{place}/{facility}",
+        "site": "https://azstateparks.com",
+        "book": "/reserve/#!park/{place}/{facility}",
     },
     "FairfaxCountyParks": {
         "title": "Fairfax County Parks",
