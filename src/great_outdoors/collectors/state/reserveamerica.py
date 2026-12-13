@@ -30,6 +30,26 @@ CONTRACTS = {
         "slug": None,
     },
     "MD": {"name": "Maryland State Parks", "base": "https://parkreservations.maryland.gov", "slug": None},
+    "CT": {"name": "Connecticut State Parks", "base": "https://connecticutstateparks.reserveamerica.com", "slug": None},
+    "DE": {"name": "Delaware State Parks", "base": "https://delawarestateparks.reserveamerica.com", "slug": None},
+    "IN": {"name": "Indiana State Parks", "base": "https://indianastateparks.reserveamerica.com", "slug": None},
+    "IA": {"name": "Iowa State Parks", "base": "https://iowastateparks.reserveamerica.com", "slug": None},
+    "KY": {"name": "Kentucky State Parks", "base": "https://kentuckystateparks.reserveamerica.com", "slug": None},
+    "MA": {"name": "Massachusetts State Parks", "base": "https://massdcrcamping.reserveamerica.com", "slug": None},
+    "MT": {"name": "Montana State Parks", "base": "https://montanastateparks.reserveamerica.com", "slug": None},
+    "NE": {"name": "Nebraska State Parks", "base": "https://nebraskastateparks.reserveamerica.com", "slug": None},
+    "NH": {
+        "name": "New Hampshire State Parks",
+        "base": "https://newhampshirestateparks.reserveamerica.com",
+        "slug": None,
+    },
+    "NM": {"name": "New Mexico State Parks", "base": "https://newmexicostateparks.reserveamerica.com", "slug": None},
+    "OK": {"name": "Oklahoma State Parks", "base": "https://okstateparks.reserveamerica.com", "slug": None},
+    "PA": {
+        "name": "Pennsylvania State Parks",
+        "base": "https://pennsylvaniastateparks.reserveamerica.com",
+        "slug": None,
+    },
 }
 STATUS = {
     "a": "available",
@@ -42,7 +62,6 @@ STATUS = {
 }
 DAYS = 14
 PAGE = 25
-WINDOW_MONTHS = {"OR": 7, "UT": 12, "TX": 5, "NY": 9, "GA": 24, "NC": 12, "MD": 12}
 EDGE_DAYS = 150
 
 
@@ -127,12 +146,6 @@ def windows(month, today):
         out.append(d)
         d += timedelta(days=DAYS)
     return out
-
-
-def horizon(code, today):
-    months = WINDOW_MONTHS.get(code, 12)
-    y, m = divmod(today.month - 1 + months + 1, 12)
-    return f"{today.year + y:04d}-{m + 1:02d}"
 
 
 def fetch_month(conn, provider, facility, month, today, fetcher):

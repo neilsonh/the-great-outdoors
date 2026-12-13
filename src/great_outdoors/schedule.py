@@ -2,7 +2,6 @@ import random
 from datetime import timedelta
 
 from great_outdoors.collectors import COLLECTORS
-from great_outdoors.collectors.state import reserveamerica
 from great_outdoors.db import parse_stamp, stamp
 from great_outdoors.fetch import group
 
@@ -43,32 +42,17 @@ def ensure_plan(conn, today, at):
             " AND facility_id NOT IN (SELECT facility_id FROM watches WHERE active = 1)",
             (near[-1],),
         )
-    for code in reserveamerica.WINDOW_MONTHS:
-        pid, beyond = reserveamerica.provider_id(code), reserveamerica.horizon(code, today)
-        conn.execute(
-            "DELETE FROM fetch_plan WHERE month >= ? AND facility_id IN"
-            " (SELECT id FROM facilities WHERE provider_id = ?)",
-            (beyond, pid),
-        )
-        conn.execute(
-            "DELETE FROM night_counts WHERE night >= ? AND facility_id IN"
-            " (SELECT id FROM facilities WHERE provider_id = ?)",
-            (beyond, pid),
-        )
-    ra = {reserveamerica.provider_id(c): reserveamerica.horizon(c, today) for c in reserveamerica.WINDOW_MONTHS}
-    ra_sql = " AND NOT (" + " OR ".join("(provider_id = ? AND ? >= ?)" for _ in ra) + ")" if ra else ""
     for month in wanted:
-        ra_args = [x for pid, beyond in ra.items() for x in (pid, month, beyond)]
         conn.execute(
             "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
-            " SELECT id, ?, ? FROM facilities WHERE active=1 AND tier != 'off' AND ? <= ?" + ra_sql,
-            (month, at, month, near[-1], *ra_args),
+            " SELECT id, ?, ? FROM facilities WHERE active=1 AND tier != 'off' AND ? <= ?",
+            (month, at, month, near[-1]),
         )
         conn.execute(
             "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
             " SELECT DISTINCT w.facility_id, ?, ? FROM watches w JOIN facilities f ON f.id = w.facility_id"
-            " WHERE w.active=1" + ra_sql.replace("provider_id", "f.provider_id"),
-            (month, at, *ra_args),
+            " WHERE w.active=1",
+            (month, at),
         )
     conn.commit()
 

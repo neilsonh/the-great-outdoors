@@ -1,6 +1,6 @@
 # Arizona state parks
 
-## [Arizona State Parks](https://azstateparks.com/reserve/)
+## [Arizona State Parks](https://azstateparks.com)
 
 | Park | Campgrounds |
 |---|---|
@@ -12,13 +12,10 @@
 | Fool Hollow Lake | [Bald Eagle Loop Campground](https://azstateparks.com/reserve/#!park/6/37), [Cinnamon Teal Loop Campground](https://azstateparks.com/reserve/#!park/6/38), [Mallard Loop Campground](https://azstateparks.com/reserve/#!park/6/40), [Northern Harrier Loop Campground](https://azstateparks.com/reserve/#!park/6/41), [Osprey Loop Campground](https://azstateparks.com/reserve/#!park/6/42), [Redhead Loop Campground](https://azstateparks.com/reserve/#!park/6/44), [Ruddy Duck Loop Campground](https://azstateparks.com/reserve/#!park/6/45) |
 | Homolovi | [East Loop Campground](https://azstateparks.com/reserve/#!park/9/46), [West Loop Campground](https://azstateparks.com/reserve/#!park/9/48) |
 | Kartchner Caverns | [Cabins](https://azstateparks.com/reserve/#!park/11/49), [Campground Lower Loop](https://azstateparks.com/reserve/#!park/11/50), [Campground Upper Loop](https://azstateparks.com/reserve/#!park/11/51) |
-| Lake Havasu | [Cabin Loop](https://azstateparks.com/reserve/#!park/12/56), [Cabin Loop Campsites](https://azstateparks.com/reserve/#!park/12/55), [Main Campground](https://azstateparks.com/reserve/#!park/12/58), [TerrainHopper](https://azstateparks.com/reserve/#!park/12/115) |
+| Lake Havasu | [Cabin Loop](https://azstateparks.com/reserve/#!park/12/56), [Cabin Loop Campsites](https://azstateparks.com/reserve/#!park/12/55), [Main Campground](https://azstateparks.com/reserve/#!park/12/58) |
 | Lost Dutchman | [Cabin Loop](https://azstateparks.com/reserve/#!park/13/60), [Main Campground](https://azstateparks.com/reserve/#!park/13/64), [Sites 105-134 Campground](https://azstateparks.com/reserve/#!park/13/66), [Sites 75-104 Campground](https://azstateparks.com/reserve/#!park/13/67) |
 | Lyman Lake | [Bass Campground](https://azstateparks.com/reserve/#!park/14/72), [Cabins](https://azstateparks.com/reserve/#!park/14/69), [Walleye Campground](https://azstateparks.com/reserve/#!park/14/73) |
-| Oracle | [TerrainHopper](https://azstateparks.com/reserve/#!park/15/114) |
-| Patagonia Lake | [Boat-In Campsites](https://azstateparks.com/reserve/#!park/16/74), [Cabin Loop Campsites](https://azstateparks.com/reserve/#!park/16/75), [Cabins](https://azstateparks.com/reserve/#!park/16/76), [East Campground](https://azstateparks.com/reserve/#!park/16/78), [West Campground](https://azstateparks.com/reserve/#!park/16/81) |
-| Picacho Peak | [Bobcat Rustic](https://azstateparks.com/reserve/#!park/17/111), [Campground A Loop](https://azstateparks.com/reserve/#!park/17/82), [Campground B Loop](https://azstateparks.com/reserve/#!park/17/83), [Campground C Loop](https://azstateparks.com/reserve/#!park/17/84), [Day Use Areas](https://azstateparks.com/reserve/#!park/17/86), [Group Area Campground](https://azstateparks.com/reserve/#!park/17/87) |
+| Patagonia Lake | [Boat-In Campsites](https://azstateparks.com/reserve/#!park/16/74), [Cabins](https://azstateparks.com/reserve/#!park/16/76), [East Campground](https://azstateparks.com/reserve/#!park/16/78), [West Campground](https://azstateparks.com/reserve/#!park/16/81) |
+| Picacho Peak | [Bobcat Rustic](https://azstateparks.com/reserve/#!park/17/111), [Campground A Loop](https://azstateparks.com/reserve/#!park/17/82), [Campground B Loop](https://azstateparks.com/reserve/#!park/17/83), [Campground C Loop](https://azstateparks.com/reserve/#!park/17/84) |
 | River Island | [Main Campground](https://azstateparks.com/reserve/#!park/20/94) |
-| Rockin' River Ranch | [TerrainHopper](https://azstateparks.com/reserve/#!park/25/113) |
 | Roper Lake | [Cabins](https://azstateparks.com/reserve/#!park/21/96), [Cottonwood Campground](https://azstateparks.com/reserve/#!park/21/97), [Gila Campground](https://azstateparks.com/reserve/#!park/21/100), [Gila Loop](https://azstateparks.com/reserve/#!park/21/101), [Hacienda Campground](https://azstateparks.com/reserve/#!park/21/102) |
-| Slide Rock | [Day Use Areas](https://azstateparks.com/reserve/#!park/22/104) |

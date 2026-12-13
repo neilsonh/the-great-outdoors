@@ -81,12 +81,12 @@ def parse(text, month):
 
 
 SYSTEMS = {
-    "AlabamaStateParks": {
-        "title": "Alabama State Parks",
-        "state": "AL",
-        "api": "https://alabamardr.usedirect.com/alabamardr/",
-        "site": "https://www.reservealapark.com",
-        "book": "/AlabamaWebHome/Facilities/SearchViewUnitAvailabity.aspx",
+    "AlaskaStateParks": {
+        "title": "Alaska State Parks",
+        "state": "AK",
+        "api": "https://rdr.prod.ak.rd12.recreation-management.tylerapp.com/",
+        "site": "https://reservealaskastateparks.com",
+        "book": "/park/{place}/{facility}",
     },
     "ArizonaStateParks": {
         "title": "Arizona State Parks",
@@ -109,12 +109,19 @@ SYSTEMS = {
         "site": "https://www.reserve.floridastateparks.org",
         "book": "/Web#!park/{place}/{facility}",
     },
-    "MaricopaCountyParks": {
-        "title": "Maricopa County Parks",
-        "state": "AZ",
-        "api": "https://maricopardr.usedirect.com/maricopardr/",
-        "site": "https://www.maricopacountyparks.org",
-        "book": "/MaricopaWeb/Facilities/SearchViewUnitAvailabity.aspx",
+    "HawaiiStateParks": {
+        "title": "Hawaii State Parks",
+        "state": "HI",
+        "api": "https://hawaiirdr.usedirect.com/hawaiirdr/",
+        "site": "https://explore.ehawaii.gov",
+        "book": "/Web#!park/{place}/{facility}",
+    },
+    "IllinoisStateParks": {
+        "title": "Illinois State Parks",
+        "state": "IL",
+        "api": "https://il-rdr.recreation-management.tylerapp.com/IllinoisRDR/",
+        "site": "https://recreation.exploremoreil.com",
+        "book": "/IllinoisWeb#!park/{place}/{facility}",
     },
     "MinnesotaStateParks": {
         "title": "Minnesota State Parks",
@@ -129,6 +136,20 @@ SYSTEMS = {
         "api": "https://msprdr.usedirect.com/msprdr/",
         "site": "https://icampmo1.usedirect.com",
         "book": "/MSPWeb#!park/{place}/{facility}",
+    },
+    "NevadaStateParks": {
+        "title": "Nevada State Parks",
+        "state": "NV",
+        "api": "https://nevadardr.usedirect.com/NevadaRDR/",
+        "site": "https://reservenevada.com",
+        "book": "/NevadaWeb#!park/{place}/{facility}",
+    },
+    "NorthDakotaStateParks": {
+        "title": "North Dakota State Parks",
+        "state": "ND",
+        "api": "https://ndparksrdr.usedirect.com/rdr/",
+        "site": "https://www.reservendparks.com",
+        "book": "/Web#!park/{place}/{facility}",
     },
     "OhioStateParks": {
         "title": "Ohio State Parks",
@@ -156,6 +177,13 @@ SYSTEMS = {
         "state": "VA",
         "api": "https://prod-va-rdr.recreation-management.tylerapp.com/virginiardr/",
         "site": "https://reservevaparks.com",
+        "book": "/Web#!park/{place}/{facility}",
+    },
+    "WyomingStateParks": {
+        "title": "Wyoming State Parks",
+        "state": "WY",
+        "api": "https://wyordr.usedirect.com/wyomingrdr/",
+        "site": "https://reserve.wyoming.gov",
         "book": "/Web#!park/{place}/{facility}",
     },
 }

@@ -94,7 +94,7 @@ class ReserveAmericaTests(unittest.TestCase):
         self.assertEqual(len(pages), 6)
         self.assertEqual({n["status"] for n in nights}, {"closed"})
 
-    def test_months_past_the_booking_window_are_not_planned(self):
+    def test_months_past_the_next_two_are_not_planned(self):
         conn = setup_db()
         upsert_provider(conn, "reserveamerica:OR", "Oregon", "reserveamerica", "https://or.test")
         fid = upsert_facility(conn, "reserveamerica:OR", "402165", "campground", "camp", "South Beach")
@@ -158,10 +158,6 @@ class ReserveAmericaContractTests(unittest.TestCase):
             ra.directory_url("MD"),
             "https://parkreservations.maryland.gov/campgroundDirectoryList.do?contractCode=MD&startIdx=0",
         )
-
-    def test_every_contract_has_a_booking_window(self):
-        self.assertEqual(set(ra.WINDOW_MONTHS), set(ra.CONTRACTS))
-        self.assertEqual(ra.horizon("TX", date(2026, 12, 9)), "2027-06")
 
     def test_every_contract_is_its_own_state_on_one_shared_backend(self):
         for code in ra.CONTRACTS:

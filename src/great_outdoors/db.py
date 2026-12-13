@@ -183,10 +183,6 @@ def connect(path=None):
         for column in columns:
             if column.split()[0] not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
-    conn.execute("UPDATE facilities SET tier = 'broad' WHERE tier = 'famous'")
-    conn.execute("DROP TABLE IF EXISTS search_open")
-    conn.execute("DROP TABLE IF EXISTS search_nights")
-    conn.execute("DROP TABLE IF EXISTS fill_daily")
     return conn
 
 
