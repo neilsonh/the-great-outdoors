@@ -9,7 +9,7 @@
         <string>{{REPO}}/.venv/bin/great-outdoors</string>
         <string>tick</string>
         <string>--seconds</string>
-        <string>240</string>
+        <string>200</string>
         <string>--sources</string>
         <string>brandt</string>
     </array>
