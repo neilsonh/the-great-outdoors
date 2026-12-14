@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from great_outdoors.collectors import for_provider
-from great_outdoors.db import apply_snapshot, connect, is_watched, now, save_night_counts
+from great_outdoors.db import apply_snapshot, connect, is_watched, now, parse_stamp, save_night_counts
 from great_outdoors.fetch import (
     DELAY,
     Blocked,
@@ -24,6 +24,7 @@ from great_outdoors.schedule import mark_fetched, next_task
 GONE_CODES = ("HTTP 400", "HTTP 404")
 ERRORS_BEFORE_PAUSE = 3
 ERROR_PAUSE_MINUTES = 15
+DAYS_FAILING_BEFORE_RETIRE = 3
 
 
 def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=None):
@@ -128,7 +129,7 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
         nights, raw, key = load(conn, provider, facility, month, today, fetcher, counts)
     except (IOError, ValueError) as e:
         counts["not_found" if any(c in str(e) for c in GONE_CODES) else "errors"] += 1
-        record_error(conn, facility, f"{type(e).__name__}: {e}")
+        record_error(conn, facility, f"{type(e).__name__}: {e}", at)
         mark_fetched(conn, facility["id"], month, "retry", at, task["last_hash"], facility["provider_id"])
         conn.commit()
         return
@@ -160,8 +161,8 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
             if h != task["last_hash"]:
                 archive(provider["id"], f"{facility['ext_id']}_{month}", raw)
             conn.commit()
-    if facility["last_error"]:
-        conn.execute("UPDATE facilities SET last_error=NULL WHERE id=?", (facility["id"],))
+    if facility["last_error"] or facility["failing_since"]:
+        conn.execute("UPDATE facilities SET last_error=NULL, failing_since=NULL WHERE id=?", (facility["id"],))
     kind = month_kind(conn, facility, month, watched)
     mark_fetched(conn, facility["id"], month, kind, at, h, facility["provider_id"])
     if kind == "day_use":
@@ -215,13 +216,27 @@ def load(conn, provider, facility, month, today, fetcher, counts):
     return nights, raw, key
 
 
-def record_error(conn, facility, error):
+def record_error(conn, facility, error, at):
     code = next((c for c in GONE_CODES if c in error), None)
     previous = facility["last_error"] or ""
-    if code and code in previous:
-        conn.execute("UPDATE facilities SET active=0, last_error=? WHERE id=?", (error[:300], facility["id"]))
-    else:
-        conn.execute("UPDATE facilities SET last_error=? WHERE id=?", (error[:300], facility["id"]))
+    since = facility["failing_since"] or at
+    retire = (code and code in previous) or failing_alone(conn, facility, since, at)
+    conn.execute(
+        "UPDATE facilities SET active=?, last_error=?, failing_since=? WHERE id=?",
+        (0 if retire else 1, error[:300], since, facility["id"]),
+    )
+
+
+def failing_alone(conn, facility, since, at):
+    if parse_stamp(since) > parse_stamp(at) - timedelta(days=DAYS_FAILING_BEFORE_RETIRE):
+        return False
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM fetch_plan p JOIN facilities f ON f.id = p.facility_id"
+            " WHERE f.provider_id=? AND f.id != ? AND f.failing_since IS NULL AND p.last_fetched > ? LIMIT 1",
+            (facility["provider_id"], facility["id"], since),
+        ).fetchone()
+    )
 
 
 def save_counts(conn, run_id, counts):

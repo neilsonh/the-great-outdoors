@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
 CABIN = re.compile(r"cabin|yurt|cottage|lodge|tipi|teepee", re.I)
 ADDED_COLUMNS = {
-    "facilities": ("sites INTEGER", "overnight INTEGER"),
+    "facilities": ("sites INTEGER", "overnight INTEGER", "failing_since TEXT"),
     "watches": ("days TEXT",),
     "night_counts": ("cabins_available INTEGER NOT NULL DEFAULT 0", "cabins_reserved INTEGER NOT NULL DEFAULT 0"),
     "popularity_daily": (

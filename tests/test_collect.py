@@ -115,6 +115,53 @@ class CollectStepTests(unittest.TestCase):
         self.run_step(gone)
         self.assertEqual(self.conn.execute("SELECT active FROM facilities").fetchone()[0], 0)
 
+    def server_error(self, *a):
+        raise IOError("recgov: HTTP 500 on x")
+
+    def healthy_neighbour_read_at(self, at):
+        other = upsert_facility(self.conn, "recgov", "999", "campground", "camp", "Neighbour")
+        self.conn.execute(
+            "INSERT INTO fetch_plan (facility_id, month, next_due, last_fetched) VALUES (?, '2027-01', ?, ?)",
+            (other, at, at),
+        )
+
+    def fail_since(self, days):
+        started = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.conn.execute("UPDATE facilities SET failing_since=? WHERE id=?", (started, self.fid))
+        return started
+
+    def active(self):
+        return self.conn.execute("SELECT active FROM facilities WHERE id=?", (self.fid,)).fetchone()[0]
+
+    def test_a_facility_failing_for_days_while_its_site_works_is_retired(self):
+        self.fail_since(4)
+        self.healthy_neighbour_read_at(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.run_step(self.server_error)
+        self.assertEqual(self.active(), 0)
+
+    def test_a_whole_site_down_for_days_retires_nothing(self):
+        started = self.fail_since(4)
+        self.healthy_neighbour_read_at(started)
+        self.conn.execute("UPDATE facilities SET failing_since=? WHERE id != ?", (started, self.fid))
+        self.run_step(self.server_error)
+        self.assertEqual(self.active(), 1)
+
+    def test_a_server_error_for_under_three_days_keeps_the_facility(self):
+        self.fail_since(2)
+        self.healthy_neighbour_read_at(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.run_step(self.server_error)
+        self.assertEqual(self.active(), 1)
+
+    def test_a_good_read_clears_the_failing_streak(self):
+        self.run_step(self.server_error)
+        self.assertIsNotNone(
+            self.conn.execute("SELECT failing_since FROM facilities WHERE id=?", (self.fid,)).fetchone()[0]
+        )
+        self.run_step(lambda *a: camp_payload({"1": {"2027-01-01": "Available"}}))
+        self.assertIsNone(
+            self.conn.execute("SELECT failing_since FROM facilities WHERE id=?", (self.fid,)).fetchone()[0]
+        )
+
     def test_a_new_watch_sees_sites_even_when_the_grid_has_not_changed(self):
         text = camp_payload({"1": {"2027-01-01": "Available"}})
         self.run_step(lambda *a: text)
