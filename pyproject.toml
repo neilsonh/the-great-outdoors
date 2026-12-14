@@ -9,7 +9,7 @@ description = "Collects campsite availability across US federal and state park b
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["scrapling[fetchers]==0.5.3"]
+dependencies = ["scrapling[fetchers]==0.5.3", "psycopg[binary]==3.3.10"]
 
 [project.scripts]
 great-outdoors = "great_outdoors.cli:main"
@@ -18,7 +18,7 @@ great-outdoors = "great_outdoors.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-great_outdoors = ["data/*.json", "data/map/*"]
+great_outdoors = ["data/*.json", "data/map/*", "migrations/*.sql"]
 
 [tool.ruff]
 line-length = 120

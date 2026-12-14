@@ -73,6 +73,24 @@ Each state runs its own state park booking site, but most run on one of a few sh
 
 `great-outdoors map` writes the map to `~/.great-outdoors/map/`: open `index.html`. Every campground and permit is on it, coloured by how booked up the next two months are. Filter by federal or state, type, state and how hard it is to get; click a place for its booking link. The address bar keeps the view, so a link opens the same map. The page (`src/great_outdoors/data/map/`) reads its places from `data.js`, which `map` rewrites from the database.
 
+## Database
+
+The shared data layer is Postgres with PostGIS, run in Docker (`compose.yaml`, versions pinned). Copy `.env.example` to `.env`, set a password and where the data lives (`PGDATA_DIR`) and where backups go (`BACKUP_DIR`), then:
+
+```
+docker compose up -d
+great-outdoors db migrate
+```
+
+Every row in `places` records which source and which import run it came from. Schema changes are numbered files in `src/great_outdoors/migrations/`, applied once each by `db migrate`.
+
+- `great-outdoors db status`: applied migrations, row counts, latest backups
+- `great-outdoors db backup`: a `pg_dump` into `BACKUP_DIR`, keeping the newest 14 (nightly via the `backup` LaunchAgent)
+- `great-outdoors db check-restore`: restores the newest backup into a scratch database and reports what came back
+- `great-outdoors db restore FILE`: restores into a fresh, empty database, e.g. after moving the data folder
+
+The database only listens on `127.0.0.1`. Tests run against a real PostGIS: with the container up they use an `outdoors_test` database, and CI starts its own.
+
 ## How it's organized
 
 ```

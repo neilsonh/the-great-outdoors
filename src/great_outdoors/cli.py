@@ -43,7 +43,14 @@ def main(argv=None):
     pk.add_argument("--out", default="parks")
     mp = sub.add_parser("map", help="write a map of every campground and permit, as one page")
     mp.add_argument("--out", default=str(DATA / "map"))
+    d = sub.add_parser("db", help="the Postgres/PostGIS database: migrate, status, backup, check-restore, restore")
+    d.add_argument("action", choices=["migrate", "status", "backup", "check-restore", "restore"])
+    d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
     args = ap.parse_args(argv)
+    if args.cmd == "db":
+        from great_outdoors import pg
+
+        return pg.cli(args, log)
     conn = connect()
     if args.cmd == "tick":
         return tick(conn, args.seconds, args.sources)

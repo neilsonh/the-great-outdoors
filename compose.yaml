@@ -1,0 +1,22 @@
+name: great-outdoors
+
+services:
+  db:
+    image: imresamu/postgis:17-3.5.3-bookworm@sha256:35fe7dceda62bfe7d2965b0ba78d915ff9f901b5e0466d633ecc58421b5b5210
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-outdoors}
+      POSTGRES_USER: ${POSTGRES_USER:-outdoors}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - ${PGDATA_DIR:?set PGDATA_DIR in .env}:/var/lib/postgresql/data
+    tmpfs:
+      - /docker-entrypoint-initdb.d
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

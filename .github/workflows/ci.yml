@@ -19,6 +19,23 @@ jobs:
     strategy:
       matrix:
         python: ["3.11", "3.13"]
+    services:
+      postgis:
+        image: imresamu/postgis:17-3.5.3-bookworm@sha256:35fe7dceda62bfe7d2965b0ba78d915ff9f901b5e0466d633ecc58421b5b5210
+        env:
+          POSTGRES_DB: outdoors_test
+          POSTGRES_USER: outdoors
+          POSTGRES_PASSWORD: outdoors
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U outdoors -d outdoors_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      GREAT_OUTDOORS_TEST_DATABASE_URL: postgresql://outdoors:outdoors@127.0.0.1:5432/outdoors_test
+      GREAT_OUTDOORS_REQUIRE_PG: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
