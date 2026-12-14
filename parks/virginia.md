@@ -4,13 +4,8 @@
 
 | Park | Campgrounds |
 |---|---|
-| Burke Lake Park | [Campgrounds](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx), [Picnics and Shelters](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Eakin Community Park | [Eakin Park - Community - Picnics and Shelters](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Ellanor C. Lawrence Park | [Picnics and Shelters](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Hidden Pond Nature Center | [Birthday Party](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Huntley Meadows Park | [Picnics and Shelters](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Lake Accotink Park | [Picnics and Shelters](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
-| Lake Fairfax Park | [Campgrounds](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx), [Inline Skate Park](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
+| Burke Lake Park | [Campgrounds](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
+| Lake Fairfax Park | [Campgrounds](https://fairfax.usedirect.com/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx) |
 
 ## [Virginia State Parks](https://reservevaparks.com)
 

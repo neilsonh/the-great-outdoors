@@ -95,3 +95,21 @@ class DayUseTests(unittest.TestCase):
             self.step(month=month)
         self.assertEqual(rank.no_sites(self.conn), 1)
         self.assertEqual(self.step(4), (1, 1))
+
+
+class FairfaxTests(unittest.TestCase):
+    def test_only_fairfax_campgrounds_are_kept(self):
+        conn = setup_db()
+        system = next(s for s in usedirect.systems() if s["name"] == "FairfaxCountyParks")
+        places = [{"PlaceId": 1, "Name": "Burke Lake Park", "State": "VA"}]
+        facilities = [
+            {"FacilityId": 10, "PlaceId": 1, "Name": "Campgrounds", "AllowWebBooking": True},
+            {"FacilityId": 11, "PlaceId": 1, "Name": "Picnics and Shelters", "AllowWebBooking": True},
+            {"FacilityId": 12, "PlaceId": 1, "Name": "Birthday Party", "AllowWebBooking": True},
+        ]
+        replies = iter([json.dumps(places), json.dumps(facilities)])
+        with unittest.mock.patch.object(usedirect, "fetch", lambda *a, **k: next(replies)):
+            loaded = usedirect.load_system(conn, system)
+        tiers = dict(conn.execute("SELECT ext_id, tier FROM facilities").fetchall())
+        self.assertEqual(tiers, {"10": "broad", "11": "off", "12": "off"})
+        self.assertEqual(loaded["facilities"], 1)

@@ -1,5 +1,6 @@
 import calendar
 import json
+import re
 from datetime import date, timedelta
 
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
@@ -101,6 +102,7 @@ SYSTEMS = {
         "api": "https://fairfaxrdr.usedirect.com/FCPARDR/",
         "site": "https://fairfax.usedirect.com",
         "book": "/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx",
+        "keep": r"\bcamp",
     },
     "FloridaStateParks": {
         "title": "Florida State Parks",
@@ -201,6 +203,11 @@ def booking_url(system, place_ext, facility_ext):
     return s["site"] + s["book"].format(place=place_ext, facility=facility_ext)
 
 
+def kept(system, name):
+    pattern = SYSTEMS[system["name"]].get("keep")
+    return not pattern or bool(re.search(pattern, name, re.I))
+
+
 def load_system(conn, system):
     upsert_provider(
         conn, system["id"], system["name"], "usedirect", system["base_url"], system["booking_url"], system["state"]
@@ -234,8 +241,9 @@ def load_system(conn, system):
             place_ids[f["PlaceId"]],
             place_state[f["PlaceId"]],
             url=booking_url(system, f["PlaceId"], f["FacilityId"]),
+            tier=None if kept(system, f["Name"]) else "off",
         )
-        count += 1
+        count += kept(system, f["Name"])
     conn.commit()
     return {"places": len(place_ids), "facilities": count}
 
