@@ -75,7 +75,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 
 ## Database
 
-The shared data layer is Postgres with PostGIS, run in Docker (`compose.yaml`, versions pinned). Copy `.env.example` to `.env`, set a password and where the data lives (`PGDATA_DIR`) and where backups go (`BACKUP_DIR`), then:
+The shared data layer is Postgres with PostGIS, run in Docker (`compose.yaml`, versions pinned). The data lives in a Docker volume, not a shared folder: Postgres corrupts its files on a folder shared from macOS. Copy `.env.example` to `.env`, set a password, where backups go (`BACKUP_DIR`) and where downloaded source files go (`RAW_DIR`), then:
 
 ```
 docker compose up -d
@@ -87,7 +87,13 @@ Every row in `places` records which source and which import run it came from. Sc
 - `great-outdoors db status`: applied migrations, row counts, latest backups
 - `great-outdoors db backup`: a `pg_dump` into `BACKUP_DIR`, keeping the newest 14 (nightly via the `backup` LaunchAgent)
 - `great-outdoors db check-restore`: restores the newest backup into a scratch database and reports what came back
-- `great-outdoors db restore FILE`: restores into a fresh, empty database, e.g. after moving the data folder
+- `great-outdoors db restore FILE`: restores into a fresh, empty database, e.g. on a new disk
+
+Map layers are loaded as published, one schema per source, and each load is logged in `import_runs`. The tools (GDAL, osmium, osm2pgsql) run in Docker too.
+
+- `great-outdoors load mvum`: USFS Motor Vehicle Use Map roads and trails into `src_mvum`, from `RAW_DIR/mvum/S_USA.Road_MVUM.zip` and `S_USA.Trail_MVUM.zip` ([USFS EDW](https://data.fs.usda.gov/geodata/edw/datasets.php))
+- `great-outdoors load padus`: PAD-US public land into `src_padus`, from `RAW_DIR/padus/PADUS4_1Geodatabase.zip` ([USGS](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-download))
+- `great-outdoors load osm`: OpenStreetMap trails, routes and outdoor places into `src_osm`, from a [Geofabrik](https://download.geofabrik.de/north-america.html) file in `RAW_DIR/osm` (`--extract`, default `us-latest.osm.pbf`), filtered to outdoor tags by `src/great_outdoors/layers/osm.lua`. OpenStreetMap data is © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright).
 
 The database only listens on `127.0.0.1`. Tests run against a real PostGIS: with the container up they use an `outdoors_test` database, and CI starts its own.
 

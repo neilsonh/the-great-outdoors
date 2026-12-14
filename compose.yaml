@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - ${PGDATA_DIR:?set PGDATA_DIR in .env}:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     tmpfs:
       - /docker-entrypoint-initdb.d
     shm_size: 256mb
@@ -20,3 +20,37 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  gdal:
+    image: ghcr.io/osgeo/gdal:ubuntu-small-3.11.4@sha256:4b94b5e76e8b5616a4d5dc38e6e20def10ab70c3487eeb923d90547372e70a03
+    profiles: [tools]
+    depends_on: [db]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-outdoors}
+      PGUSER: ${POSTGRES_USER:-outdoors}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${RAW_DIR:?set RAW_DIR in .env}:/raw
+
+  osmium:
+    build: deploy/osmium
+    profiles: [tools]
+    volumes:
+      - ${RAW_DIR:?set RAW_DIR in .env}:/raw
+
+  osm2pgsql:
+    image: iboates/osm2pgsql:2.1.1@sha256:27c161afc3718e74d58893a3a89d77a53ddc2e33cbcea502a60c5670e411c7a8
+    profiles: [tools]
+    depends_on: [db]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-outdoors}
+      PGUSER: ${POSTGRES_USER:-outdoors}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${RAW_DIR:?set RAW_DIR in .env}:/raw
+      - ./src/great_outdoors/layers:/styles:ro
+
+volumes:
+  pgdata:

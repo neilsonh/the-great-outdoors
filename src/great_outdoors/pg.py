@@ -90,11 +90,11 @@ def start_run(conn, source, version=None):
     return run_id
 
 
-def finish_run(conn, run_id, status="complete", note=None):
+def finish_run(conn, run_id, status="complete", note=None, rows=None):
     conn.execute(
         "UPDATE import_runs SET finished_at=now(), status=%s, note=%s,"
-        " rows_written=(SELECT COUNT(*) FROM places WHERE last_import_id=%s) WHERE id=%s",
-        (status, note, run_id, run_id),
+        " rows_written=COALESCE(%s, (SELECT COUNT(*) FROM places WHERE last_import_id=%s)) WHERE id=%s",
+        (status, note, rows, run_id, run_id),
     )
     conn.commit()
 

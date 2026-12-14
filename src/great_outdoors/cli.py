@@ -46,7 +46,14 @@ def main(argv=None):
     d = sub.add_parser("db", help="the Postgres/PostGIS database: migrate, status, backup, check-restore, restore")
     d.add_argument("action", choices=["migrate", "status", "backup", "check-restore", "restore"])
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
+    ld = sub.add_parser("load", help="load a map layer into Postgres: mvum, padus or osm")
+    ld.add_argument("source", choices=["mvum", "padus", "osm"])
+    ld.add_argument("--extract", help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf")
     args = ap.parse_args(argv)
+    if args.cmd == "load":
+        from great_outdoors import load
+
+        return load.cli(args, log)
     if args.cmd == "db":
         from great_outdoors import pg
 

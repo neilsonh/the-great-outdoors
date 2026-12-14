@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from great_outdoors import pg
+from great_outdoors import load, pg
 
 TEST_DB = "outdoors_test"
 
@@ -82,6 +82,24 @@ class PostgisTests(unittest.TestCase):
         self.place(run, "1", "crag", "Somewhere", None, None)
         self.assertEqual(pg.near(self.conn, 38.57, -109.55, 3000), [])
         self.assertEqual(pg.table_counts(self.conn)["places"], 1)
+
+    def test_a_layer_load_is_logged_with_its_version_and_row_count(self):
+        def fake(schema, table, path, layer):
+            self.conn.execute(f"CREATE TABLE {schema}.{table} AS SELECT generate_series(1, 3) AS fid")
+            self.conn.commit()
+
+        source = {"version": "v1", "layers": [("roads", "x", "y"), ("trails", "x", "y")]}
+        self.assertEqual(load.load_files(self.conn, "demo", source, fake), 6)
+        run = self.conn.execute("SELECT source, version, status, rows_written FROM import_runs").fetchone()
+        self.assertEqual(run, ("demo", "v1", "complete", 6))
+
+    def test_a_failed_layer_load_is_logged_as_failed(self):
+        def broken(*a):
+            raise OSError("no such file")
+
+        with self.assertRaises(OSError):
+            load.load_files(self.conn, "demo", {"version": "v1", "layers": [("roads", "x", "y")]}, broken)
+        self.assertEqual(self.conn.execute("SELECT status FROM import_runs").fetchone()[0], "failed")
 
 
 class MigrationFileTests(unittest.TestCase):
