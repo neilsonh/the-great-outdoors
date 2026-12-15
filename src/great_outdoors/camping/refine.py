@@ -43,6 +43,7 @@ SELECT 'booking_area', p.provider_id || ':' || p.ext_id, p.name, {POINT.format("
            'name', p.provider_id, 'state', CASE WHEN p.state IS NOT NULL THEN p.provider_id END,
            'location', CASE WHEN {REAL.format("p")} THEN p.provider_id END))
 FROM {S}.places p JOIN {S}.providers r ON r.id = p.provider_id
+WHERE EXISTS (SELECT 1 FROM {S}.facilities f WHERE f.place_id = p.id)
 """
 PLACES = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)

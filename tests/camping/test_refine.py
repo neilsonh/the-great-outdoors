@@ -182,6 +182,15 @@ class CampingRulesTests(unittest.TestCase):
         self.build()
         self.assertIsNone(self.conn.execute("SELECT geom FROM recreation_areas WHERE name = 'Lost Lake'").fetchone()[0])
 
+    def test_a_listing_with_nothing_to_book_is_not_a_park(self):
+        self.facility(1, "UPPER PINES")
+        self.bookings.execute(
+            "INSERT INTO places (id, provider_id, ext_id, name, state) VALUES (3, 'recgov', 'p3', 'Annandale High School', 'VA')"
+        )
+        self.build()
+        names = [r[0] for r in self.conn.execute("SELECT name FROM recreation_areas").fetchall()]
+        self.assertEqual(names, ["Yosemite National Park"])
+
     def test_a_rebuild_changes_nothing(self):
         self.facility(1, "Upper Pines")
         self.unit(1, 1, "042")
