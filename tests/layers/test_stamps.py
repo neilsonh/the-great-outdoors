@@ -1,0 +1,62 @@
+import os
+import unittest
+
+from great_outdoors.core import pg, things
+from great_outdoors.layers import stamps
+from tests.core.test_pg import URL
+
+ALTA = (-111.638, 40.588)
+ZONE = "SRID=4326;MULTIPOLYGON(((-112 40, -112 41, -111 41, -111 40, -112 40)))"
+
+
+@unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")
+class StampsTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = pg.connect(URL)
+        for (schema,) in self.conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'src\\_%'").fetchall():
+            self.conn.execute(f"DROP SCHEMA {schema} CASCADE")
+        self.conn.execute("DROP SCHEMA public CASCADE")
+        self.conn.execute("CREATE SCHEMA public")
+        self.conn.commit()
+        pg.migrate(self.conn)
+        things.register_kind(self.conn, "ski_area", "SK", "Ski area")
+        build = things.start_build(self.conn, "test")
+        things.empty_stage(self.conn)
+        for source_id, name, lon in (("a", "Alta Ski Area", ALTA[0]), ("b", "Far Away Hill", -90.0)):
+            self.conn.execute(
+                "INSERT INTO stage (source, source_id, name, geom) VALUES ('feed', %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
+                (source_id, name, lon, ALTA[1]),
+            )
+        things.apply(self.conn, "ski_area", build)
+        self.conn.execute(
+            "INSERT INTO src_snotel.stations (triplet, name, state, elevation_ft, lat, lon)"
+            " VALUES ('1308:UT:SNTL', 'Atwater', 'UT', 8753, 40.591, -111.637)"
+        )
+        self.conn.execute(
+            "INSERT INTO src_snotel.daily (triplet, element, day, value, unit) VALUES"
+            " ('1308:UT:SNTL', 'SNWD', '2026-12-13', 38, 'in'), ('1308:UT:SNTL', 'SNWD', '2026-12-14', 41, 'in')"
+        )
+        self.conn.execute(
+            "INSERT INTO src_avalanche.zones (id, name, center, geom) VALUES ('1', 'Salt Lake', 'UAC', %s)", (ZONE,)
+        )
+        self.conn.execute(
+            "INSERT INTO src_avalanche.forecasts (zone_id, day, danger, danger_level) VALUES ('1', '2026-12-15', 'moderate', 2)"
+        )
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_a_thing_gets_its_nearest_snow_station_and_its_avalanche_zone(self):
+        counts = stamps.build(self.conn, lambda line: None)
+        self.assertEqual(counts, {"snow_station": 1, "avalanche_zone": 1})
+        snow = self.conn.execute(
+            "SELECT thing_id, station_name, snow_depth_in, station_meters < 1000 FROM thing_snow"
+        ).fetchone()
+        self.assertEqual(snow, ("SK-0000001", "Atwater", 41, True))
+        danger = self.conn.execute("SELECT thing_id, zone, danger FROM thing_avalanche").fetchone()
+        self.assertEqual(danger, ("SK-0000001", "Salt Lake", "moderate"))
+
+    def test_running_it_again_replaces_the_links(self):
+        stamps.build(self.conn, lambda line: None)
+        stamps.build(self.conn, lambda line: None)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM thing_layers").fetchone()[0], 2)

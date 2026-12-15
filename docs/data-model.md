@@ -8,7 +8,7 @@ Everything revolves around located things. A thing is one real place or feature:
 2. **Crosswalk** (`thing_sources`): which source records are the same thing, how they were matched and how sure the match is.
 3. **Things** (`things`): one row per real thing, built from the source layers by rules. A rebuild never changes an ID.
 
-Map layers that cover ground rather than describe a thing (public land, elevation, night sky) stay as their own layers. A thing stores the layer's value at its location as one more fact, with the layer and its version as the source.
+Map layers that cover ground rather than describe a thing (public land, elevation, night sky) stay as their own layers. `thing_layers` records what each layer says at a thing's point: its nearest SNOTEL station within 30 miles and the avalanche forecast zone it sits in. `great-outdoors refine layers` rebuilds those links, and the `thing_snow` and `thing_avalanche` views read the latest snow depth and danger rating through them.
 
 Every thing has one point, including things that cover ground, like a permit area or a ski area. An outline can be added later as one more fact without changing anything else.
 
@@ -47,6 +47,7 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | `thing_fields` | For each thing and field, the source the value came from, and the layer version for layer values |
 | `thing_names` | Every name each source uses for the thing |
 | `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
+| `thing_layers` | For each thing, what each map layer says at its point |
 | `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
 
 Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`, `recreation_areas`, `campgrounds`, `campsites`, `permits`, `permit_zones`, `trails`, `trailheads`, `bike_places`).

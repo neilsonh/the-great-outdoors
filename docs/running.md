@@ -49,6 +49,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors refine skiing`: rebuilds the clean ski areas, runs and lifts
 - `great-outdoors refine camping`: copies the collectors' database into `src_campsites`, then rebuilds the clean parks, campgrounds, campsites, permits and permit zones
 - `great-outdoors refine trails`: rebuilds the clean trails, trailheads and bike places
+- `great-outdoors refine layers`: links every thing to its nearest snow station and its avalanche zone; `refine all` runs every one of these
 - `great-outdoors conditions`: reads wildfire perimeters into `src_wildfire` and avalanche forecasts into `src_avalanche`
 - `great-outdoors load openskimap`: US ski areas, runs and lifts into `src_openskimap`, from OpenSkiMap's GeoJSON in `RAW_DIR/openskimap` ([skiing](skiing.md))
 - `great-outdoors load hotsprings`: NOAA's thermal springs into `src_hotsprings`, from `RAW_DIR/hotsprings/pangaea-981233.tab` ([hot springs](hot-springs.md))

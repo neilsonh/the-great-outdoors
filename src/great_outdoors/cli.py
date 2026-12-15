@@ -52,7 +52,7 @@ def main(argv=None):
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
-    rf.add_argument("what", choices=["all", *ACTIVITIES])
+    rf.add_argument("what", choices=["all", *ACTIVITIES, "layers"])
     sub.add_parser("conditions", help="read current wildfire perimeters and avalanche forecasts")
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
@@ -73,12 +73,15 @@ def main(argv=None):
     if args.cmd == "refine":
         from great_outdoors import activities
         from great_outdoors.core import pg
+        from great_outdoors.layers import stamps
 
-        chosen = activities.ACTIVITIES if args.what == "all" else [args.what]
+        chosen = activities.ACTIVITIES if args.what == "all" else [a for a in [args.what] if a != "layers"]
         with pg.connect() as conn:
             pg.migrate(conn)
             for activity in chosen:
                 log(f"refine {activity}: {activities.refine(activity, conn, log)}")
+            if args.what in ("all", "layers"):
+                stamps.build(conn, log)
         return 0
     if args.cmd == "conditions":
         from great_outdoors.layers import conditions
