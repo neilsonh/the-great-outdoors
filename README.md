@@ -1,6 +1,6 @@
 # The Great Outdoors
 
-One data layer for everything outdoors in the US: where to camp, climb, ride and hike, and how hard each place is to get into. Everything comes from public sources, keeps a record of where it came from, and is loaded into one Postgres/PostGIS database.
+One data layer for everything outdoors in the US: where to camp, climb, ride, hike, ski and soak, and how hard each place is to get into. Everything comes from public sources, keeps a record of where it came from, and is loaded into one Postgres/PostGIS database.
 
 ## Activities
 
@@ -8,6 +8,8 @@ One data layer for everything outdoors in the US: where to camp, climb, ride and
 - [Climbing](docs/climbing.md): about 206,000 routes with grades, from OpenBeta and Mountain Project
 - [Mountain biking](docs/mountain-biking.md): mountain bike trails and named rides
 - [Hiking](docs/hiking.md): trails, long-distance routes and trailheads
+- [Skiing](docs/skiing.md): about 1,500 operating ski areas with their runs and lifts, plus abandoned ones
+- [Hot springs](docs/hot-springs.md): mapped hot springs with water temperatures
 
 [Shared layers](docs/shared-layers.md) covers what every activity uses: public land, forest roads and OpenStreetMap. [Running it](docs/running.md) covers setup, the background jobs and the commands.
 

@@ -50,8 +50,10 @@ def main(argv=None):
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
-    ld = sub.add_parser("load", help="load a map layer into Postgres: mvum, padus, osm or openbeta")
-    ld.add_argument("source", choices=["mvum", "padus", "osm", "openbeta"])
+    ld = sub.add_parser(
+        "load", help="load a map layer into Postgres: mvum, padus, osm, openbeta, openskimap or hotsprings"
+    )
+    ld.add_argument("source", choices=["mvum", "padus", "osm", "openbeta", "openskimap", "hotsprings"])
     ld.add_argument(
         "--extract",
         help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf; for openbeta: a file in RAW_DIR/openbeta",

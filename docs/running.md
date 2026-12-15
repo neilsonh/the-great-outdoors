@@ -41,6 +41,8 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors load osm`: OpenStreetMap trails, routes and outdoor places into `src_osm`, from a [Geofabrik](https://download.geofabrik.de/north-america.html) file in `RAW_DIR/osm` (`--extract`, default `us-latest.osm.pbf`), filtered to outdoor tags by `src/great_outdoors/layers/osm.lua`. OpenStreetMap data is © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright).
 - `great-outdoors load openbeta`: US climbing routes and grades into `src_openbeta.climbs`, from `RAW_DIR/openbeta/openbeta-climbs.parquet`, OpenBeta's weekly export ([releases](https://github.com/OpenBeta/parquet-exporter/releases)). OpenBeta data is public domain (CC0).
 - `great-outdoors climbs`: fills what OpenBeta lacks (length, pitches, GPS, stars, votes) from Mountain Project route pages, one page a minute as its robots.txt asks, routes near campgrounds first. OpenBeta climb IDs are UUIDv5 of Mountain Project route IDs, so the two match exactly. The `climbs` view joins them.
+- `great-outdoors load openskimap`: US ski areas, runs and lifts into `src_openskimap`, from OpenSkiMap's GeoJSON in `RAW_DIR/openskimap` ([skiing](skiing.md))
+- `great-outdoors load hotsprings`: NOAA's thermal springs into `src_hotsprings`, from `RAW_DIR/hotsprings/pangaea-981233.tab`, and the `hot_springs` view joining them to OpenStreetMap ([hot springs](hot-springs.md))
 
 The database only listens on `127.0.0.1`. Tests run against a real PostGIS: with the container up they use an `outdoors_test` database, and CI starts its own.
 

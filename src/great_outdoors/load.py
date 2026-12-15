@@ -89,4 +89,12 @@ def cli(args, log=print):
             from great_outdoors import openbeta
 
             log(f"openbeta: {openbeta.load(conn, log, args.extract or openbeta.EXPORT)} rows")
+        elif args.source == "openskimap":
+            from great_outdoors import skiing
+
+            log(f"openskimap: {skiing.load(conn, log)} rows")
+        elif args.source == "hotsprings":
+            from great_outdoors import hotsprings
+
+            log(f"hotsprings: {hotsprings.load(conn, log)} rows")
     return 0
