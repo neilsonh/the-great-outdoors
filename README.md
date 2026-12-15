@@ -11,7 +11,7 @@ One data layer for everything outdoors in the US: where to camp, climb, ride, hi
 - [Skiing](docs/skiing.md): about 1,500 operating ski areas with their runs and lifts, plus abandoned ones
 - [Hot springs](docs/hot-springs.md): mapped hot springs with water temperatures
 
-[Shared layers](docs/shared-layers.md) covers what every activity uses: public land, forest roads and OpenStreetMap. [Running it](docs/running.md) covers setup, the background jobs and the commands.
+[Data model](docs/data-model.md) explains the permanent IDs and how sources are merged into one clean record per place. [Shared layers](docs/shared-layers.md) covers what every activity uses: public land, forest roads and OpenStreetMap. [Running it](docs/running.md) covers setup, the background jobs and the commands.
 
 ## License
 

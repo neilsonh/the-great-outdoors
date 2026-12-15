@@ -1,0 +1,59 @@
+# Data model
+
+Everything revolves around located things. A thing is one real place or feature: a crag, a climbing route, a campground, a hot spring. Each has one permanent ID, and everything known about it hangs under that ID, with the source of every value recorded.
+
+## Three layers
+
+1. **Source layers** (`src_*` schemas): each source exactly as it publishes its data. They are replaced on every refresh and never edited.
+2. **Crosswalk** (`thing_sources`): which source records are the same thing, how they were matched and how sure the match is.
+3. **Things** (`things`): one row per real thing, built from the source layers by rules. A rebuild never changes an ID.
+
+Map layers that cover ground rather than describe a thing (public land, elevation, night sky) stay as their own layers. A thing stores the layer's value at its location as one more fact, with the layer and its version as the source.
+
+## IDs
+
+An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the thing is, not what you do there, because one trail serves hikers and riders; activities are a list on the kind. The number means nothing and is never reused. The format is fixed.
+
+| Kind | Prefix |
+|---|---|
+| Climbing area | `AR` |
+| Crag | `CR` |
+| Climbing route | `RT` |
+
+## Tables
+
+| Table | Holds |
+|---|---|
+| `kinds` | Each kind, its prefix, its activities and the last number given out |
+| `things` | The ID, kind, name, parent, status, location and a `facts` document of clean values |
+| `thing_sources` | Source record → thing, with `matched_by` (`source record`, `shared id`, `name and distance`, `distance`) and a confidence |
+| `thing_fields` | For each thing and field, the source the value came from, and the layer version for layer values |
+| `thing_names` | Every name each source uses for the thing |
+| `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
+| `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
+
+Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`).
+
+## Rules
+
+- **Sources are ranked per field.** A dedicated source beats OpenStreetMap on its speciality (grades, temperatures, bookings); OpenStreetMap is often best for where something is.
+- **Matching is strict.** Records join on a shared ID, or on a close distance with a near-identical name. Anything less is left as its own thing and written to `possible_matches`. Two entries are easy to join later; a wrong join corrupts both.
+- **Names are compared without articles, apostrophes or spacing**, so "Bookend, The" equals "The Book End", by trigram similarity (`name_likeness`).
+- **Nothing is deleted.** A thing whose source records all disappear is marked `gone` and keeps its ID; one replaced by another points at it with `replaced_by`.
+- **The crosswalk is read first on every rebuild**, which is what keeps IDs permanent.
+
+## Climbing
+
+`great-outdoors refine climbing` builds areas, crags and routes; the `climbs` job reruns it after reading Mountain Project pages.
+
+- OpenBeta's region and area names become climbing areas and its crags become crags, each a child of the level above. Routes are children of their crag.
+- Mountain Project and OpenBeta routes join by shared ID. Mountain Project wins length, pitches, location, stars and votes; OpenBeta gives the rest.
+- OpenStreetMap climbing spots that are buildings or businesses are left out. A crag joins an OpenBeta crag within 250 m with a name likeness of 0.75 or more, or within 250 m when it has no name; one mapped as a crag outline then gives the crag its location. A route joins by its Mountain Project link, or within 500 m with a likeness of 0.8 or more. The rest become things of their own.
+
+OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap crags added as new are walls OpenBeta holds deeper in its tree.
+
+## Adding to it
+
+- **A new kind:** one `register_kind` call and a module in `src/great_outdoors/refine/` that fills the `stage` table. No table changes.
+- **A new source for a kind:** fill `candidates` and call `things.match_nearby`, or link by ID.
+- **A new fact or layer value:** add it to `facts` and `thing_fields`. No table changes.

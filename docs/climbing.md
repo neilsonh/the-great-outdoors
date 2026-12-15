@@ -1,6 +1,6 @@
 # Climbing
 
-Climbing routes, grades and crags across the US, from three sources matched together. The `climbs` view in the database is the combined list: OpenBeta's routes, with Mountain Project filling what OpenBeta leaves blank, and a `point_from` column saying which source gave each map point.
+Climbing routes, grades and crags across the US, from three sources merged into one record per route and crag, each with a permanent ID. The merge rules are in the [data model](data-model.md); the clean lists are the `climbing_routes`, `crags` and `climbing_areas` views.
 
 | Source | What we take | License |
 |---|---|---|

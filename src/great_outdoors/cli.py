@@ -50,6 +50,8 @@ def main(argv=None):
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
+    rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
+    rf.add_argument("what", choices=["climbing"])
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
@@ -65,6 +67,14 @@ def main(argv=None):
         from great_outdoors import mountainproject
 
         mountainproject.run(args.seconds, log)
+        return 0
+    if args.cmd == "refine":
+        from great_outdoors import pg
+        from great_outdoors.refine import climbing
+
+        with pg.connect() as conn:
+            pg.migrate(conn)
+            log(f"refine {args.what}: {climbing.build(conn, log)}")
         return 0
     if args.cmd == "snotel":
         from great_outdoors import snotel
