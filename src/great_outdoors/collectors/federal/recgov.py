@@ -96,6 +96,15 @@ def parse_camp(data, month):
     return out
 
 
+NO_QUOTA = 10000
+
+
+def quota(total, remaining):
+    if total and total >= NO_QUOTA:
+        return None, None
+    return total, remaining
+
+
 def permit_status(total, remaining):
     if not total:
         return "closed"
@@ -110,11 +119,13 @@ def parse_permit(data, month):
             if not night.startswith(month):
                 continue
             total, remaining = day.get("total"), day.get("remaining")
+            status = permit_status(total, remaining)
+            total, remaining = quota(total, remaining)
             out.append(
                 {
                     "unit": str(division_id),
                     "night": night,
-                    "status": permit_status(total, remaining),
+                    "status": status,
                     "quantity": remaining,
                     "total": total,
                 }
@@ -134,13 +145,14 @@ def parse_permitinyo(data, month):
                 status = "walk_up"
             else:
                 status = permit_status(day.get("total"), day.get("remaining"))
+            total, remaining = quota(day.get("total"), day.get("remaining"))
             out.append(
                 {
                     "unit": str(division_id),
                     "night": night,
                     "status": status,
-                    "quantity": day.get("remaining"),
-                    "total": day.get("total"),
+                    "quantity": remaining,
+                    "total": total,
                 }
             )
     return out
