@@ -11,6 +11,7 @@ LOOKAHEAD_DAYS = 60
 WATCH_MIN_SECONDS = 60
 
 INTERVALS = {"weekly": 168, "empty": 336, "retry": 6, "day_use": 720}
+SLOW_SYSTEMS = {"reserveamerica": {"weekly": 336}}
 
 
 def months(today, ahead=12):
@@ -27,7 +28,9 @@ def lookahead_months(today, days=LOOKAHEAD_DAYS):
 
 
 def interval_hours(kind, provider_id=None):
-    return INTERVALS.get(kind, INTERVALS["weekly"])
+    hours = INTERVALS.get(kind, INTERVALS["weekly"])
+    slow = SLOW_SYSTEMS.get(provider_id.split(":")[0], {}) if provider_id else {}
+    return slow.get(kind if kind in INTERVALS else "weekly", hours)
 
 
 def ensure_plan(conn, today, at):

@@ -43,8 +43,10 @@ class ScheduleTests(unittest.TestCase):
         self.assertIsNone(next_task(self.conn, "recgov", "2026-12-13T00:00:00Z"))
         self.assertEqual(next_task(self.conn, "recgov", "2026-12-16T00:00:00Z")["facility_id"], self.camp)
 
-    def test_every_backend_is_read_weekly(self):
-        self.assertEqual({interval_hours("weekly", p) for p in ("recgov", "usedirect:X", "reserveamerica:UT")}, {168})
+    def test_backends_are_read_weekly_except_reserve_america_every_two_weeks(self):
+        self.assertEqual({interval_hours("weekly", p) for p in ("recgov", "usedirect:X", "brandt:SD")}, {168})
+        self.assertEqual(interval_hours("weekly", "reserveamerica:UT"), 336)
+        self.assertEqual(interval_hours("retry", "reserveamerica:UT"), 6)
 
     def test_watched_month_comes_back_within_the_watch_budget(self):
         self.conn.execute(

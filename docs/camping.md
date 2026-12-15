@@ -1,6 +1,6 @@
 # Camping
 
-Which campgrounds, cabins and permits in the US are hardest to get? Every one is checked the same way: how booked up the next two months are, read once a week. This covers about 9,000 campgrounds and permits on Recreation.gov and every state park booking site, ranked by how booked they are.
+Which campgrounds, cabins and permits in the US are hardest to get? Every one is checked the same way: how booked up the next two months are, read once a week (every two weeks on Reserve America's state sites, whose polite pace can't cover them all weekly). This covers about 9,000 campgrounds and permits on Recreation.gov and every state park booking site, ranked by how booked they are.
 
 ## Federal
 
