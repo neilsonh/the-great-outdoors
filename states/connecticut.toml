@@ -1,0 +1,9 @@
+name = "Connecticut"
+code = "CT"
+
+[[systems]]
+key = "CT"
+name = "Connecticut State Parks"
+platform = "reserveamerica"
+site = "https://connecticutstateparks.reserveamerica.com"
+quirks = []

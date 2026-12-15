@@ -83,6 +83,7 @@ def main(argv=None):
         from great_outdoors import catalog
 
         log(f"parks pages: {catalog.write(conn, args.out)}")
+        catalog.write_readme()
         return 0
     if args.cmd == "map":
         from great_outdoors import atlas

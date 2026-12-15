@@ -1,0 +1,9 @@
+name = "Indiana"
+code = "IN"
+
+[[systems]]
+key = "IN"
+name = "Indiana State Parks"
+platform = "reserveamerica"
+site = "https://indianastateparks.reserveamerica.com"
+quirks = []

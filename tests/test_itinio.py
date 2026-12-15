@@ -44,7 +44,7 @@ class ItinioTests(unittest.TestCase):
 
     def test_each_page_that_answers_with_its_own_title_becomes_a_facility(self):
         conn = setup_db()
-        base = itinio.SYSTEMS["AR"]["base"]
+        base = itinio.SYSTEMS["AR"]["site"]
         pages = {
             "/": AR_HOME,
             "/petit-jean/camping": titled("Camping", "Petit Jean") + form("t"),
@@ -61,7 +61,7 @@ class ItinioTests(unittest.TestCase):
 
     def test_each_window_posts_the_form_it_was_given_back(self):
         conn = setup_db()
-        upsert_provider(conn, "itinio:TN", "Tennessee", "itinio", itinio.SYSTEMS["TN"]["base"])
+        upsert_provider(conn, "itinio:TN", "Tennessee", "itinio", itinio.SYSTEMS["TN"]["site"])
         fid = upsert_facility(conn, "itinio:TN", "big-ridge/camping", "campground", "camping", "Big Ridge")
         facility = conn.execute("SELECT * FROM facilities WHERE id=?", (fid,)).fetchone()
         provider = conn.execute("SELECT * FROM providers WHERE id='itinio:TN'").fetchone()

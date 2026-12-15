@@ -5,17 +5,17 @@ from datetime import date, timedelta
 
 from scrapling.parser import Selector
 
-from great_outdoors import net
+from great_outdoors import net, states
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.fetch import HUMAN_PACE_DELAY, fetch
+from great_outdoors.fetch import HUMAN_PACE_DELAY, Blocked, fetch, paused_until
 
-BASE = "https://www.cpwshop.com"
-PARKS = BASE + "/camping.page?_PageParam.paramLookingFor=Campsite"
-CALENDAR = BASE + "/camping/park/r/campgroundDetails.page?parkID={park}&tab=calendar"
-API = SOURCE = "colorado"
+API = "aspira"
+SYSTEMS = states.systems(API)
+PARKS = "/camping.page?_PageParam.paramLookingFor=Campsite"
+CALENDAR = "/camping/park/r/campgroundDetails.page?parkID={park}&tab=calendar"
 WATCH_BUDGET = 2
 DELAY = HUMAN_PACE_DELAY
-NAME = "Colorado Parks and Wildlife"
+NAME = "Aspira state park systems"
 DAYS = 14
 EDGE_DAYS = 150
 MAX_PAGES = 40
@@ -39,8 +39,16 @@ SET_DATE = """(day) => { if (!document.getElementById('campsite_desktop')) retur
   document.getElementById('campsite_desktop').click(); return true; }"""
 
 
-def calendar_url(park_id):
-    return CALENDAR.format(park=park_id)
+def provider_id(code):
+    return SYSTEMS[code].get("provider") or f"{API}:{code}"
+
+
+def system_of(provider):
+    return next(code for code in SYSTEMS if provider_id(code) == provider)
+
+
+def calendar_url(base, park_id):
+    return base + CALENDAR.format(park=park_id)
 
 
 def pause(delay, where):
@@ -48,8 +56,16 @@ def pause(delay, where):
         raise net.OutOfTime(where)
 
 
+QUIET_SECONDS = 15
+
+
 def settle(page):
-    page.wait_for_load_state("networkidle", timeout=45000)
+    page.wait_for_load_state("load", timeout=45000)
+    try:
+        page.wait_for_load_state("networkidle", timeout=QUIET_SECONDS * 1000)
+    except Exception as e:
+        if type(e).__name__ != "TimeoutError":
+            raise
     time.sleep(1)
 
 
@@ -58,13 +74,13 @@ def page_of(text):
     return (int(m.group(1)), int(m.group(2))) if m else (1, 1)
 
 
-def parse_parks(page):
+def parse_parks(page, code="CO"):
     names, seen, last = {}, 0, None
     for m in PARK_NAME.finditer(page):
         ids = PARK_ID.findall(page, seen, m.start())
         last, seen = (ids[-1] if ids else last), m.end()
         if last:
-            names.setdefault(last, " ".join(m.group(1).split()).removesuffix(", CO"))
+            names.setdefault(last, " ".join(m.group(1).split()).removesuffix(f", {code}"))
     ids = dict.fromkeys(re.findall(r'id="checkavail-(\d+)-', page))
     return [{"park_id": pid, "name": names.get(pid) or f"Park {pid}"} for pid in ids]
 
@@ -76,29 +92,33 @@ def list_parks(page, delay):
         pages.append(page.content())
         if not page.evaluate(NEXT):
             break
-        pause(delay, PARKS)
+        pause(delay, "next page of parks")
     return pages
 
 
-def load(conn, fetcher=None, delay=HUMAN_PACE_DELAY):
+def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
     fetcher = fetcher or (lambda c, pid, url, action: fetch(c, pid, url, delay=delay, action=action))
-    upsert_provider(conn, SOURCE, NAME, SOURCE, BASE, BASE, "CO")
+    system, pid = SYSTEMS[code], provider_id(code)
+    base = system["site"]
+    upsert_provider(conn, pid, system["name"], API, base, base, code)
     parks = {}
-    for page in fetcher(conn, SOURCE, PARKS, list_parks):
-        for p in parse_parks(page):
+    for page in fetcher(conn, pid, base + PARKS, list_parks):
+        for p in parse_parks(page, code):
             parks.setdefault(p["park_id"], p)
+    if not parks:
+        raise IOError(f"{pid}: layout changed: no parks on {base + PARKS}")
     for p in parks.values():
-        place = upsert_place(conn, SOURCE, p["park_id"], p["name"], "CO")
+        place = upsert_place(conn, pid, p["park_id"], p["name"], code)
         upsert_facility(
             conn,
-            SOURCE,
+            pid,
             p["park_id"],
             "campground",
             "calendar",
             p["name"],
             place,
-            "CO",
-            url=calendar_url(p["park_id"]),
+            code,
+            url=calendar_url(base, p["park_id"]),
         )
     conn.commit()
     return {"parks": len(parks)}
@@ -119,7 +139,7 @@ def parse_calendar(page, start):
     doc = Selector(page)
     days = [th.get_all_text().split()[0] for th in doc.css("th.label_thead") if th.get_all_text()[:1].isdigit()]
     if not days:
-        raise IOError(f"{SOURCE}: layout changed: no th.label_thead day headers from {start.isoformat()}")
+        raise IOError(f"{API}: layout changed: no th.label_thead day headers from {start.isoformat()}")
     if int(days[0]) != start.day:
         raise ValueError(f"calendar starts on day {days[0]}, asked for {start.isoformat()}")
     nights = []
@@ -154,17 +174,17 @@ def unreleased(page, start, today):
     return bool(found) and all(n["raw"] == "notavail" for n in found)
 
 
-def month_reader(park_id, starts, today):
+def month_reader(url, starts, today):
     def read(page, delay):
         pages = []
         for start in starts:
-            pause(delay, calendar_url(park_id))
+            pause(delay, url)
             settle(page)
             if not page.evaluate(SET_DATE, start.strftime("%m/%d/%Y")):
-                raise IOError(f"{SOURCE}: no date search on park {park_id}")
+                raise IOError(f"{API}: no date search on {url}")
             settle(page)
-            pause(delay, calendar_url(park_id))
-            page.goto(calendar_url(park_id), wait_until="domcontentloaded")
+            pause(delay, url)
+            page.goto(url, wait_until="domcontentloaded")
             for _ in range(MAX_PAGES):
                 settle(page)
                 pages.append(page.content())
@@ -173,7 +193,7 @@ def month_reader(park_id, starts, today):
                 at, of = page_of(page.evaluate(PAGING))
                 if at >= of or not page.evaluate(NEXT):
                     break
-                pause(delay, calendar_url(park_id))
+                pause(delay, url)
         return pages
 
     return read
@@ -183,8 +203,8 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
     starts = windows(month, today)
     if not starts:
         return [], []
-    url = calendar_url(facility["ext_id"])
-    pages = fetcher(conn, provider["id"], url, None, action=month_reader(facility["ext_id"], starts, today))
+    url = calendar_url(provider["base_url"], facility["ext_id"])
+    pages = fetcher(conn, provider["id"], url, None, action=month_reader(url, starts, today))
     nights, window = [], -1
     for page in pages:
         found = None
@@ -196,7 +216,7 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
             except ValueError:
                 continue
         if found is None:
-            raise ValueError(f"{SOURCE}: a calendar page for park {facility['ext_id']} matches none of {starts}")
+            raise ValueError(f"{API}: a calendar page for park {facility['ext_id']} matches none of {starts}")
         if unreleased(page, starts[window], today):
             nights += [n | {"status": "not_released"} for n in found if n["night"].startswith(month)]
             break
@@ -212,4 +232,13 @@ def read_month(conn, provider, facility, month, today, fetcher):
 
 
 def inventory(conn, only=None, log=print):
-    log(f"{SOURCE} inventory: {load(conn)}")
+    for code in [c.upper() for c in only] if only else list(SYSTEMS):
+        if paused_until(conn, provider_id(code)):
+            log(f"{provider_id(code)} inventory skipped: the site is paused")
+            continue
+        try:
+            log(f"{provider_id(code)} inventory: {load(conn, code)}")
+        except Blocked as e:
+            log(f"{provider_id(code)} inventory stopped: {e}")
+        except Exception as e:
+            log(f"{provider_id(code)} inventory failed: {type(e).__name__}: {e}")

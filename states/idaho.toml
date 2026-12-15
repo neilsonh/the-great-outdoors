@@ -1,0 +1,13 @@
+name = "Idaho"
+code = "ID"
+
+[[systems]]
+key = "ID"
+name = "Idaho State Parks"
+platform = "itinio"
+site = "https://getoutside.idaho.gov"
+collect = false
+quirks = [
+  "The park list is open, but every booking page shows Amazon's firewall CAPTCHA, so availability is not collected.",
+  "Federal campgrounds in Idaho still come from Recreation.gov.",
+]

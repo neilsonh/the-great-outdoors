@@ -1,0 +1,9 @@
+name = "Kentucky"
+code = "KY"
+
+[[systems]]
+key = "KY"
+name = "Kentucky State Parks"
+platform = "reserveamerica"
+site = "https://kentuckystateparks.reserveamerica.com"
+quirks = []

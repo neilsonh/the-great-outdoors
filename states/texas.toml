@@ -1,0 +1,9 @@
+name = "Texas"
+code = "TX"
+
+[[systems]]
+key = "TX"
+name = "Texas State Parks"
+platform = "reserveamerica"
+site = "https://texasstateparks.reserveamerica.com"
+quirks = []

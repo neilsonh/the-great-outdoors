@@ -1,0 +1,9 @@
+name = "Rhode Island"
+code = "RI"
+
+[[systems]]
+key = "RI"
+name = "Rhode Island State Parks"
+platform = "reserveamerica"
+site = "https://rhodeislandstateparks.reserveamerica.com"
+quirks = []

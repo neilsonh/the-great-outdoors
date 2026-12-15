@@ -1,0 +1,13 @@
+name = "Colorado"
+code = "CO"
+
+[[systems]]
+key = "CO"
+provider = "colorado"
+name = "Colorado Parks and Wildlife"
+platform = "aspira"
+site = "https://www.cpwshop.com"
+quirks = [
+  "Pages only work in a real browser, so each read takes longer than a plain request.",
+  "Some calendar cells have a blank status; their meaning is unknown, so they are stored as unknown.",
+]

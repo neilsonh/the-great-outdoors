@@ -1,0 +1,11 @@
+name = "New Jersey"
+code = "NJ"
+
+[[systems]]
+key = "NJ"
+name = "New Jersey State Parks"
+platform = "newjersey"
+site = "https://camping.nj.gov"
+quirks = [
+  "A night counts as open unless a booking flag says otherwise; a flag we have never seen makes it unknown.",
+]

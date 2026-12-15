@@ -1,0 +1,11 @@
+name = "Pennsylvania"
+code = "PA"
+
+[[systems]]
+key = "PA"
+name = "Pennsylvania State Parks"
+platform = "reserveamerica"
+site = "https://pennsylvaniastateparks.reserveamerica.com"
+quirks = [
+  "Some calendar cells use the letter 'p', whose meaning is unknown; they are stored as unknown.",
+]

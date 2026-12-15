@@ -1,0 +1,11 @@
+name = "Louisiana"
+code = "LA"
+
+[[systems]]
+key = "LA"
+name = "Louisiana State Parks"
+platform = "brandt"
+site = "https://reservations.gooutdoorslouisiana.com"
+quirks = [
+  "Each park's site list is reused for six hours, since it rarely changes.",
+]

@@ -1,0 +1,9 @@
+name = "Oklahoma"
+code = "OK"
+
+[[systems]]
+key = "OK"
+name = "Oklahoma State Parks"
+platform = "reserveamerica"
+site = "https://okstateparks.reserveamerica.com"
+quirks = []

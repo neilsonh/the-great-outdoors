@@ -2,6 +2,7 @@ import html
 import json
 import re
 
+from great_outdoors import states
 from great_outdoors.collectors.state.southcarolina import parse_grid, windows
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import HUMAN_PACE_DELAY, Blocked, fetch, paused_until
@@ -12,10 +13,7 @@ NAME = "Itinio state park systems"
 WATCH_BUDGET = 2
 DELAY = HUMAN_PACE_DELAY
 
-SYSTEMS = {
-    "AR": {"name": "Arkansas State Parks", "base": "https://reserve.arkansasstateparks.com"},
-    "TN": {"name": "Tennessee State Parks", "base": "https://reserve.tnstateparks.com"},
-}
+SYSTEMS = states.systems("itinio")
 KINDS = ("camping", "cabins", "lodging")
 PARK = re.compile(r'data-park-url="/([a-z0-9-]+)"|href="/([a-z0-9-]+)/(?:camping|cabins|lodging)"')
 FORM = re.compile(r'<form[^>]*id="resForm".*?</form>', re.S)
@@ -55,7 +53,7 @@ def facility_name(kind, park):
 def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
     fetcher = fetcher or (lambda c, pid, url: fetch(c, pid, url, delay=delay))
     system, pid = SYSTEMS[code], provider_id(code)
-    base = system["base"]
+    base = system["site"]
     upsert_provider(conn, pid, system["name"], API, base, base, code)
     found = []
     for slug in parse_slugs(fetcher(conn, pid, base + "/")):

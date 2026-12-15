@@ -1,0 +1,9 @@
+name = "Mississippi"
+code = "MS"
+
+[[systems]]
+key = "MS"
+name = "Mississippi State Parks"
+platform = "camis"
+site = "https://reserve.mdwfp.com"
+quirks = []

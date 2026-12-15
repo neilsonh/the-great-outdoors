@@ -1,0 +1,9 @@
+name = "Tennessee"
+code = "TN"
+
+[[systems]]
+key = "TN"
+name = "Tennessee State Parks"
+platform = "itinio"
+site = "https://reserve.tnstateparks.com"
+quirks = []

@@ -1,0 +1,9 @@
+name = "Washington"
+code = "WA"
+
+[[systems]]
+key = "WA"
+name = "Washington State Parks"
+platform = "camis"
+site = "https://washington.goingtocamp.com"
+quirks = []

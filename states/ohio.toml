@@ -1,0 +1,11 @@
+name = "Ohio"
+code = "OH"
+
+[[systems]]
+key = "OhioStateParks"
+name = "Ohio State Parks"
+platform = "usedirect"
+site = "https://www.OhioStateParks.com"
+api = "https://ohiordr.usedirect.com/ohiordr/"
+book = "/OhioCampWeb#!park/{place}/{facility}"
+quirks = []

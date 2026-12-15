@@ -1,0 +1,25 @@
+name = "Virginia"
+code = "VA"
+
+[[systems]]
+key = "FairfaxCountyParks"
+name = "Fairfax County Parks"
+platform = "usedirect"
+site = "https://fairfax.usedirect.com"
+api = "https://fairfaxrdr.usedirect.com/FCPARDR/"
+book = "/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx"
+keep = "\\bcamp"
+quirks = [
+  "Only campgrounds are collected; the rest of Fairfax's list is picnic shelters, rooms and day-use rentals.",
+]
+
+[[systems]]
+key = "VirginiaStateParks"
+name = "Virginia State Parks"
+platform = "usedirect"
+site = "https://reservevaparks.com"
+api = "https://prod-va-rdr.recreation-management.tylerapp.com/virginiardr/"
+book = "/Web#!park/{place}/{facility}"
+quirks = [
+  "Hosted by Tyler Technologies alongside the other UseDirect states, so all UseDirect states share one lane and one pace: they were blocked together once.",
+]

@@ -1,0 +1,9 @@
+name = "Massachusetts"
+code = "MA"
+
+[[systems]]
+key = "MA"
+name = "Massachusetts State Parks"
+platform = "reserveamerica"
+site = "https://massdcrcamping.reserveamerica.com"
+quirks = []

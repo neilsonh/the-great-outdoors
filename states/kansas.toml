@@ -1,0 +1,12 @@
+name = "Kansas"
+code = "KS"
+
+[[systems]]
+key = "KS"
+name = "Kansas State Parks"
+platform = "aspira"
+site = "https://www.campitks.gov"
+quirks = [
+  "Same booking software as Colorado, so it shares Colorado's collector and its pace.",
+  "The first visit passes through a waiting-room redirect, which lets visitors straight in when the site is quiet.",
+]

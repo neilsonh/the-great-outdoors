@@ -3,6 +3,7 @@ import json
 import re
 from datetime import date, timedelta
 
+from great_outdoors import states
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import SHARED_BACKEND_DELAY, Blocked, fetch, paused_until
 from great_outdoors.names import clean_name, state_code
@@ -83,114 +84,7 @@ def parse(text, month):
     return out
 
 
-SYSTEMS = {
-    "AlaskaStateParks": {
-        "title": "Alaska State Parks",
-        "state": "AK",
-        "api": "https://rdr.prod.ak.rd12.recreation-management.tylerapp.com/",
-        "site": "https://reservealaskastateparks.com",
-        "book": "/park/{place}/{facility}",
-    },
-    "ArizonaStateParks": {
-        "title": "Arizona State Parks",
-        "state": "AZ",
-        "api": "https://azrdr.usedirect.com/azrdr/",
-        "site": "https://azstateparks.com",
-        "book": "/reserve/#!park/{place}/{facility}",
-    },
-    "FairfaxCountyParks": {
-        "title": "Fairfax County Parks",
-        "state": "VA",
-        "api": "https://fairfaxrdr.usedirect.com/FCPARDR/",
-        "site": "https://fairfax.usedirect.com",
-        "book": "/FairfaxFCPAWeb/Facilities/SearchViewUnitAvailabity.aspx",
-        "keep": r"\bcamp",
-    },
-    "FloridaStateParks": {
-        "title": "Florida State Parks",
-        "state": "FL",
-        "api": "https://floridardr.usedirect.com/FloridaRDR/",
-        "site": "https://www.reserve.floridastateparks.org",
-        "book": "/Web#!park/{place}/{facility}",
-    },
-    "HawaiiStateParks": {
-        "title": "Hawaii State Parks",
-        "state": "HI",
-        "api": "https://hawaiirdr.usedirect.com/hawaiirdr/",
-        "site": "https://explore.ehawaii.gov",
-        "book": "/Web#!park/{place}/{facility}",
-    },
-    "IllinoisStateParks": {
-        "title": "Illinois State Parks",
-        "state": "IL",
-        "api": "https://il-rdr.recreation-management.tylerapp.com/IllinoisRDR/",
-        "site": "https://recreation.exploremoreil.com",
-        "book": "/IllinoisWeb#!park/{place}/{facility}",
-    },
-    "MinnesotaStateParks": {
-        "title": "Minnesota State Parks",
-        "state": "MN",
-        "api": "https://mnrdr.usedirect.com/minnesotardr/",
-        "site": "https://reservemn.usedirect.com",
-        "book": "/MinnesotaWeb#!park/{place}/{facility}",
-    },
-    "MissouriStateParks": {
-        "title": "Missouri State Parks",
-        "state": "MO",
-        "api": "https://msprdr.usedirect.com/msprdr/",
-        "site": "https://icampmo1.usedirect.com",
-        "book": "/MSPWeb#!park/{place}/{facility}",
-    },
-    "NevadaStateParks": {
-        "title": "Nevada State Parks",
-        "state": "NV",
-        "api": "https://nevadardr.usedirect.com/NevadaRDR/",
-        "site": "https://reservenevada.com",
-        "book": "/NevadaWeb#!park/{place}/{facility}",
-    },
-    "NorthDakotaStateParks": {
-        "title": "North Dakota State Parks",
-        "state": "ND",
-        "api": "https://ndparksrdr.usedirect.com/rdr/",
-        "site": "https://www.reservendparks.com",
-        "book": "/Web#!park/{place}/{facility}",
-    },
-    "OhioStateParks": {
-        "title": "Ohio State Parks",
-        "state": "OH",
-        "api": "https://ohiordr.usedirect.com/ohiordr/",
-        "site": "https://www.OhioStateParks.com",
-        "book": "/OhioCampWeb#!park/{place}/{facility}",
-    },
-    "OregonMetro": {
-        "title": "Oregon Metro",
-        "state": "OR",
-        "api": "https://oregonrdr.usedirect.com/oregonmetrordr/",
-        "site": "https://reservemetro.usedirect.com",
-        "book": "/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx",
-    },
-    "ReserveCalifornia": {
-        "title": "California State Parks",
-        "state": "CA",
-        "api": "https://california-rdr.prod.cali.rd12.recreation-management.tylerapp.com/",
-        "site": "https://www.reservecalifornia.com",
-        "book": "/park/{place}/{facility}",
-    },
-    "VirginiaStateParks": {
-        "title": "Virginia State Parks",
-        "state": "VA",
-        "api": "https://prod-va-rdr.recreation-management.tylerapp.com/virginiardr/",
-        "site": "https://reservevaparks.com",
-        "book": "/Web#!park/{place}/{facility}",
-    },
-    "WyomingStateParks": {
-        "title": "Wyoming State Parks",
-        "state": "WY",
-        "api": "https://wyordr.usedirect.com/wyomingrdr/",
-        "site": "https://reserve.wyoming.gov",
-        "book": "/Web#!park/{place}/{facility}",
-    },
-}
+SYSTEMS = states.systems("usedirect")
 
 
 def systems():

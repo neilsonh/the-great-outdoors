@@ -1,0 +1,11 @@
+name = "Missouri"
+code = "MO"
+
+[[systems]]
+key = "MissouriStateParks"
+name = "Missouri State Parks"
+platform = "usedirect"
+site = "https://icampmo1.usedirect.com"
+api = "https://msprdr.usedirect.com/msprdr/"
+book = "/MSPWeb#!park/{place}/{facility}"
+quirks = []

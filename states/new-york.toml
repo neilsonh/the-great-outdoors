@@ -1,0 +1,10 @@
+name = "New York"
+code = "NY"
+
+[[systems]]
+key = "NY"
+name = "New York State Parks"
+platform = "reserveamerica"
+site = "https://newyorkstateparks.reserveamerica.com"
+slug = "NewYork"
+quirks = []

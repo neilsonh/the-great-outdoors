@@ -1,0 +1,11 @@
+name = "Florida"
+code = "FL"
+
+[[systems]]
+key = "FloridaStateParks"
+name = "Florida State Parks"
+platform = "usedirect"
+site = "https://www.reserve.floridastateparks.org"
+api = "https://floridardr.usedirect.com/FloridaRDR/"
+book = "/Web#!park/{place}/{facility}"
+quirks = []

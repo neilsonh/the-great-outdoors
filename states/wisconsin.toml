@@ -1,0 +1,9 @@
+name = "Wisconsin"
+code = "WI"
+
+[[systems]]
+key = "WI"
+name = "Wisconsin State Parks"
+platform = "camis"
+site = "https://wisconsin.goingtocamp.com"
+quirks = []

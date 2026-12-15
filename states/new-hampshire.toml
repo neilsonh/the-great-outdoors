@@ -1,0 +1,9 @@
+name = "New Hampshire"
+code = "NH"
+
+[[systems]]
+key = "NH"
+name = "New Hampshire State Parks"
+platform = "reserveamerica"
+site = "https://newhampshirestateparks.reserveamerica.com"
+quirks = []

@@ -4,6 +4,7 @@ import re
 import time
 from datetime import date, timedelta
 
+from great_outdoors import states
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import DELAY, Blocked, fetch, paused_until
 from great_outdoors.names import clean_name, sleeps_overnight
@@ -12,10 +13,7 @@ API = "brandt"
 NAME = "Brandt state park systems"
 WATCH_BUDGET = 2
 
-SYSTEMS = {
-    "LA": {"name": "Louisiana State Parks", "base": "https://reservations.gooutdoorslouisiana.com"},
-    "SD": {"name": "South Dakota State Parks", "base": "https://reservations.gooutdoorssouthdakota.com"},
-}
+SYSTEMS = states.systems("brandt")
 SEARCH = "/FacilitySearchResults.aspx"
 DETAILS = "/FacilityDetails.aspx?facID={facility}"
 UNIT = "/FacilityDetails.aspx/GetUnitAvailability"
@@ -144,7 +142,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
 def load(conn, code, fetcher=None, delay=DELAY):
     fetcher = fetcher or (lambda c, pid, url: fetch(c, pid, url, delay=delay))
     system, pid = SYSTEMS[code], provider_id(code)
-    base = system["base"]
+    base = system["site"]
     upsert_provider(conn, pid, system["name"], API, base, base, code)
     parks = [
         p

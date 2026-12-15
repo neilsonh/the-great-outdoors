@@ -14,60 +14,60 @@ Every federal campground in every state is booked through one site.
 
 ## State
 
-Each state runs its own state park booking site, but most run on one of a few shared platforms, so one script covers every state on its platform. A state's name links to its list of parks and campgrounds.
+Each state runs its own state park booking site, but most run on one of a few shared platforms, so one script covers every state on its platform. Each state's settings, and the quirks of its site, are in one file under [`states/`](states/); `great-outdoors parks` rewrites this table from them. A state's name links to its list of parks and campgrounds. "Blocked" means the site's firewall challenges every visitor to its booking pages, so its availability is not collected.
 
 | State | Booking site | Platform | Script |
 |---|---|---|---|
-| Alabama | [reserve.alapark.com](https://reserve.alapark.com/) | Itinio | not yet |
-| [Alaska](parks/alaska.md) | [Alaska State Parks](https://reservealaskastateparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Arizona](parks/arizona.md) | [Arizona State Parks](https://azstateparks.com/reserve/) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Arkansas](parks/arkansas.md) | [Arkansas State Parks](https://reserve.arkansasstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py) |
-| [California](parks/california.md) | [ReserveCalifornia](https://www.reservecalifornia.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Colorado](parks/colorado.md) | [Colorado Parks and Wildlife](https://www.cpwshop.com) | Own site | [`colorado.py`](src/great_outdoors/collectors/state/colorado.py) |
-| [Connecticut](parks/connecticut.md) | [Connecticut State Parks](https://connecticutstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Delaware](parks/delaware.md) | [Delaware State Parks](https://delawarestateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Florida](parks/florida.md) | [Florida State Parks](https://www.reserve.floridastateparks.org) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Georgia](parks/georgia.md) | [Georgia State Parks](https://gastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Hawaii](parks/hawaii.md) | [Hawaii State Parks](https://explore.ehawaii.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| Idaho | [getoutside.idaho.gov](https://getoutside.idaho.gov/) | Itinio | not yet |
-| [Illinois](parks/illinois.md) | [Illinois State Parks](https://recreation.exploremoreil.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Indiana](parks/indiana.md) | [Indiana State Parks](https://indianastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Iowa](parks/iowa.md) | [Iowa State Parks](https://iowastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| Kansas | [campitks.gov](https://www.campitks.gov/) | ReserveAmerica | not yet |
-| [Kentucky](parks/kentucky.md) | [Kentucky State Parks](https://kentuckystateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Louisiana](parks/louisiana.md) | [Louisiana State Parks](https://reservations.gooutdoorslouisiana.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
-| [Maine](parks/maine.md) | [Maine State Parks](https://www.campwithme.com) | Own site | not yet |
-| [Maryland](parks/maryland.md) | [Maryland Park Reservations](https://parkreservations.maryland.gov) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Massachusetts](parks/massachusetts.md) | [Massachusetts State Parks](https://massdcrcamping.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Michigan](parks/michigan.md) | [Michigan State Parks](https://midnrreservations.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
-| [Minnesota](parks/minnesota.md) | [Reserve MN](https://reservemn.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Mississippi](parks/mississippi.md) | [Mississippi State Parks](https://reserve.mdwfp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
-| [Missouri](parks/missouri.md) | [Missouri State Parks](https://icampmo1.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Montana](parks/montana.md) | [Montana State Parks](https://montanastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Nebraska](parks/nebraska.md) | [Nebraska State Parks](https://nebraskastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Nevada](parks/nevada.md) | [Nevada State Parks](https://reservenevada.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [New Hampshire](parks/new-hampshire.md) | [New Hampshire State Parks](https://newhampshirestateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [New Jersey](parks/new-jersey.md) | [New Jersey State Parks](https://camping.nj.gov) | Own site | [`newjersey.py`](src/great_outdoors/collectors/state/newjersey.py) |
-| [New Mexico](parks/new-mexico.md) | [New Mexico State Parks](https://newmexicostateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [New York](parks/new-york.md) | [New York State Parks](https://newyorkstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [North Carolina](parks/north-carolina.md) | [North Carolina State Parks](https://northcarolinastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [North Dakota](parks/north-dakota.md) | [North Dakota State Parks](https://www.reservendparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Ohio](parks/ohio.md) | [Ohio State Parks](https://www.OhioStateParks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Oklahoma](parks/oklahoma.md) | [Oklahoma State Parks](https://okstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Oregon](parks/oregon.md) | [Oregon State Parks](https://oregonstateparks.reserveamerica.com), [Oregon Metro](https://reservemetro.usedirect.com) | ReserveAmerica, UseDirect | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Pennsylvania](parks/pennsylvania.md) | [Pennsylvania State Parks](https://pennsylvaniastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Rhode Island](parks/rhode-island.md) | [Rhode Island State Parks](https://rhodeislandstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [South Carolina](parks/south-carolina.md) | [South Carolina State Parks](https://reserve.southcarolinaparks.com) | Own site | [`southcarolina.py`](src/great_outdoors/collectors/state/southcarolina.py) |
-| [South Dakota](parks/south-dakota.md) | [South Dakota State Parks](https://reservations.gooutdoorssouthdakota.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py) |
-| [Tennessee](parks/tennessee.md) | [Tennessee State Parks](https://reserve.tnstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py) |
-| [Texas](parks/texas.md) | [Texas State Parks](https://texasstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Vermont](parks/vermont.md) | [Vermont State Parks](https://vtstateparks-visit.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py) |
-| [Virginia](parks/virginia.md) | [Reserve VA Parks](https://reservevaparks.com), [Fairfax County Parks](https://fairfax.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
-| [Washington](parks/washington.md) | [Washington State Parks](https://washington.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
-| West Virginia | [reservations.wvstateparks.com](https://reservations.wvstateparks.com/) | Inntopia | not yet |
-| [Wisconsin](parks/wisconsin.md) | [Wisconsin State Parks](https://wisconsin.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py) |
-| [Wyoming](parks/wyoming.md) | [Wyoming State Parks](https://reserve.wyoming.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py) |
+| Alabama | [Alabama State Parks](https://reserve.alapark.com) | Itinio | blocked, [settings](states/alabama.toml) |
+| [Alaska](parks/alaska.md) | [Alaska State Parks](https://reservealaskastateparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/alaska.toml) |
+| [Arizona](parks/arizona.md) | [Arizona State Parks](https://azstateparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/arizona.toml) |
+| [Arkansas](parks/arkansas.md) | [Arkansas State Parks](https://reserve.arkansasstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py), [settings](states/arkansas.toml) |
+| [California](parks/california.md) | [California State Parks](https://www.reservecalifornia.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/california.toml) |
+| [Colorado](parks/colorado.md) | [Colorado Parks and Wildlife](https://www.cpwshop.com) | Aspira | [`aspira.py`](src/great_outdoors/collectors/state/aspira.py), [settings](states/colorado.toml) |
+| [Connecticut](parks/connecticut.md) | [Connecticut State Parks](https://connecticutstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/connecticut.toml) |
+| [Delaware](parks/delaware.md) | [Delaware State Parks](https://delawarestateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/delaware.toml) |
+| [Florida](parks/florida.md) | [Florida State Parks](https://www.reserve.floridastateparks.org) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/florida.toml) |
+| [Georgia](parks/georgia.md) | [Georgia State Parks](https://gastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/georgia.toml) |
+| [Hawaii](parks/hawaii.md) | [Hawaii State Parks](https://explore.ehawaii.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/hawaii.toml) |
+| Idaho | [Idaho State Parks](https://getoutside.idaho.gov) | Itinio | blocked, [settings](states/idaho.toml) |
+| [Illinois](parks/illinois.md) | [Illinois State Parks](https://recreation.exploremoreil.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/illinois.toml) |
+| [Indiana](parks/indiana.md) | [Indiana State Parks](https://indianastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/indiana.toml) |
+| [Iowa](parks/iowa.md) | [Iowa State Parks](https://iowastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/iowa.toml) |
+| Kansas | [Kansas State Parks](https://www.campitks.gov) | Aspira | [`aspira.py`](src/great_outdoors/collectors/state/aspira.py), [settings](states/kansas.toml) |
+| [Kentucky](parks/kentucky.md) | [Kentucky State Parks](https://kentuckystateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/kentucky.toml) |
+| [Louisiana](parks/louisiana.md) | [Louisiana State Parks](https://reservations.gooutdoorslouisiana.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py), [settings](states/louisiana.toml) |
+| [Maine](parks/maine.md) | [Maine State Parks](https://www.campwithme.com) | Own site | [`maine.py`](src/great_outdoors/collectors/state/maine.py), [settings](states/maine.toml) |
+| [Maryland](parks/maryland.md) | [Maryland State Parks](https://parkreservations.maryland.gov) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/maryland.toml) |
+| [Massachusetts](parks/massachusetts.md) | [Massachusetts State Parks](https://massdcrcamping.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/massachusetts.toml) |
+| [Michigan](parks/michigan.md) | [Michigan State Parks](https://midnrreservations.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/michigan.toml) |
+| [Minnesota](parks/minnesota.md) | [Minnesota State Parks](https://reservemn.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/minnesota.toml) |
+| [Mississippi](parks/mississippi.md) | [Mississippi State Parks](https://reserve.mdwfp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/mississippi.toml) |
+| [Missouri](parks/missouri.md) | [Missouri State Parks](https://icampmo1.usedirect.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/missouri.toml) |
+| [Montana](parks/montana.md) | [Montana State Parks](https://montanastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/montana.toml) |
+| [Nebraska](parks/nebraska.md) | [Nebraska State Parks](https://nebraskastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/nebraska.toml) |
+| [Nevada](parks/nevada.md) | [Nevada State Parks](https://reservenevada.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/nevada.toml) |
+| [New Hampshire](parks/new-hampshire.md) | [New Hampshire State Parks](https://newhampshirestateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/new-hampshire.toml) |
+| [New Jersey](parks/new-jersey.md) | [New Jersey State Parks](https://camping.nj.gov) | Own site | [`newjersey.py`](src/great_outdoors/collectors/state/newjersey.py), [settings](states/new-jersey.toml) |
+| [New Mexico](parks/new-mexico.md) | [New Mexico State Parks](https://newmexicostateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/new-mexico.toml) |
+| [New York](parks/new-york.md) | [New York State Parks](https://newyorkstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/new-york.toml) |
+| [North Carolina](parks/north-carolina.md) | [North Carolina State Parks](https://northcarolinastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/north-carolina.toml) |
+| [North Dakota](parks/north-dakota.md) | [North Dakota State Parks](https://www.reservendparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/north-dakota.toml) |
+| [Ohio](parks/ohio.md) | [Ohio State Parks](https://www.OhioStateParks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/ohio.toml) |
+| [Oklahoma](parks/oklahoma.md) | [Oklahoma State Parks](https://okstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/oklahoma.toml) |
+| [Oregon](parks/oregon.md) | [Oregon Metro](https://reservemetro.usedirect.com), [Oregon State Parks](https://oregonstateparks.reserveamerica.com) | UseDirect, ReserveAmerica | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/oregon.toml) |
+| [Pennsylvania](parks/pennsylvania.md) | [Pennsylvania State Parks](https://pennsylvaniastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/pennsylvania.toml) |
+| [Rhode Island](parks/rhode-island.md) | [Rhode Island State Parks](https://rhodeislandstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/rhode-island.toml) |
+| [South Carolina](parks/south-carolina.md) | [South Carolina State Parks](https://reserve.southcarolinaparks.com) | Own site | [`southcarolina.py`](src/great_outdoors/collectors/state/southcarolina.py), [settings](states/south-carolina.toml) |
+| [South Dakota](parks/south-dakota.md) | [South Dakota State Parks](https://reservations.gooutdoorssouthdakota.com) | Brandt | [`brandt.py`](src/great_outdoors/collectors/state/brandt.py), [settings](states/south-dakota.toml) |
+| [Tennessee](parks/tennessee.md) | [Tennessee State Parks](https://reserve.tnstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py), [settings](states/tennessee.toml) |
+| [Texas](parks/texas.md) | [Texas State Parks](https://texasstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/texas.toml) |
+| [Utah](parks/utah.md) | [Utah State Parks](https://utahstateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/utah.toml) |
+| [Vermont](parks/vermont.md) | [Vermont State Parks](https://vtstateparks-visit.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/vermont.toml) |
+| [Virginia](parks/virginia.md) | [Fairfax County Parks](https://fairfax.usedirect.com), [Virginia State Parks](https://reservevaparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/virginia.toml) |
+| [Washington](parks/washington.md) | [Washington State Parks](https://washington.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/washington.toml) |
+| West Virginia | [West Virginia State Parks](https://reservations.wvstateparks.com) | Inntopia | not yet, [settings](states/west-virginia.toml) |
+| [Wisconsin](parks/wisconsin.md) | [Wisconsin State Parks](https://wisconsin.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/wisconsin.toml) |
+| [Wyoming](parks/wyoming.md) | [Wyoming State Parks](https://reserve.wyoming.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/wyoming.toml) |
 
 ## Map
 

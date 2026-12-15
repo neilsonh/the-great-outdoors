@@ -24,8 +24,12 @@ OutOfTime = net.OutOfTime
 set_deadline = net.set_deadline
 
 
+SHARED_BACKEND = {"aspira": "colorado"}
+
+
 def group(source):
-    return source.split(":")[0]
+    prefix = source.split(":")[0]
+    return SHARED_BACKEND.get(prefix, prefix)
 
 
 def group_lock(source, folder=None):

@@ -1,6 +1,7 @@
 from itertools import groupby
 from pathlib import Path
 
+from great_outdoors import states
 from great_outdoors.collectors.state import usedirect
 from great_outdoors.names import STATES
 
@@ -9,7 +10,7 @@ STATE_NAMES = {code: name.title() for name, code in STATES.items()}
 
 def title(provider_id, name):
     system = usedirect.SYSTEMS.get(provider_id.removeprefix("usedirect:"))
-    return system["title"] if system and provider_id.startswith("usedirect:") else name
+    return system["name"] if system and provider_id.startswith("usedirect:") else name
 
 
 def park_rows(conn):
@@ -48,3 +49,49 @@ def write(conn, folder):
         (folder / file_name(code)).write_text(page(code, rows))
         written[code] = len({(r["provider_id"], r["park"] or r["name"]) for r in rows})
     return written
+
+
+PLATFORM_NAMES = {
+    "aspira": "Aspira",
+    "brandt": "Brandt",
+    "camis": "Camis",
+    "inntopia": "Inntopia",
+    "itinio": "Itinio",
+    "maine": "Own site",
+    "newjersey": "Own site",
+    "reserveamerica": "ReserveAmerica",
+    "southcarolina": "Own site",
+    "usedirect": "UseDirect",
+}
+TABLE_START = "| State | Booking site | Platform | Script |"
+TABLE_END = "\n\n## "
+
+
+def script_cell(system):
+    if system["platform"] in states.PLATFORMS_WITHOUT_SCRIPT:
+        return "not yet"
+    if system.get("collect") is False:
+        return "blocked"
+    path = f"src/great_outdoors/collectors/state/{system['platform']}.py"
+    return f"[`{system['platform']}.py`]({path})"
+
+
+def state_table(parks_folder="parks"):
+    lines = [TABLE_START, "|---|---|---|---|"]
+    for state in states.all_states():
+        page = file_name(state["code"])
+        name = f"[{state['name']}]({parks_folder}/{page})" if (Path(parks_folder) / page).exists() else state["name"]
+        systems = state["systems"]
+        sites = ", ".join(f"[{s['name']}]({s['site']})" for s in systems)
+        platforms = ", ".join(dict.fromkeys(PLATFORM_NAMES[s["platform"]] for s in systems))
+        scripts = ", ".join(dict.fromkeys(script_cell(s) for s in systems))
+        files = f"[settings](states/{state['file']})"
+        lines.append(f"| {name} | {sites} | {platforms} | {scripts}, {files} |")
+    return "\n".join(lines)
+
+
+def write_readme(path="README.md", parks_folder="parks"):
+    text = Path(path).read_text()
+    start = text.index(TABLE_START)
+    end = text.index(TABLE_END, start)
+    Path(path).write_text(text[:start] + state_table(parks_folder) + text[end:])

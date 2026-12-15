@@ -1,0 +1,9 @@
+name = "South Carolina"
+code = "SC"
+
+[[systems]]
+key = "SC"
+name = "South Carolina State Parks"
+platform = "southcarolina"
+site = "https://reserve.southcarolinaparks.com"
+quirks = []

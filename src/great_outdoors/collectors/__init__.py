@@ -1,8 +1,8 @@
 from great_outdoors.collectors.federal import recgov
 from great_outdoors.collectors.state import (
+    aspira,
     brandt,
     camis,
-    colorado,
     itinio,
     maine,
     newjersey,
@@ -12,8 +12,8 @@ from great_outdoors.collectors.state import (
 )
 
 FEDERAL = (recgov,)
-STATE = (usedirect, reserveamerica, camis, brandt, itinio, newjersey, southcarolina, colorado, maine)
-COLLECTORS = {site.API: site for site in FEDERAL + STATE}
+STATE = (usedirect, reserveamerica, camis, brandt, itinio, newjersey, southcarolina, aspira, maine)
+COLLECTORS = {site.API: site for site in FEDERAL + STATE} | {"colorado": aspira}
 
 
 def for_provider(provider_id):

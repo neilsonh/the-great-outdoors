@@ -1,0 +1,9 @@
+name = "Vermont"
+code = "VT"
+
+[[systems]]
+key = "VT"
+name = "Vermont State Parks"
+platform = "reserveamerica"
+site = "https://vtstateparks-visit.com"
+quirks = []

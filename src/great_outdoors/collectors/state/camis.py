@@ -5,6 +5,7 @@ import time
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
+from great_outdoors import states
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import SHARED_BACKEND_DELAY, Blocked, fetch, paused_until
 from great_outdoors.names import clean_name, sleeps_overnight
@@ -14,12 +15,7 @@ NAME = "Camis state park systems"
 WATCH_BUDGET = 2
 DELAY = SHARED_BACKEND_DELAY
 
-SYSTEMS = {
-    "MI": {"name": "Michigan State Parks", "base": "https://midnrreservations.com"},
-    "MS": {"name": "Mississippi State Parks", "base": "https://reserve.mdwfp.com"},
-    "WA": {"name": "Washington State Parks", "base": "https://washington.goingtocamp.com"},
-    "WI": {"name": "Wisconsin State Parks", "base": "https://wisconsin.goingtocamp.com"},
-}
+SYSTEMS = states.systems("camis")
 BOOKING_CATEGORIES = (0, 1, 2)
 STATUS = {0: "available", 7: "available", 1: "reserved", 8: "reserved", 2: "closed", 4: "closed", 3: "walk_up"}
 WRONG_CATEGORY = (5, 6)
@@ -82,7 +78,7 @@ def parse_locations(rows, categories):
 def load(conn, code, fetcher=None, delay=SHARED_BACKEND_DELAY):
     fetcher = fetcher or (lambda c, pid, url: fetch(c, pid, url, delay=delay))
     system, pid = SYSTEMS[code], provider_id(code)
-    base = system["base"]
+    base = system["site"]
     upsert_provider(conn, pid, system["name"], API, base, base, code)
     categories = category_names(json.loads(fetcher(conn, pid, f"{base}/api/resourcecategory")))
     locations = parse_locations(json.loads(fetcher(conn, pid, f"{base}/api/resourceLocation")), categories)

@@ -104,7 +104,7 @@ class BrandtTests(unittest.TestCase):
             "/FacilityDetails.aspx?facID=13": details(site(1, "Campsite Premium")),
             "/FacilityDetails.aspx?facID=99": details(site(9, "Equipment Rental", slot=True)),
         }
-        base = brandt.SYSTEMS["SD"]["base"]
+        base = brandt.SYSTEMS["SD"]["site"]
         result = brandt.load(conn, "SD", fetcher=lambda c, pid, url: pages[url.removeprefix(base)])
         self.assertEqual(result, {"parks": 1})
         row = conn.execute("SELECT name, state, lat, lon FROM facilities WHERE provider_id='brandt:SD'").fetchone()

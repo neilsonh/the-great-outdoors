@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 
 from great_outdoors import net
-from great_outdoors.collectors.state import colorado as co
+from great_outdoors.collectors.state import aspira as co
 from tests.helpers import FIXTURES
 
 
@@ -37,9 +37,9 @@ class ColoradoTests(unittest.TestCase):
     def test_a_pause_past_the_deadline_stops_the_browser_visit(self):
         with unittest.mock.patch.object(co.net, "wait", return_value=None):
             with self.assertRaises(net.OutOfTime):
-                co.pause((1, 2), co.PARKS)
+                co.pause((1, 2), "x")
         with unittest.mock.patch.object(co.net, "wait", return_value=0):
-            co.pause((1, 2), co.PARKS)
+            co.pause((1, 2), "x")
 
     def test_calendar_for_the_wrong_dates_is_refused(self):
         with self.assertRaises(ValueError):
@@ -67,7 +67,12 @@ class ColoradoTests(unittest.TestCase):
             return [self.grid(), self.grid()]
 
         nights, pages = co.fetch_month(
-            None, {"id": "colorado"}, {"ext_id": "50067"}, "2027-06", date(2027, 5, 1), fetcher
+            None,
+            {"id": "colorado", "base_url": "https://www.cpwshop.com"},
+            {"ext_id": "50067"},
+            "2027-06",
+            date(2027, 5, 1),
+            fetcher,
         )
         self.assertEqual(len(pages), 2)
         self.assertEqual(min(n["night"] for n in nights), "2027-06-01")
@@ -77,6 +82,11 @@ class ColoradoTests(unittest.TestCase):
         closed = closed.replace("statuscontainerreserved", "statuscontainernotavail")
         closed = closed.replace('"statuscontaineravail"', '"statuscontainernotavail"')
         nights, _ = co.fetch_month(
-            None, {"id": "colorado"}, {"ext_id": "50067"}, "2027-06", date(2026, 12, 12), lambda *a, **k: [closed]
+            None,
+            {"id": "colorado", "base_url": "https://www.cpwshop.com"},
+            {"ext_id": "50067"},
+            "2027-06",
+            date(2026, 12, 12),
+            lambda *a, **k: [closed],
         )
         self.assertEqual({n["status"] for n in nights}, {"not_released"})

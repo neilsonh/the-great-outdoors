@@ -1,0 +1,11 @@
+name = "Minnesota"
+code = "MN"
+
+[[systems]]
+key = "MinnesotaStateParks"
+name = "Minnesota State Parks"
+platform = "usedirect"
+site = "https://reservemn.usedirect.com"
+api = "https://mnrdr.usedirect.com/minnesotardr/"
+book = "/MinnesotaWeb#!park/{place}/{facility}"
+quirks = []

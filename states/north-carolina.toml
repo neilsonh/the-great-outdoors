@@ -1,0 +1,9 @@
+name = "North Carolina"
+code = "NC"
+
+[[systems]]
+key = "NC"
+name = "North Carolina State Parks"
+platform = "reserveamerica"
+site = "https://northcarolinastateparks.reserveamerica.com"
+quirks = []

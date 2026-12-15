@@ -1,0 +1,9 @@
+name = "Maine"
+code = "ME"
+
+[[systems]]
+key = "ME"
+name = "Maine State Parks"
+platform = "maine"
+site = "https://www.campwithme.com"
+quirks = []

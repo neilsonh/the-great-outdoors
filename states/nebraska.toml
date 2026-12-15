@@ -1,0 +1,9 @@
+name = "Nebraska"
+code = "NE"
+
+[[systems]]
+key = "NE"
+name = "Nebraska State Parks"
+platform = "reserveamerica"
+site = "https://nebraskastateparks.reserveamerica.com"
+quirks = []

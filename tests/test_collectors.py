@@ -9,7 +9,7 @@ class CollectorContractTests(unittest.TestCase):
     def test_every_collector_has_the_same_shape(self):
         for name, site in COLLECTORS.items():
             with self.subTest(name):
-                self.assertEqual(site.API, name)
+                self.assertIn(name, (site.API, "colorado"))
                 self.assertTrue(site.NAME)
                 self.assertEqual(len(site.DELAY), 2)
                 self.assertGreater(site.WATCH_BUDGET, 0)
@@ -19,6 +19,10 @@ class CollectorContractTests(unittest.TestCase):
     def test_provider_ids_find_their_collector(self):
         self.assertIs(for_provider("usedirect:OhioStateParks"), usedirect)
         self.assertIs(for_provider("reserveamerica:UT"), reserveamerica)
+        self.assertIs(for_provider("colorado"), for_provider("aspira:KS"))
+
+    def test_kansas_shares_colorados_lane(self):
+        self.assertEqual([pids for pids, _ in lanes(["colorado", "aspira:KS"])], [["colorado", "aspira:KS"]])
 
 
 class LaneTests(unittest.TestCase):

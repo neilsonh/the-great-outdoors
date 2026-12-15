@@ -1,0 +1,9 @@
+name = "New Mexico"
+code = "NM"
+
+[[systems]]
+key = "NM"
+name = "New Mexico State Parks"
+platform = "reserveamerica"
+site = "https://newmexicostateparks.reserveamerica.com"
+quirks = []

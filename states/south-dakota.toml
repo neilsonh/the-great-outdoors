@@ -1,0 +1,11 @@
+name = "South Dakota"
+code = "SD"
+
+[[systems]]
+key = "SD"
+name = "South Dakota State Parks"
+platform = "brandt"
+site = "https://reservations.gooutdoorssouthdakota.com"
+quirks = [
+  "Each park's site list is reused for six hours, since it rarely changes.",
+]

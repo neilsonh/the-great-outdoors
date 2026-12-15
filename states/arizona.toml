@@ -1,0 +1,11 @@
+name = "Arizona"
+code = "AZ"
+
+[[systems]]
+key = "ArizonaStateParks"
+name = "Arizona State Parks"
+platform = "usedirect"
+site = "https://azstateparks.com"
+api = "https://azrdr.usedirect.com/azrdr/"
+book = "/reserve/#!park/{place}/{facility}"
+quirks = []

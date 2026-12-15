@@ -1,0 +1,10 @@
+name = "Utah"
+code = "UT"
+
+[[systems]]
+key = "UT"
+name = "Utah State Parks"
+platform = "reserveamerica"
+site = "https://utahstateparks.reserveamerica.com"
+slug = "Utah"
+quirks = []

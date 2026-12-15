@@ -1,0 +1,11 @@
+name = "Nevada"
+code = "NV"
+
+[[systems]]
+key = "NevadaStateParks"
+name = "Nevada State Parks"
+platform = "usedirect"
+site = "https://reservenevada.com"
+api = "https://nevadardr.usedirect.com/NevadaRDR/"
+book = "/NevadaWeb#!park/{place}/{facility}"
+quirks = []

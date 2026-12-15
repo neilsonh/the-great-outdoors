@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from scrapling.parser import Selector
 
+from great_outdoors import states
 from great_outdoors.db import upsert_facility, upsert_place, upsert_provider
 from great_outdoors.fetch import HUMAN_PACE_DELAY, Blocked, fetch, paused_until
 from great_outdoors.names import clean_name
@@ -18,45 +19,7 @@ DIRECTORY_PATH = "/camping/{slug}/r/"
 PARK_PAGE = "{base}/campsiteCalendar.do?page=calendar&contractCode={code}&parkId={park}"
 CALENDAR = PARK_PAGE + "&calarvdate={date}&sitepage=true&startIdx={start}"
 
-CONTRACTS = {
-    "UT": {"name": "Utah State Parks", "base": "https://utahstateparks.reserveamerica.com", "slug": "Utah"},
-    "OR": {"name": "Oregon State Parks", "base": "https://oregonstateparks.reserveamerica.com", "slug": "Oregon"},
-    "TX": {"name": "Texas State Parks", "base": "https://texasstateparks.reserveamerica.com", "slug": None},
-    "NY": {"name": "New York State Parks", "base": "https://newyorkstateparks.reserveamerica.com", "slug": "NewYork"},
-    "GA": {"name": "Georgia State Parks", "base": "https://gastateparks.reserveamerica.com", "slug": None},
-    "NC": {
-        "name": "North Carolina State Parks",
-        "base": "https://northcarolinastateparks.reserveamerica.com",
-        "slug": None,
-    },
-    "MD": {"name": "Maryland State Parks", "base": "https://parkreservations.maryland.gov", "slug": None},
-    "RI": {
-        "name": "Rhode Island State Parks",
-        "base": "https://rhodeislandstateparks.reserveamerica.com",
-        "slug": None,
-    },
-    "VT": {"name": "Vermont State Parks", "base": "https://vtstateparks-visit.com", "slug": None},
-    "CT": {"name": "Connecticut State Parks", "base": "https://connecticutstateparks.reserveamerica.com", "slug": None},
-    "DE": {"name": "Delaware State Parks", "base": "https://delawarestateparks.reserveamerica.com", "slug": None},
-    "IN": {"name": "Indiana State Parks", "base": "https://indianastateparks.reserveamerica.com", "slug": None},
-    "IA": {"name": "Iowa State Parks", "base": "https://iowastateparks.reserveamerica.com", "slug": None},
-    "KY": {"name": "Kentucky State Parks", "base": "https://kentuckystateparks.reserveamerica.com", "slug": None},
-    "MA": {"name": "Massachusetts State Parks", "base": "https://massdcrcamping.reserveamerica.com", "slug": None},
-    "MT": {"name": "Montana State Parks", "base": "https://montanastateparks.reserveamerica.com", "slug": None},
-    "NE": {"name": "Nebraska State Parks", "base": "https://nebraskastateparks.reserveamerica.com", "slug": None},
-    "NH": {
-        "name": "New Hampshire State Parks",
-        "base": "https://newhampshirestateparks.reserveamerica.com",
-        "slug": None,
-    },
-    "NM": {"name": "New Mexico State Parks", "base": "https://newmexicostateparks.reserveamerica.com", "slug": None},
-    "OK": {"name": "Oklahoma State Parks", "base": "https://okstateparks.reserveamerica.com", "slug": None},
-    "PA": {
-        "name": "Pennsylvania State Parks",
-        "base": "https://pennsylvaniastateparks.reserveamerica.com",
-        "slug": None,
-    },
-}
+CONTRACTS = states.systems("reserveamerica")
 STATUS = {
     "a": "available",
     "b": "available",
@@ -77,12 +40,12 @@ def provider_id(code):
 
 def directory_url(code, start_idx=0):
     c = CONTRACTS[code]
-    path = DIRECTORY_PATH.format(slug=c["slug"]) if c["slug"] else "/"
-    return DIRECTORY.format(base=c["base"], path=path, code=code, start=start_idx)
+    path = DIRECTORY_PATH.format(slug=c["slug"]) if c.get("slug") else "/"
+    return DIRECTORY.format(base=c["site"], path=path, code=code, start=start_idx)
 
 
 def booking_url(code, park_id):
-    return PARK_PAGE.format(base=CONTRACTS[code]["base"], code=code, park=park_id)
+    return PARK_PAGE.format(base=CONTRACTS[code]["site"], code=code, park=park_id)
 
 
 def calendar_url(base, code, park_id, start, start_idx=0):
@@ -193,7 +156,7 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
 def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
     fetcher = fetcher or (lambda c, pid, url: fetch(c, pid, url, delay=delay, browser=True))
     contract, pid = CONTRACTS[code], provider_id(code)
-    upsert_provider(conn, pid, contract["name"], "reserveamerica", contract["base"], contract["base"], code)
+    upsert_provider(conn, pid, contract["name"], "reserveamerica", contract["site"], contract["site"], code)
     parks, idx, count = {}, 0, None
     while count is None or idx < count:
         found, count = parse_directory(fetcher(conn, pid, directory_url(code, idx)), code)

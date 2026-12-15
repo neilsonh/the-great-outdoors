@@ -1,0 +1,11 @@
+name = "West Virginia"
+code = "WV"
+
+[[systems]]
+key = "WV"
+name = "West Virginia State Parks"
+platform = "inntopia"
+site = "https://reservations.wvstateparks.com"
+quirks = [
+  "Runs on Inntopia, a lodging shop that no collector reads yet.",
+]

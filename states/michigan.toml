@@ -1,0 +1,9 @@
+name = "Michigan"
+code = "MI"
+
+[[systems]]
+key = "MI"
+name = "Michigan State Parks"
+platform = "camis"
+site = "https://midnrreservations.com"
+quirks = []

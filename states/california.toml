@@ -1,0 +1,13 @@
+name = "California"
+code = "CA"
+
+[[systems]]
+key = "ReserveCalifornia"
+name = "California State Parks"
+platform = "usedirect"
+site = "https://www.reservecalifornia.com"
+api = "https://california-rdr.prod.cali.rd12.recreation-management.tylerapp.com/"
+book = "/park/{place}/{facility}"
+quirks = [
+  "Hosted by Tyler Technologies alongside the other UseDirect states, so all UseDirect states share one lane and one pace: they were blocked together once.",
+]

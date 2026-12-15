@@ -1,0 +1,9 @@
+name = "Maryland"
+code = "MD"
+
+[[systems]]
+key = "MD"
+name = "Maryland State Parks"
+platform = "reserveamerica"
+site = "https://parkreservations.maryland.gov"
+quirks = []

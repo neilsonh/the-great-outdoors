@@ -1,0 +1,9 @@
+name = "Delaware"
+code = "DE"
+
+[[systems]]
+key = "DE"
+name = "Delaware State Parks"
+platform = "reserveamerica"
+site = "https://delawarestateparks.reserveamerica.com"
+quirks = []

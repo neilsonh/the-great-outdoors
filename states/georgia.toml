@@ -1,0 +1,9 @@
+name = "Georgia"
+code = "GA"
+
+[[systems]]
+key = "GA"
+name = "Georgia State Parks"
+platform = "reserveamerica"
+site = "https://gastateparks.reserveamerica.com"
+quirks = []
