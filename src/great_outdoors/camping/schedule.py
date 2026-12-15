@@ -10,6 +10,7 @@ LOOKAHEAD_DAYS = 60
 
 WATCH_MIN_SECONDS = 60
 
+JITTER = 0.15
 INTERVALS = {"weekly": 168, "empty": 336, "retry": 6, "day_use": 720}
 SLOW_SYSTEMS = {"reserveamerica": {"weekly": 336}}
 
@@ -113,7 +114,7 @@ def next_task(conn, provider_id, at, background=True):
 
 
 def mark_fetched(conn, facility_id, month, kind, at, digest, provider_id):
-    hours = interval_hours(kind, provider_id) * random.uniform(0.85, 1.15)
+    hours = interval_hours(kind, provider_id) * random.uniform(1 - JITTER, 1 + JITTER)
     due = stamp(parse_stamp(at) + timedelta(hours=hours))
     conn.execute(
         "UPDATE fetch_plan SET last_fetched=?, last_hash=?, next_due=? WHERE facility_id=? AND month=?",
