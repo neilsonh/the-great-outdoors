@@ -60,7 +60,9 @@ def overnight(grids):
 
 def parse(text, month):
     data = json.loads(text)
-    facility = data.get("Facility") or {}
+    if "Facility" not in data:
+        raise ValueError(f"{API}: layout changed: no Facility key in grid reply for {month}")
+    facility = data["Facility"] or {}
     out = []
     for unit in (facility.get("Units") or {}).values():
         for s in (unit.get("Slices") or {}).values():

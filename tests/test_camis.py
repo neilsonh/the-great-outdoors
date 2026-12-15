@@ -8,6 +8,11 @@ from great_outdoors.db import upsert_facility, upsert_provider
 from great_outdoors.names import sleeps_overnight
 from tests.helpers import TODAY, setup_db
 
+
+def _now(url):
+    return camis._recent[url][0]
+
+
 CATEGORIES = [
     {"resourceCategoryId": 1, "localizedValues": [{"name": "Campsite"}]},
     {"resourceCategoryId": 2, "localizedValues": [{"name": "Yurt"}]},
@@ -34,7 +39,72 @@ def days(*codes):
     return [{"availability": c, "remainingQuota": None} for c in codes]
 
 
+def washington(conn):
+    upsert_provider(conn, "camis:WA", "Washington", "camis", "https://wa.test")
+    fid = upsert_facility(conn, "camis:WA", "-10", "campground", "-100", "Deception Pass")
+    facility = conn.execute("SELECT * FROM facilities WHERE id=?", (fid,)).fetchone()
+    return conn.execute("SELECT * FROM providers WHERE id='camis:WA'").fetchone(), facility
+
+
+def replies(categories, resources, grids):
+    asked = []
+
+    def fetcher(c, pid, url, body):
+        parsed = urlparse(url)
+        asked.append(parsed.path)
+        if parsed.path == "/api/resourcecategory":
+            return json.dumps(categories)
+        if parsed.path == "/api/resourcelocation/resources":
+            return json.dumps(resources)
+        q = parse_qs(parsed.query)
+        return json.dumps(grids[(int(q["mapId"][0]), q["bookingCategoryId"][0])])
+
+    return fetcher, asked
+
+
 class CamisTests(unittest.TestCase):
+    def setUp(self):
+        camis._recent.clear()
+
+    def test_categories_that_no_longer_name_anywhere_to_sleep_are_a_layout_change(self):
+        conn = setup_db()
+        provider, facility = washington(conn)
+        renamed = [{"resourceCategoryId": 1, "localizedValues": [{"name": "Type A"}]}]
+        fetcher, _ = replies(renamed, {"7": resource("A1", 1)}, {})
+        with self.assertRaisesRegex(ValueError, "layout changed"):
+            camis.read_month(conn, provider, facility, "2026-12", date(2026, 12, 29), fetcher)
+
+    def test_a_park_with_no_overnight_resources_is_an_empty_month(self):
+        conn = setup_db()
+        provider, facility = washington(conn)
+        grids = {(-100, c): {"resourceAvailabilities": {}, "mapLinkAvailabilities": {}} for c in "012"}
+        fetcher, _ = replies(CATEGORIES, {"9": resource("Shelter", 3)}, grids)
+        nights, _, _, _ = camis.read_month(conn, provider, facility, "2026-12", date(2026, 12, 29), fetcher)
+        self.assertEqual(nights, [])
+
+    def test_maps_that_link_back_are_asked_once(self):
+        conn = setup_db()
+        provider, facility = washington(conn)
+        grids = {
+            (-100, "0"): {"resourceAvailabilities": {}, "mapLinkAvailabilities": {"-200": [0]}},
+            (-200, "0"): {"resourceAvailabilities": {"7": days(0)}, "mapLinkAvailabilities": {"-100": [0]}},
+        }
+        fetcher, asked = replies(CATEGORIES, {"7": resource("A1", 1)}, grids)
+        nights, _, _, requests = camis.read_month(conn, provider, facility, "2026-12", date(2026, 12, 31), fetcher)
+        self.assertEqual((len(nights), requests, asked.count("/api/availability/map")), (1, 4, 2))
+
+    def test_categories_and_resources_are_reused_for_an_hour(self):
+        conn = setup_db()
+        provider, facility = washington(conn)
+        grids = {(-100, "0"): {"resourceAvailabilities": {"7": days(0)}, "mapLinkAvailabilities": {}}}
+        fetcher, asked = replies(CATEGORIES, {"7": resource("A1", 1)}, grids)
+        camis.read_month(conn, provider, facility, "2026-12", date(2026, 12, 31), fetcher)
+        _, raw, _, requests = camis.read_month(conn, provider, facility, "2027-01", date(2026, 12, 31), fetcher)
+        self.assertEqual((requests, asked.count("/api/resourcecategory")), (1, 1))
+        self.assertIn("Campsite", raw)
+        url = "https://wa.test/api/resourcecategory"
+        self.assertTrue(camis.recent(None, "camis:WA", url, fetcher, now=_now(url) + 3601)[2])
+
     def test_overnight_categories_are_kept_and_day_use_and_marinas_dropped(self):
         kept = [
             n

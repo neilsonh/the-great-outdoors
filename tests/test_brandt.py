@@ -40,9 +40,51 @@ SEARCH = (
 )
 
 
+def custer(conn):
+    upsert_provider(conn, "brandt:SD", "South Dakota", "brandt", "https://sd.test")
+    fid = upsert_facility(conn, "brandt:SD", "13", "campground", "units", "Custer")
+    facility = conn.execute("SELECT * FROM facilities WHERE id=?", (fid,)).fetchone()
+    return conn.execute("SELECT * FROM providers WHERE id='brandt:SD'").fetchone(), facility
+
+
 class BrandtTests(unittest.TestCase):
     def setUp(self):
         brandt._recent.clear()
+
+    def test_search_reads_attributes_in_any_order_and_quoting(self):
+        page = (
+            '<div title="O\'Leary Lake" class="facilitycard" data-facility-id="13"></div>'
+            '<div data-longitude="-103.4" data-facilityid="13" data-latitude="43.7"></div>'
+        )
+        self.assertEqual(brandt.parse_search(page), [{"id": "13", "name": "O'Leary Lake", "lat": 43.7, "lon": -103.4}])
+        self.assertEqual(
+            brandt.parse_search(SEARCH)[0], {"id": "13", "name": "Custer State Park", "lat": 43.7, "lon": -103.4}
+        )
+
+    def test_a_details_page_without_its_site_list_is_a_layout_change_and_is_not_reused(self):
+        conn = setup_db()
+        provider, facility = custer(conn)
+        pages = ["<html>maintenance</html>", details()]
+        fetcher = lambda c, pid, url, body: pages.pop(0)
+        with self.assertRaisesRegex(IOError, "layout changed"):
+            brandt.read_month(conn, provider, facility, "2026-12", date(2026, 12, 28), fetcher)
+        nights, _, _, requests = brandt.read_month(conn, provider, facility, "2026-12", date(2026, 12, 28), fetcher)
+        self.assertEqual((nights, requests), ([], 1))
+
+    def test_dates_that_are_not_iso_days_are_refused(self):
+        reply = {"UnavailableDates": ["12/29/2026"], "MaxArrivalDate": "2027-12-31T00:00:00"}
+        with self.assertRaises(ValueError):
+            brandt.nights_for(site(1, "Cabin"), reply, date(2026, 12, 28), date(2026, 12, 31))
+        with self.assertRaises(ValueError):
+            brandt.nights_for(
+                site(1, "Cabin"), {"MaxArrivalDate": "Dec 31 2027"}, date(2026, 12, 28), date(2026, 12, 31)
+            )
+
+    def test_a_site_with_no_bookings_may_leave_its_lists_out(self):
+        nights = brandt.nights_for(
+            site(1, "Cabin"), {"MaxArrivalDate": "2027-12-31"}, date(2026, 12, 28), date(2026, 12, 29)
+        )
+        self.assertEqual([n["status"] for n in nights], ["available", "available"])
 
     def test_only_sites_you_can_sleep_at_and_book_online_are_read(self):
         page = details(

@@ -24,6 +24,17 @@ class SouthCarolinaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sc.parse_grid(self.grid(), date(2026, 12, 14))
 
+    def test_a_table_without_date_headers_is_a_layout_change(self):
+        page = self.grid()
+        page = page[: page.index("<thead>")] + page[page.index("<tbody") :]
+        with self.assertRaisesRegex(IOError, "southcarolina: layout changed"):
+            sc.parse_grid(page, date(2026, 12, 13))
+
+    def test_a_table_with_headers_but_no_sites_is_empty(self):
+        page = self.grid()
+        page = page[: page.index("<tbody")] + "<tbody></tbody></table></body></html>"
+        self.assertEqual(sc.parse_grid(page, date(2026, 12, 13)), [])
+
     def test_january_headers_have_no_leading_zero(self):
         page = self.grid().replace("<span>12/13</span>", "<span>1/3</span>")
         self.assertEqual(sc.parse_grid(page, date(2027, 1, 3))[0]["night"], "2027-01-03")

@@ -1,6 +1,7 @@
 import calendar
 import json
 import re
+import time
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
@@ -22,6 +23,8 @@ SYSTEMS = {
 BOOKING_CATEGORIES = (0, 1, 2)
 STATUS = {0: "available", 7: "available", 1: "reserved", 8: "reserved", 2: "closed", 4: "closed", 3: "walk_up"}
 WRONG_CATEGORY = (5, 6)
+REUSE_SECONDS = 3600
+_recent = {}
 
 
 def provider_id(code):
@@ -117,26 +120,41 @@ def merge(found, reply, start):
             found.setdefault(unit, {}).setdefault((start + timedelta(days=i)).isoformat(), code)
 
 
+def recent(conn, pid, url, fetcher, now=None):
+    now = time.time() if now is None else now
+    if url in _recent and now - _recent[url][0] < REUSE_SECONDS:
+        return _recent[url][1], _recent[url][2], False
+    text = fetcher(conn, pid, url, None)
+    data = json.loads(text)
+    _recent[url] = (now, text, data)
+    return text, data, True
+
+
 def read_month(conn, provider, facility, month, today, fetcher):
     base, pid = provider["base_url"], provider["id"]
     start, end = span(month, today)
-    texts = [fetcher(conn, pid, f"{base}/api/resourcecategory", None)]
-    categories = category_names(json.loads(texts[-1]))
-    texts.append(
-        fetcher(conn, pid, f"{base}/api/resourcelocation/resources?resourceLocationId={facility['ext_id']}", None)
-    )
-    resources = {
-        unit: r
-        for unit, r in json.loads(texts[-1]).items()
-        if sleeps_overnight(categories.get(r.get("resourceCategoryId")))
-    }
+    text, data, asked = recent(conn, pid, f"{base}/api/resourcecategory", fetcher)
+    texts, requests = [text], int(asked)
+    categories = category_names(data)
+    if categories and not any(sleeps_overnight(name) for name in categories.values()):
+        raise ValueError(f"{API}: layout changed: no overnight resource category among {sorted(categories.values())}")
+    url = f"{base}/api/resourcelocation/resources?resourceLocationId={facility['ext_id']}"
+    text, data, asked = recent(conn, pid, url, fetcher)
+    texts.append(text)
+    requests += int(asked)
+    resources = {unit: r for unit, r in data.items() if sleeps_overnight(categories.get(r.get("resourceCategoryId")))}
     found = {}
     for booking_category in BOOKING_CATEGORIES:
         if found and all(unit in found for unit in resources):
             break
-        maps = [int(facility["endpoint"])]
+        maps, seen = [int(facility["endpoint"])], set()
         while maps:
-            texts.append(fetcher(conn, pid, availability_url(base, maps.pop(), booking_category, start, end), None))
+            map_id = maps.pop()
+            if map_id in seen:
+                continue
+            seen.add(map_id)
+            texts.append(fetcher(conn, pid, availability_url(base, map_id, booking_category, start, end), None))
+            requests += 1
             reply = json.loads(texts[-1])
             merge(found, reply, start)
             maps += [int(m) for m in reply.get("mapLinkAvailabilities") or {}]
@@ -159,7 +177,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
                 }
             )
     nights.sort(key=lambda n: (n["unit"], n["night"]))
-    return nights, "[" + ",".join(texts) + "]", json.dumps(nights, sort_keys=True), len(texts)
+    return nights, "[" + ",".join(texts) + "]", json.dumps(nights, sort_keys=True), requests
 
 
 def inventory(conn, only=None, log=print):

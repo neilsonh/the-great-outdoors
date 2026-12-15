@@ -24,6 +24,7 @@ STATUS = {
     "availbeyongstay": "available",
     "reserved": "reserved",
     "notavail": "closed",
+    "walkup": "walk_up",
 }
 PAGE_OF = re.compile(r"Page\s+(\d+)\s+of\s+(\d+)")
 PARK_NAME = re.compile(r'class="[^"]*facilityName[^"]*"[^>]*>\s*<a[^>]*>([^<]+)</a>')
@@ -40,6 +41,11 @@ SET_DATE = """(day) => { if (!document.getElementById('campsite_desktop')) retur
 
 def calendar_url(park_id):
     return CALENDAR.format(park=park_id)
+
+
+def pause(delay, where):
+    if net.wait(delay) is None:
+        raise net.OutOfTime(where)
 
 
 def settle(page):
@@ -70,7 +76,7 @@ def list_parks(page, delay):
         pages.append(page.content())
         if not page.evaluate(NEXT):
             break
-        net.wait(delay)
+        pause(delay, PARKS)
     return pages
 
 
@@ -112,7 +118,9 @@ def windows(month, today):
 def parse_calendar(page, start):
     doc = Selector(page)
     days = [th.get_all_text().split()[0] for th in doc.css("th.label_thead") if th.get_all_text()[:1].isdigit()]
-    if days and int(days[0]) != start.day:
+    if not days:
+        raise IOError(f"{SOURCE}: layout changed: no th.label_thead day headers from {start.isoformat()}")
+    if int(days[0]) != start.day:
         raise ValueError(f"calendar starts on day {days[0]}, asked for {start.isoformat()}")
     nights = []
     for row in doc.css("tr[name='e_Glow']"):
@@ -150,12 +158,12 @@ def month_reader(park_id, starts, today):
     def read(page, delay):
         pages = []
         for start in starts:
-            net.wait(delay)
+            pause(delay, calendar_url(park_id))
             settle(page)
             if not page.evaluate(SET_DATE, start.strftime("%m/%d/%Y")):
                 raise IOError(f"{SOURCE}: no date search on park {park_id}")
             settle(page)
-            net.wait(delay)
+            pause(delay, calendar_url(park_id))
             page.goto(calendar_url(park_id), wait_until="domcontentloaded")
             for _ in range(MAX_PAGES):
                 settle(page)
@@ -165,7 +173,7 @@ def month_reader(park_id, starts, today):
                 at, of = page_of(page.evaluate(PAGING))
                 if at >= of or not page.evaluate(NEXT):
                     break
-                net.wait(delay)
+                pause(delay, calendar_url(park_id))
         return pages
 
     return read

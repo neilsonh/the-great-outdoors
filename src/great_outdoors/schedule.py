@@ -4,6 +4,7 @@ from datetime import timedelta
 from great_outdoors.collectors import COLLECTORS
 from great_outdoors.db import parse_stamp, stamp
 from great_outdoors.fetch import group
+from great_outdoors.scope import switch_off_unwanted
 
 LOOKAHEAD_DAYS = 60
 
@@ -30,6 +31,7 @@ def interval_hours(kind, provider_id=None):
 
 
 def ensure_plan(conn, today, at):
+    switch_off_unwanted(conn)
     wanted, near = months(today), lookahead_months(today)
     conn.execute("DELETE FROM fetch_plan WHERE month < ?", (wanted[0],))
     conn.execute(
@@ -42,10 +44,17 @@ def ensure_plan(conn, today, at):
             " AND facility_id NOT IN (SELECT facility_id FROM watches WHERE active = 1)",
             (near[-1],),
         )
+    conn.execute(
+        "DELETE FROM fetch_plan WHERE facility_id IN (SELECT id FROM facilities WHERE overnight = 0)"
+        " AND facility_id NOT IN (SELECT facility_id FROM watches WHERE active = 1)"
+        " AND month > (SELECT MIN(p.month) FROM fetch_plan p WHERE p.facility_id = fetch_plan.facility_id)"
+    )
     for month in wanted:
         conn.execute(
             "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
-            " SELECT id, ?, ? FROM facilities WHERE active=1 AND tier != 'off' AND ? <= ?",
+            " SELECT id, ?, ? FROM facilities f WHERE active=1 AND tier != 'off' AND ? <= ?"
+            " AND (COALESCE(overnight, 1) = 1"
+            " OR NOT EXISTS (SELECT 1 FROM fetch_plan p WHERE p.facility_id = f.id))",
             (month, at, month, near[-1]),
         )
         conn.execute(
@@ -90,7 +99,7 @@ def next_task(conn, provider_id, at, background=True):
     if not background:
         return None
     row = conn.execute(
-        "SELECT p.facility_id, p.month, p.last_fetched, p.last_hash FROM fetch_plan p"
+        "SELECT p.facility_id, p.month, p.last_fetched, p.last_hash, p.next_due FROM fetch_plan p"
         " JOIN facilities f ON f.id = p.facility_id"
         " WHERE f.provider_id=? AND f.active=1 AND f.tier != 'off' AND p.next_due <= ?"
         " ORDER BY p.next_due, p.month LIMIT 1",

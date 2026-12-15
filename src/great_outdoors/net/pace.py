@@ -36,12 +36,28 @@ class Pacer:
 
     def wait(self, delay):
         seconds = self.gap(delay)
+        left = time_left()
+        if left is not None and seconds >= left:
+            return None
         if seconds:
             self.sleep(seconds)
         return seconds
 
 
+class OutOfTime(BaseException):
+    pass
+
+
 _local = threading.local()
+
+
+def set_deadline(at):
+    _local.deadline = at
+
+
+def time_left():
+    at = getattr(_local, "deadline", None)
+    return None if at is None else at - time.time()
 
 
 def wait(delay):

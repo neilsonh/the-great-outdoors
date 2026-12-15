@@ -21,6 +21,8 @@ DETAILS = "/FacilityDetails.aspx?facID={facility}"
 UNIT = "/FacilityDetails.aspx/GetUnitAvailability"
 SITES = "var sites = "
 REUSE_SECONDS = 6 * 3600
+WHERE = (("data-facilityid", r"\d+"), ("data-latitude", r"-?[\d.]+"), ("data-longitude", r"-?[\d.]+"))
+ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _recent = {}
 
 
@@ -28,14 +30,26 @@ def provider_id(code):
     return f"brandt:{code}"
 
 
+def attribute(tag, name, value):
+    found = re.search(rf"""(?<![\w-]){name}=(["'])({value})\1""", tag)
+    return found.group(2) if found else None
+
+
+def tags_with(page, name):
+    return re.findall(rf"<[^>]*(?<![\w-]){name}=[^>]*>", page)
+
+
 def parse_search(page):
-    places = {fid: name for fid, name in re.findall(r'data-facility-id="(\d+)" title="([^"]+)"', page)}
-    where = {
-        fid: (float(lat), float(lon))
-        for fid, lat, lon in re.findall(
-            r"data-facilityid='(\d+)' data-latitude='(-?[\d.]+)' data-longitude='(-?[\d.]+)'", page
-        )
-    }
+    places = {}
+    for tag in tags_with(page, "data-facility-id"):
+        fid, name = attribute(tag, "data-facility-id", r"\d+"), attribute(tag, "title", r".+?")
+        if fid and name:
+            places[fid] = name
+    where = {}
+    for tag in tags_with(page, "data-facilityid"):
+        fid, lat, lon = (attribute(tag, n, v) for n, v in WHERE)
+        if fid and lat and lon:
+            where[fid] = (float(lat), float(lon))
     return [
         {"id": fid, "name": name, "lat": where.get(fid, (None, None))[0], "lon": where.get(fid, (None, None))[1]}
         for fid, name in places.items()
@@ -67,10 +81,17 @@ def recent(conn, pid, url, body, fetcher, now=None):
     return text, True
 
 
+def iso_day(stamp, unit):
+    if not isinstance(stamp, str) or not ISO_DAY.match(stamp):
+        raise ValueError(f"{API}: layout changed: date {stamp!r} is not YYYY-MM-DD for unit {unit}")
+    return stamp[:10]
+
+
 def nights_for(site, reply, start, end):
-    closed = {d[:10] for d in reply.get("BlackoutDates") or []}
-    taken = {d[:10] for d in reply.get("UnavailableDates") or []}
-    last = (reply.get("MaxArrivalDate") or "")[:10]
+    unit = site["UnitID"]
+    closed = {iso_day(d, unit) for d in reply.get("BlackoutDates") or []}
+    taken = {iso_day(d, unit) for d in reply.get("UnavailableDates") or []}
+    last = iso_day(reply["MaxArrivalDate"], unit) if reply.get("MaxArrivalDate") else None
     out, day = [], start
     while day <= end:
         night = day.isoformat()
@@ -104,7 +125,11 @@ def span(month, today):
 def read_month(conn, provider, facility, month, today, fetcher):
     base, pid = provider["base_url"], provider["id"]
     start, end = span(month, today)
-    page, asked = recent(conn, pid, base + DETAILS.format(facility=facility["ext_id"]), None, fetcher)
+    url = base + DETAILS.format(facility=facility["ext_id"])
+    page, asked = recent(conn, pid, url, None, fetcher)
+    if SITES not in page:
+        _recent.pop((url, None), None)
+        raise IOError(f"{API}: layout changed: no {SITES.strip()!r} on {url}")
     requests, replies, nights = int(asked), [], []
     for site in parse_sites(page):
         body = json.dumps({"unitId": site["UnitID"], "facilityId": int(facility["ext_id"])})

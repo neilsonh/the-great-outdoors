@@ -3,6 +3,7 @@ import unittest.mock
 from collections import Counter
 from datetime import date
 
+from great_outdoors import net
 from great_outdoors.collectors.state import colorado as co
 from tests.helpers import FIXTURES
 
@@ -19,6 +20,26 @@ class ColoradoTests(unittest.TestCase):
             ("4075", "1002", "Five Points", "available"),
         )
         self.assertEqual(Counter(n["status"] for n in nights), {"available": 17, "reserved": 10, "closed": 1})
+
+    def test_walk_up_cells_are_walk_up(self):
+        page = self.grid().replace('"statuscontainerreserved"', '"statuscontainerwalkup"')
+        self.assertIn("walk_up", {n["status"] for n in co.parse_calendar(page, date(2027, 6, 1))})
+
+    def test_a_page_without_day_headers_is_a_layout_change(self):
+        with self.assertRaisesRegex(IOError, "layout changed"):
+            co.parse_calendar("<html><body>Sorry, something went wrong</body></html>", date(2027, 6, 1))
+
+    def test_a_calendar_with_headers_but_no_sites_is_empty(self):
+        page = self.grid()
+        page = page[: page.index("<tbody")] + "<tbody></tbody></table></body></html>"
+        self.assertEqual(co.parse_calendar(page, date(2027, 6, 1)), [])
+
+    def test_a_pause_past_the_deadline_stops_the_browser_visit(self):
+        with unittest.mock.patch.object(co.net, "wait", return_value=None):
+            with self.assertRaises(net.OutOfTime):
+                co.pause((1, 2), co.PARKS)
+        with unittest.mock.patch.object(co.net, "wait", return_value=0):
+            co.pause((1, 2), co.PARKS)
 
     def test_calendar_for_the_wrong_dates_is_refused(self):
         with self.assertRaises(ValueError):

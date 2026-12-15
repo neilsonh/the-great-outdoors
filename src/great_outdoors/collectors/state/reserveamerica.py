@@ -115,10 +115,21 @@ class WrongDates(ValueError):
     pass
 
 
+def status_letter(cell, unit):
+    rest = [c for c in cell.attrib.get("class", "").split() if len(c) == 1]
+    if not rest:
+        raise ValueError(f"{API}: layout changed: status cell without a letter for site {unit}")
+    return rest[0]
+
+
 def parse_calendar(page, start):
     doc = Selector(page)
     first = doc.css("#day01date::text").get()
-    if first and int(first) != start.day:
+    if first is None:
+        if (doc.css("#resulttotal_dr_top::text").get() or "").strip() == "0":
+            return []
+        raise IOError(f"{API}: layout changed: no #day01date calendar header from {start.isoformat()}")
+    if int(first) != start.day:
         raise WrongDates(f"calendar starts on day {first}, asked for {start.isoformat()}")
     nights = []
     for row in doc.css("div.br"):
@@ -127,7 +138,7 @@ def parse_calendar(page, start):
             continue
         unit = re.search(r"siteId=(\d+)", label[0].attrib["href"]).group(1)
         loop = row.css("div.loopName::attr(title)").get()
-        letters = [cell.attrib["class"].split()[2] for cell in row.css("div.td.status")][:DAYS]
+        letters = [status_letter(cell, unit) for cell in row.css("div.td.status")][:DAYS]
         for i, letter in enumerate(letters):
             nights.append(
                 {

@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import time
 from collections import Counter
@@ -10,6 +11,7 @@ from great_outdoors.db import apply_snapshot, connect, is_watched, now, parse_st
 from great_outdoors.fetch import (
     DELAY,
     Blocked,
+    OutOfTime,
     archive,
     digest,
     fetch,
@@ -18,10 +20,12 @@ from great_outdoors.fetch import (
     pause_key,
     paused_until,
     record_block,
+    set_deadline,
 )
-from great_outdoors.schedule import mark_fetched, next_task
+from great_outdoors.schedule import lookahead_months, mark_fetched, next_task
 
-GONE_CODES = ("HTTP 400", "HTTP 404")
+GONE_CODES = ("HTTP 404", "HTTP 410")
+NETWORK_ERROR = re.compile(r"HTTP (0|5\d\d)\b|[Tt]imeout|timed out|[Cc]onnection")
 ERRORS_BEFORE_PAUSE = 3
 ERROR_PAUSE_MINUTES = 15
 DAYS_FAILING_BEFORE_RETIRE = 3
@@ -33,13 +37,6 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
         return [{"source": group(provider_ids[0]), "status": "skipped: another process has this site"}]
     conn = connect(db_path)
     today = today or date.today()
-    last = dict(
-        conn.execute(
-            "SELECT f.provider_id, MAX(p.last_fetched) FROM fetch_plan p"
-            " JOIN facilities f ON f.id = p.facility_id GROUP BY f.provider_id"
-        ).fetchall()
-    )
-    provider_ids = sorted(provider_ids, key=lambda pid: last.get(pid) or "")
     fetcher = fetcher or (lambda c, source, url, body, **kw: fetch(c, source, url, body, delay=delay, **kw))
     lanes = {}
     for pid in provider_ids:
@@ -55,71 +52,109 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
             "note": None,
         }
     conn.commit()
+    set_deadline(deadline)
+    try:
+        run_lanes(conn, lanes, today, fetcher, deadline)
+    finally:
+        set_deadline(None)
+        results = close_lanes(conn, lanes)
+        conn.close()
+    if lock:
+        lock.close()
+    return results
+
+
+def due_lanes(conn, lanes, active):
+    tasks = []
+    for pid in list(active):
+        background_ok = not paused_until(conn, pid)
+        task = next_task(conn, pid, now(), background=background_ok)
+        if not task:
+            if not background_ok:
+                lanes[pid]["status"] = "paused"
+            active.remove(pid)
+            continue
+        order = (not task["watched"], task.get("next_due") or "", task["last_fetched"] or "", task["month"], pid)
+        tasks.append((order, pid, task))
+    return [(pid, task) for _, pid, task in sorted(tasks, key=lambda t: t[0])]
+
+
+def run_lanes(conn, lanes, today, fetcher, deadline):
     active = list(lanes)
-    errors_in_row = 0
+    network_errors_in_row = 0
     while active and time.time() < deadline:
-        for pid in list(active):
+        for pid, task in due_lanes(conn, lanes, active)[:1]:
             lane = lanes[pid]
-            background_ok = not paused_until(conn, pid)
-            task = next_task(conn, pid, now(), background=background_ok)
-            if not task:
-                if not background_ok:
-                    lane["status"] = "paused"
-                active.remove(pid)
-                continue
-            errors_before = lane["counts"]["errors"]
+            facility = None
             try:
                 facility = conn.execute("SELECT * FROM facilities WHERE id=?", (task["facility_id"],)).fetchone()
                 f = fetcher
                 if task["watched"]:
                     f = lambda c, source, url, body, **kw: fetcher(c, source, url, body, watch=True, **kw)  # noqa: E731
-                step(conn, lane["provider"], facility, task, today, lane["counts"], lane["unknown"], f)
+                error = step(conn, lane["provider"], facility, task, today, lane["counts"], lane["unknown"], f)
+            except OutOfTime:
+                conn.rollback()
+                return
             except Blocked as e:
                 lane["status"], lane["note"] = "blocked", str(e)
                 for other in active:
                     if other != pid:
                         lanes[other]["status"], lanes[other]["note"] = "stopped", f"shared backend blocked: {e}"
-                active = []
-                break
+                return
             except Exception as e:
-                lane["status"], lane["note"] = "failed", f"{type(e).__name__}: {e}"
+                error = f"{type(e).__name__}: {e}"
                 lane["counts"]["errors"] += 1
-                if task:
-                    mark_fetched(conn, task["facility_id"], task["month"], "retry", now(), task["last_hash"], pid)
-                    conn.commit()
-            errors_in_row = errors_in_row + 1 if lane["counts"]["errors"] > errors_before else 0
-            if errors_in_row >= ERRORS_BEFORE_PAUSE:
+                give_up_on(conn, facility, task, pid, error)
+            if error:
+                lane["note"] = error[:300]
+            network_errors_in_row = network_errors_in_row + 1 if error and is_network(error) else 0
+            if network_errors_in_row >= ERRORS_BEFORE_PAUSE:
                 record_block(
                     conn,
                     pause_key(pid),
-                    f"{errors_in_row} errors in a row: {lane['note'] or ''}"[:300],
+                    f"{network_errors_in_row} network errors in a row: {error}"[:300],
                     minutes=ERROR_PAUSE_MINUTES,
                 )
                 for other in active:
-                    lanes[other]["status"], lanes[other]["note"] = "resting", f"{errors_in_row} errors in a row"
-                active = []
-                break
+                    lanes[other]["status"], lanes[other]["note"] = "resting", f"network errors in a row: {error}"[:300]
+                return
             try:
                 save_counts(conn, lane["run_id"], lane["counts"])
             except sqlite3.OperationalError:
-                pass
-            if time.time() >= deadline:
-                break
+                conn.rollback()
+
+
+def give_up_on(conn, facility, task, pid, error):
+    try:
+        conn.rollback()
+        if facility:
+            record_error(conn, facility, error, now())
+        mark_fetched(conn, task["facility_id"], task["month"], "retry", now(), task["last_hash"], pid)
+        conn.commit()
+    except sqlite3.OperationalError:
+        conn.rollback()
+
+
+def is_network(error):
+    return bool(NETWORK_ERROR.search(error))
+
+
+def close_lanes(conn, lanes):
     results = []
     for pid, lane in lanes.items():
         note = lane["note"]
         if lane["unknown"]:
             note = ((note or "") + f" unknown statuses: {dict(lane['unknown'])}").strip()
-        save_counts(conn, lane["run_id"], lane["counts"])
-        conn.execute(
-            "UPDATE crawl_runs SET finished_at=?, status=?, note=? WHERE id=?",
-            (now(), lane["status"], note, lane["run_id"]),
-        )
         results.append({"source": pid, "status": lane["status"], **lane["counts"]})
-    conn.commit()
-    conn.close()
-    if lock:
-        lock.close()
+        try:
+            save_counts(conn, lane["run_id"], lane["counts"])
+            conn.execute(
+                "UPDATE crawl_runs SET finished_at=?, status=?, note=? WHERE id=?",
+                (now(), lane["status"], note, lane["run_id"]),
+            )
+            conn.commit()
+        except sqlite3.OperationalError:
+            conn.rollback()
     return results
 
 
@@ -128,11 +163,12 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
     try:
         nights, raw, key = load(conn, provider, facility, month, today, fetcher, counts)
     except (IOError, ValueError) as e:
-        counts["not_found" if any(c in str(e) for c in GONE_CODES) else "errors"] += 1
-        record_error(conn, facility, f"{type(e).__name__}: {e}", at)
+        error = f"{type(e).__name__}: {e}"
+        counts["not_found" if any(c in error for c in GONE_CODES) else "errors"] += 1
+        record_error(conn, facility, error, at)
         mark_fetched(conn, facility["id"], month, "retry", at, task["last_hash"], facility["provider_id"])
         conn.commit()
-        return
+        return error
     watched = is_watched(conn, facility["id"])
     site = for_provider(provider["id"])
     if hasattr(site, "overnight"):
@@ -154,6 +190,10 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
             if n["status"] == "unknown":
                 unknown[n.get("raw")] += 1
         counts["nights_seen"] += len(nights)
+        conn.execute(
+            "DELETE FROM night_counts WHERE facility_id=? AND night LIKE ? AND night >= ?",
+            (facility["id"], f"{month}%", keep_from),
+        )
         save_night_counts(conn, facility["id"], nights, at)
         if watched:
             changed = apply_snapshot(conn, facility["id"], nights, at, task["last_fetched"])
@@ -166,11 +206,7 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
     kind = month_kind(conn, facility, month, watched)
     mark_fetched(conn, facility["id"], month, kind, at, h, facility["provider_id"])
     if kind == "day_use":
-        conn.execute(
-            "UPDATE fetch_plan SET next_due = MAX(next_due, (SELECT next_due FROM fetch_plan"
-            " WHERE facility_id = :id AND month = :month)) WHERE facility_id = :id",
-            {"id": facility["id"], "month": month},
-        )
+        conn.execute("DELETE FROM fetch_plan WHERE facility_id=? AND month != ?", (facility["id"], month))
     conn.commit()
 
 
@@ -181,6 +217,10 @@ def note_use(conn, facility, overnight, at):
         conn.execute("DELETE FROM night_counts WHERE facility_id=?", (facility["id"],))
     elif facility["overnight"] == 0:
         conn.execute("UPDATE fetch_plan SET next_due=? WHERE facility_id=?", (at, facility["id"]))
+        conn.executemany(
+            "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due) VALUES (?, ?, ?)",
+            [(facility["id"], m, at) for m in lookahead_months(parse_stamp(at).date())],
+        )
     conn.execute("UPDATE facilities SET overnight=? WHERE id=?", (int(overnight), facility["id"]))
     return conn.execute("SELECT * FROM facilities WHERE id=?", (facility["id"],)).fetchone()
 

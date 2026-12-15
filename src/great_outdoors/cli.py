@@ -1,5 +1,7 @@
 import argparse
 import fcntl
+import signal
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -110,7 +112,12 @@ def lanes(providers, sources="all"):
     return [(pids, COLLECTORS[site].DELAY) for site, pids in by_site.items()]
 
 
+def stop_on_term(signum, frame):
+    sys.exit(128 + signum)
+
+
 def tick(conn, seconds, sources="all"):
+    signal.signal(signal.SIGTERM, stop_on_term)
     DATA.mkdir(parents=True, exist_ok=True)
     lock = open(DATA / f"tick-{sources}.lock", "w")
     try:

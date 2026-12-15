@@ -86,6 +86,11 @@ class ItinioTests(unittest.TestCase):
         )
         self.assertEqual(nights[0]["unit"], "Campsite A1")
 
+    def test_a_grid_without_date_headers_names_itinio(self):
+        page = '<table id="parkwideTable"><thead></thead><tbody></tbody></table>'
+        with self.assertRaisesRegex(IOError, "itinio: layout changed"):
+            itinio.parse_grid(page, date(2027, 1, 10), itinio.API)
+
     def test_cabins_without_a_site_name_are_told_apart_by_description(self):
         page = grid(date(2027, 1, 10), ["avail"], site='data-description="Standard Cabin 1 "')
         self.assertEqual(itinio.parse_grid(page, date(2027, 1, 10))[0]["unit"], "Standard Cabin 1")

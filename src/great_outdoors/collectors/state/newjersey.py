@@ -19,6 +19,9 @@ AVAILABILITY = "/Park/ListSiteAvailabilityJson"
 DAYS = 30
 DAY_USE = {"Picnic Shelter"}
 EASTERN = ZoneInfo("America/New_York")
+CLOSED_FLAGS = ("ClosedSeasonal", "ClosedNonSeasonal", "Inactive")
+TAKEN_FLAGS = ("Arrival", "Booked", "Locked", "Unavailable")
+KNOWN_FLAGS = CLOSED_FLAGS + TAKEN_FLAGS
 TOKEN = re.compile(
     r'<form action="/DEP/NJOutdoors/Park/Details".*?name="__RequestVerificationToken" type="hidden" value="([^"]+)"',
     re.S,
@@ -63,10 +66,12 @@ def night_of(stamp):
 
 
 def status_of(day):
-    if day.get("ClosedSeasonal") or day.get("ClosedNonSeasonal") or day.get("Inactive"):
+    if any(day.get(k) for k in CLOSED_FLAGS):
         return "closed"
-    if any(day.get(k) for k in ("Arrival", "Booked", "Locked", "Unavailable")):
+    if any(day.get(k) for k in TAKEN_FLAGS):
         return "reserved"
+    if any(v is True for k, v in day.items() if k not in KNOWN_FLAGS):
+        return "unknown"
     return "available"
 
 
@@ -106,7 +111,10 @@ def windows(month, today):
 
 def read_month(conn, provider, facility, month, today, fetcher):
     park = facility["ext_id"]
-    page = fetcher(conn, provider["id"], BASE + DETAILS.format(park=park), None)
+    url = BASE + DETAILS.format(park=park)
+    page = fetcher(conn, provider["id"], url, None)
+    if script_value(page, "siteIcons") is None:
+        raise IOError(f"{API}: layout changed: no siteIcons on {url}")
     keep = {s["SiteId"] for s in parse_sites(page)}
     replies, nights = [], []
     for start in windows(month, today):

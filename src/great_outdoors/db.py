@@ -295,6 +295,9 @@ def prune_past(conn, today):
     return n
 
 
+LOTTERY_AS = {"lottery": "not_released"}
+
+
 def save_night_counts(conn, facility_id, nights, checked_at):
     by_night = {}
     for n in nights:
@@ -308,8 +311,8 @@ def save_night_counts(conn, facility_id, nights, checked_at):
             left = max(min(n.get("quantity") or 0, n["total"]), 0)
             c["available"] += left
             c["reserved"] += n["total"] - left
-        elif n["status"] in ("available", "reserved", "closed", "not_released", "walk_up"):
-            c[n["status"]] += 1
+        elif n["status"] in ("available", "reserved", "closed", "not_released", "walk_up", "lottery"):
+            c[LOTTERY_AS.get(n["status"], n["status"])] += 1
             if n["status"] in ("available", "reserved") and is_cabin(n):
                 c["cabins_" + n["status"]] += 1
     conn.executemany(

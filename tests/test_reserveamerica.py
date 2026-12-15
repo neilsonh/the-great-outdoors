@@ -30,6 +30,30 @@ class ReserveAmericaTests(unittest.TestCase):
         with self.assertRaises(ra.WrongDates):
             ra.parse_calendar(ra_calendar(1, 1, []), date(2026, 12, 8))
 
+    def test_a_page_without_the_calendar_header_is_a_layout_change(self):
+        with self.assertRaisesRegex(IOError, "layout changed: no #day01date"):
+            ra.parse_calendar("<html><body>Service unavailable</body></html>", date(2026, 12, 8))
+
+    def test_a_park_with_no_matching_sites_is_empty(self):
+        page = "<span id='resulttotal_dr_top'>0</span><div>No sites found</div>"
+        self.assertEqual(ra.parse_calendar(page, date(2026, 12, 8)), [])
+        self.assertEqual(ra.parse_calendar(ra_calendar(8, 0, []), date(2026, 12, 8)), [])
+
+    def test_status_letter_is_found_whatever_classes_surround_it(self):
+        row = ra_row("101", "A01", "Loop", "a").replace("'td status a'", "'td status sat r'")
+        self.assertEqual(ra.parse_calendar(ra_calendar(8, 1, [row]), date(2026, 12, 8))[0]["status"], "reserved")
+        bare = ra_row("101", "A01", "Loop", "a").replace("'td status a'", "'td status'")
+        with self.assertRaisesRegex(ValueError, "status cell without a letter"):
+            ra.parse_calendar(ra_calendar(8, 1, [bare]), date(2026, 12, 8))
+
+    def test_real_calendars_parse(self):
+        for code, sites in (("GA", 94), ("TX", 41)):
+            with self.subTest(code):
+                page = (FIXTURES / f"ra_calendar_{code}.html").read_text()
+                nights = ra.parse_calendar(page, date(2026, 12, 9))
+                self.assertTrue(nights)
+                self.assertEqual(ra.total(page, "resulttotal_dr_top"), sites)
+
     def test_windows_start_today_and_cover_the_month(self):
         self.assertEqual(ra.windows("2026-12", TODAY), [date(2026, 12, 8), date(2026, 12, 22)])
         self.assertEqual(len(ra.windows("2027-02", TODAY)), 2)

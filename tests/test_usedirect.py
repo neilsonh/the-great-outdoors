@@ -12,6 +12,11 @@ from tests.helpers import AT, TODAY, setup_db
 
 
 class UseDirectTests(unittest.TestCase):
+    def test_a_reply_without_a_facility_is_a_layout_change(self):
+        with self.assertRaisesRegex(ValueError, "layout changed"):
+            usedirect.parse(json.dumps({"Message": "An error has occurred."}), "2026-12")
+        self.assertEqual(usedirect.parse(json.dumps({"Facility": {"Units": {}}}), "2026-12"), [])
+
     def test_slices_map_to_statuses(self):
         slices = {
             "a": {"Date": "2026-12-10", "IsFree": True},

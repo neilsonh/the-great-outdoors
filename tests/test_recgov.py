@@ -13,6 +13,11 @@ from tests.helpers import AT, camp_payload, setup_db
 
 
 class RecgovParseTests(unittest.TestCase):
+    def test_a_campground_reply_without_campsites_is_a_layout_change(self):
+        with self.assertRaisesRegex(ValueError, "layout changed"):
+            recgov.parse("camp", json.dumps({"error": "nope"}), "2027-01")
+        self.assertEqual(recgov.parse("camp", json.dumps({"campsites": {}, "count": 0}), "2027-01"), [])
+
     def test_camp_statuses_are_normalized_and_other_months_dropped(self):
         text = camp_payload(
             {

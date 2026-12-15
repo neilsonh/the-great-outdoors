@@ -58,12 +58,14 @@ def windows(month, today):
     return out
 
 
-def parse_grid(page, start):
+def parse_grid(page, start, source=SOURCE):
     table = Selector(page).css("#parkwideTable")
     if not table:
         return None
     days = [" ".join(th.css("span::text").getall()[-1:]) for th in table[0].css("thead th.date")]
-    if days and tuple(int(x) for x in days[0].split("/")) != (start.month, start.day):
+    if not days:
+        raise IOError(f"{source}: layout changed: no date headers in #parkwideTable from {start.isoformat()}")
+    if tuple(int(x) for x in days[0].split("/")) != (start.month, start.day):
         raise ValueError(f"calendar starts on {days[0]}, asked for {start.isoformat()}")
     nights = []
     for row in table[0].css("tbody tr"):

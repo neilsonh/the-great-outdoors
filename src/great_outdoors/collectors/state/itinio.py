@@ -78,7 +78,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
     for start in windows(month, today):
         fields = form_fields(page) | {"view": "parkwide", "processing": "true", "pwFromDate": start.isoformat()}
         page = fetcher(conn, provider["id"], url, fields)
-        found = parse_grid(page, start)
+        found = parse_grid(page, start, API)
         if found is None:
             raise IOError(f"{API}: no calendar for {facility['ext_id']} from {start.isoformat()}")
         pages.append(page)

@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 from great_outdoors import config
 from great_outdoors.net.challenge import cloudflare_challenge
-from great_outdoors.net.pace import wait
+from great_outdoors.net.pace import OutOfTime, wait
 
 _local = threading.local()
 _open = []
@@ -122,8 +122,8 @@ def submit_form(url, form_id, field_sets, profile="default", timeout=60, delay=N
             pass
         out = []
         for i, fields in enumerate(field_sets):
-            if i and delay:
-                wait(delay)
+            if i and delay and wait(delay) is None:
+                raise OutOfTime(url)
             status, text = page.evaluate(SUBMIT, [form_id, fields])
             out.append((status, text.encode("utf-8")))
             if status != 200:

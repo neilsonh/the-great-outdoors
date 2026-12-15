@@ -20,6 +20,10 @@ class Blocked(Exception):
     pass
 
 
+OutOfTime = net.OutOfTime
+set_deadline = net.set_deadline
+
+
 def group(source):
     return source.split(":")[0]
 
@@ -53,7 +57,8 @@ def paused_until(conn, source, watch=False):
 def fetch(conn, source, url, body=None, delay=DELAY, browser=False, watch=False, forms=None, action=None):
     if paused_until(conn, source, watch):
         raise Blocked(f"{pause_key(source, watch)}: paused")
-    net.wait(delay)
+    if net.wait(delay) is None:
+        raise OutOfTime(source)
     if action:
         try:
             pages = net.browse(url, lambda page: action(page, delay), profile=group(source))

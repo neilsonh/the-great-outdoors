@@ -33,8 +33,11 @@ def stamp(day):
     return f"/Date({int(datetime(day.year, day.month, day.day, tzinfo=newjersey.EASTERN).timestamp() * 1000)})/"
 
 
+OPEN = dict.fromkeys(newjersey.KNOWN_FLAGS, False)
+
+
 def reply(start, flags):
-    days = [{"Date": stamp(start + timedelta(days=i)), **f} for i, f in enumerate(flags)]
+    days = [{"Date": stamp(start + timedelta(days=i)), **OPEN, **f} for i, f in enumerate(flags)]
     sites = [{"SiteDetails": CABIN, "Dates": days}, {"SiteDetails": PICNIC, "Dates": days}]
     return json.dumps({"success": True, "sites": sites})
 
@@ -48,6 +51,26 @@ class NewJerseyTests(unittest.TestCase):
 
     def test_dates_are_read_as_eastern_nights(self):
         self.assertEqual(newjersey.night_of("/Date(1799557200000)/"), "2027-01-10")
+
+    def test_a_night_with_a_flag_we_do_not_know_is_unknown(self):
+        self.assertEqual(newjersey.status_of(OPEN), "available")
+        self.assertEqual(newjersey.status_of({}), "available")
+        self.assertEqual(newjersey.status_of(OPEN | {"OnHold": True}), "unknown")
+        self.assertEqual(newjersey.status_of({"Booked": True}), "reserved")
+        self.assertEqual(newjersey.status_of({"Inactive": True}), "closed")
+
+    def test_a_park_page_without_its_site_list_is_a_layout_change(self):
+        conn = setup_db()
+        upsert_provider(conn, "newjersey", "New Jersey", "newjersey", newjersey.BASE)
+        fid = upsert_facility(conn, "newjersey", "19", "campground", "units", "Wharton")
+        facility = conn.execute("SELECT * FROM facilities WHERE id=?", (fid,)).fetchone()
+        provider = conn.execute("SELECT * FROM providers WHERE id='newjersey'").fetchone()
+        with self.assertRaisesRegex(IOError, "layout changed: no siteIcons"):
+            newjersey.read_month(conn, provider, facility, "2027-01", date(2026, 12, 13), lambda *a: "<html></html>")
+        empty = DETAILS.replace(json.dumps([CABIN, PICNIC]), "[]")
+        fetcher = lambda c, pid, url, body: empty if body is None else json.dumps({"success": True, "sites": []})
+        nights, _, _, _ = newjersey.read_month(conn, provider, facility, "2027-01", date(2026, 12, 13), fetcher)
+        self.assertEqual(nights, [])
 
     def test_inventory_keeps_parks_with_overnight_sites(self):
         conn = setup_db()

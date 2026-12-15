@@ -72,8 +72,10 @@ def parse(endpoint, text, month):
 
 
 def parse_camp(data, month):
+    if "campsites" not in data:
+        raise ValueError(f"{API}: layout changed: no campsites key in campground reply for {month}")
     out = []
-    for site in (data.get("campsites") or {}).values():
+    for site in (data["campsites"] or {}).values():
         quantities = site.get("quantities") or {}
         for stamp, raw in (site.get("availabilities") or {}).items():
             night = stamp[:10]

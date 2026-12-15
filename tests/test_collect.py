@@ -8,8 +8,8 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from great_outdoors import collect, fetch, watches
-from great_outdoors.db import apply_snapshot, connect, upsert_facility, upsert_provider
+from great_outdoors import collect, fetch, net, scope, watches
+from great_outdoors.db import apply_snapshot, connect, save_night_counts, upsert_facility, upsert_provider
 from great_outdoors.schedule import ensure_plan, interval_hours
 from tests.helpers import AT, TODAY, camp_payload, setup_db
 
@@ -105,6 +105,14 @@ class CollectStepTests(unittest.TestCase):
 
         week = datetime.now(timezone.utc) + timedelta(hours=interval_hours("edge") * 1.15, minutes=1)
         self.assertLess(due, week.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def test_bad_requests_never_retire_a_facility_on_their_own(self):
+        def bad(*a):
+            raise IOError("recgov: HTTP 400 on x")
+
+        self.run_step(bad)
+        self.run_step(bad)
+        self.assertEqual(self.conn.execute("SELECT active FROM facilities").fetchone()[0], 1)
 
     def test_two_not_found_errors_deactivate_the_facility(self):
         def gone(*a):
@@ -206,6 +214,138 @@ class CollectStepTests(unittest.TestCase):
 
         counts = self.run_step(gone)
         self.assertEqual((counts["errors"], counts["not_found"]), (0, 1))
+
+
+class HardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = setup_db()
+        upsert_provider(self.conn, "usedirect:Y", "Y", "usedirect", "https://y.test/")
+        self.a = upsert_facility(self.conn, "usedirect:X", "1", "campground", "grid", "A camp")
+        self.b = upsert_facility(self.conn, "usedirect:Y", "2", "campground", "grid", "B camp")
+        ensure_plan(self.conn, TODAY, AT)
+        self.conn.commit()
+
+    def work(self, fetcher, seconds=5):
+        self.conn.commit()
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "c.db")
+        self.conn.execute(f"VACUUM INTO '{path}'")
+        collect.work(["usedirect:X", "usedirect:Y"], time.time() + seconds, db_path=path, today=TODAY, fetcher=fetcher)
+        return connect(path)
+
+    def test_running_out_of_time_leaves_the_month_due_and_closes_the_run(self):
+        def out_of_time(*a, **k):
+            raise net.OutOfTime("x")
+
+        after = self.work(out_of_time)
+        self.assertEqual(
+            after.execute("SELECT COUNT(*) FROM fetch_plan WHERE last_fetched IS NOT NULL").fetchone()[0], 0
+        )
+        self.assertEqual(after.execute("SELECT COUNT(*) FROM crawl_runs WHERE finished_at IS NULL").fetchone()[0], 0)
+
+    def test_network_errors_in_a_row_rest_the_site(self):
+        def timeout(c, source, *a, **k):
+            raise IOError(f"{source}: HTTP 0 on x: timed out")
+
+        after = self.work(timeout)
+        self.assertEqual(
+            after.execute("SELECT COUNT(*) FROM source_state WHERE paused_until IS NOT NULL").fetchone()[0], 1
+        )
+
+    def test_parse_errors_do_not_rest_the_whole_site(self):
+        def garbled(*a, **k):
+            raise ValueError("layout changed")
+
+        after = self.work(garbled, seconds=2)
+        self.assertEqual(
+            after.execute("SELECT COUNT(*) FROM source_state WHERE paused_until IS NOT NULL").fetchone()[0], 0
+        )
+        self.assertGreater(
+            after.execute("SELECT COUNT(*) FROM fetch_plan WHERE last_fetched IS NOT NULL").fetchone()[0], 2
+        )
+
+    def test_an_unexpected_crash_is_recorded_on_the_facility(self):
+        def crash(*a, **k):
+            raise KeyError("Units")
+
+        after = self.work(crash, seconds=2)
+        self.assertEqual(
+            after.execute("SELECT COUNT(*) FROM facilities WHERE failing_since IS NOT NULL").fetchone()[0], 2
+        )
+
+    def test_the_most_overdue_month_goes_first_across_systems(self):
+        self.conn.execute("UPDATE fetch_plan SET next_due='2026-12-08T00:00:00Z' WHERE facility_id=?", (self.a,))
+        self.conn.execute("UPDATE fetch_plan SET next_due='2026-12-01T00:00:00Z' WHERE facility_id=?", (self.b,))
+        seen = []
+
+        def first(c, source, *a, **k):
+            seen.append(source)
+            raise fetch.Blocked("stop")
+
+        self.work(first)
+        self.assertEqual(seen[0], "usedirect:Y")
+
+
+class NightCountTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = setup_db()
+        self.fid = upsert_facility(self.conn, "recgov", "1", "campground", "camp", "Test")
+        ensure_plan(self.conn, TODAY, AT)
+
+    def read(self, statuses):
+        provider = self.conn.execute("SELECT * FROM providers WHERE id='recgov'").fetchone()
+        facility = self.conn.execute("SELECT * FROM facilities WHERE id=?", (self.fid,)).fetchone()
+        task = dict(
+            self.conn.execute(
+                "SELECT * FROM fetch_plan WHERE facility_id=? AND month='2027-01'", (self.fid,)
+            ).fetchone()
+        )
+        collect.step(
+            self.conn, provider, facility, task, TODAY, Counter(), Counter(), lambda *a: camp_payload(statuses)
+        )
+
+    def test_a_night_missing_from_a_newer_read_is_dropped(self):
+        self.read({"1": {"2027-01-01": "Available", "2027-01-02": "Available"}})
+        self.read({"1": {"2027-01-01": "Reserved"}})
+        nights = self.conn.execute("SELECT night FROM night_counts ORDER BY night").fetchall()
+        self.assertEqual([n[0] for n in nights], ["2027-01-01"])
+
+    def test_lottery_nights_count_as_not_yet_released(self):
+        save_night_counts(self.conn, self.fid, [{"unit": "1", "night": "2027-01-03", "status": "lottery"}], AT)
+        row = self.conn.execute("SELECT not_released FROM night_counts WHERE night='2027-01-03'").fetchone()
+        self.assertEqual(row[0], 1)
+
+
+class ScopeTests(unittest.TestCase):
+    def test_day_use_and_event_spaces_are_not_wanted(self):
+        for name in ("Day Use Area", "Pine Picnic Shelter", "Track chair", "Wedding Sites", "Lakeview Pavilion"):
+            self.assertFalse(scope.wanted(name), name)
+
+    def test_campgrounds_with_a_day_use_area_are_kept(self):
+        for name in ("Sawmill Creek Campground and Day Use", "Pike Lake Cabins and Day Use Shelters", "Shelter Loop"):
+            self.assertTrue(scope.wanted(name), name)
+
+    def test_switch_off_spares_overnight_places_permits_and_watches(self):
+        conn = setup_db()
+        picnic = upsert_facility(conn, "recgov", "1", "campground", "camp", "Day Use Area")
+        known = upsert_facility(conn, "recgov", "2", "campground", "camp", "Day Use Area")
+        permit = upsert_facility(conn, "recgov", "3", "permit", "permit", "Mt Whitney Day Use")
+        watched = upsert_facility(conn, "recgov", "4", "campground", "camp", "Picnic Area")
+        conn.execute("UPDATE facilities SET overnight=1 WHERE id=?", (known,))
+        conn.execute("INSERT INTO watches (facility_id, created_at) VALUES (?, ?)", (watched, AT))
+        self.assertEqual(scope.switch_off_unwanted(conn), 1)
+        off = [r[0] for r in conn.execute("SELECT id FROM facilities WHERE tier='off'")]
+        self.assertEqual(off, [picnic])
+        self.assertNotIn(permit, off)
+
+
+class DayUsePlanTests(unittest.TestCase):
+    def test_a_day_use_place_is_planned_for_one_month(self):
+        conn = setup_db()
+        fid = upsert_facility(conn, "recgov", "1", "campground", "camp", "Shelters")
+        conn.execute("UPDATE facilities SET overnight=0 WHERE id=?", (fid,))
+        ensure_plan(conn, TODAY, AT)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM fetch_plan WHERE facility_id=?", (fid,)).fetchone()[0], 1)
 
 
 class FairTurnTests(unittest.TestCase):
