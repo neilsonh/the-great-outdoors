@@ -29,8 +29,8 @@ def put(conn, fid, nights, at=AT, last=None):
     save_night_counts(conn, fid, nights, at)
 
 
-def setup_db():
-    conn = connect(":memory:")
+def setup_db(path=":memory:"):
+    conn = connect(path)
     upsert_provider(conn, "recgov", "Recreation.gov", "recgov")
     upsert_provider(conn, "usedirect:X", "X", "usedirect", "https://x.test/")
     return conn

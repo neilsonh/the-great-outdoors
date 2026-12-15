@@ -1,5 +1,4 @@
-from great_outdoors.camping import bookings
-from great_outdoors.core import things
+from great_outdoors.core import db, things
 
 BUILD = "camping"
 AREA, CAMPGROUND, SITE, PERMIT, ZONE = "recreation_area", "campground", "campsite", "permit", "permit_zone"
@@ -11,7 +10,7 @@ KINDS = (
     (ZONE, "PZ", "Permit zone or entry point", ("hiking", "backpacking", "paddling")),
 )
 PLACE_KINDS = {"campground": (CAMPGROUND, SITE), "permit": (PERMIT, ZONE)}
-S = bookings.SCHEMA
+S = "bookings_schema"
 OSM = "osm"
 OSM_ID = "o.osm_type || o.osm_id"
 FILLER = "campgrounds?|campsites?|camping|camp|cg|rv park|recreation area|recreation site|state park"
@@ -155,26 +154,28 @@ def osm_campgrounds(conn, build_id):
     return {"osm_close": close, "osm_same_name": same_name, "osm_possible": maybe, "osm_campgrounds_added": added}
 
 
-def build(conn, log=print, path=None):
-    bookings.load(conn, log, path)
+def build(conn, log=print, schema=db.SCHEMA_NAME):
+    def run(sql, params=None):
+        return conn.execute(sql.replace(S, schema), params)
+
     for kind in KINDS:
         things.register_kind(conn, *kind)
     build_id = things.start_build(conn, BUILD)
     counts = {}
     things.empty_stage(conn)
-    conn.execute(AREAS)
+    run(AREAS)
     counts[f"{AREA}s_added"] = things.apply(conn, AREA, build_id)
     for booking_kind, (place, _) in PLACE_KINDS.items():
         things.empty_stage(conn)
-        conn.execute(PLACES, (booking_kind,))
+        run(PLACES, (booking_kind,))
         counts[f"{place}s_added"] = things.apply(conn, place, build_id)
     counts |= osm_campgrounds(conn, build_id)
     for booking_kind, (_, unit) in PLACE_KINDS.items():
         things.empty_stage(conn)
-        conn.execute(UNITS, (booking_kind,))
+        run(UNITS, (booking_kind,))
         counts[f"{unit}s_added"] = things.apply(conn, unit, build_id)
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
-    conn.execute(VIEWS)
+    run(VIEWS)
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(
             "SELECT COUNT(*) FROM things WHERE kind = %s AND status = 'active'", (kind,)

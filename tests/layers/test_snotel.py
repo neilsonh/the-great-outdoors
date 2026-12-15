@@ -69,7 +69,7 @@ class SnotelTests(unittest.TestCase):
     def test_a_server_error_is_tried_once_more(self):
         calls = []
 
-        def flaky(sqlite, source, url, delay):
+        def flaky(pacing, source, url, delay):
             calls.append(delay)
             if len(calls) == 1:
                 raise IOError("snotel: HTTP 500 on x")
@@ -79,7 +79,7 @@ class SnotelTests(unittest.TestCase):
         self.assertEqual(calls, [snotel.DELAY, snotel.RETRY_DELAY])
 
     def test_other_errors_are_not_retried(self):
-        def missing(sqlite, source, url, delay):
+        def missing(pacing, source, url, delay):
             raise IOError("snotel: HTTP 404 on x")
 
         with self.assertRaises(IOError):

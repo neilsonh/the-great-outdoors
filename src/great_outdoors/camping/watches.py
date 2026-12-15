@@ -48,11 +48,12 @@ def add(conn, facility_id, start=None, end=None, nights=1, weekends=False, note=
         end = (date.fromisoformat(start or date.today().isoformat()) + timedelta(days=DEFAULT_DAYS)).isoformat()
     cur = conn.execute(
         "INSERT INTO watches (facility_id, start_night, end_night, min_nights, weekends_only, note,"
-        " created_at, days) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        " created_at, days) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         (facility_id, start, end, nights, int(bool(weekends)), note, now(), days),
     )
+    watch_id = cur.fetchone()[0]
     conn.commit()
-    return cur.lastrowid
+    return watch_id
 
 
 def parse_days(value):

@@ -28,29 +28,29 @@ class CampingRulesTests(unittest.TestCase):
         self.conn.execute(OSM_PLACES)
         self.conn.commit()
         self.folder = tempfile.TemporaryDirectory()
-        self.path = str(Path(self.folder.name) / "campsites.db")
-        self.sqlite = db.connect(self.path)
-        self.sqlite.execute("INSERT INTO providers (id, name, api) VALUES ('recgov', 'Recreation.gov', 'recgov')")
-        self.sqlite.execute(
+        self.path = str(Path(self.folder.name) / "bookings")
+        self.bookings = db.connect(self.path)
+        self.bookings.execute("INSERT INTO providers (id, name, api) VALUES ('recgov', 'Recreation.gov', 'recgov')")
+        self.bookings.execute(
             "INSERT INTO places (id, provider_id, ext_id, name, state, lat, lon)"
             " VALUES (1, 'recgov', '2991', 'Yosemite National Park', 'CA', ?, ?)",
             YOSEMITE,
         )
 
     def tearDown(self):
-        self.sqlite.close()
+        self.bookings.close()
         self.conn.close()
         self.folder.cleanup()
 
     def facility(self, id, name, kind="campground", point=YOSEMITE):
-        self.sqlite.execute(
+        self.bookings.execute(
             "INSERT INTO facilities (id, provider_id, ext_id, place_id, kind, endpoint, name, state, lat, lon)"
             " VALUES (?, 'recgov', ?, 1, ?, 'x', ?, 'CA', ?, ?)",
             (id, str(id), kind, name, *(point or (None, None))),
         )
 
     def unit(self, id, facility, name, point=None):
-        self.sqlite.execute(
+        self.bookings.execute(
             "INSERT INTO units (id, facility_id, ext_id, name, lat, lon, first_seen, last_seen)"
             " VALUES (?, ?, ?, ?, ?, ?, 'x', 'x')",
             (id, facility, str(id), name, *(point or (None, None))),
@@ -63,8 +63,8 @@ class CampingRulesTests(unittest.TestCase):
         )
 
     def build(self):
-        self.sqlite.commit()
-        return refine.build(self.conn, lambda line: None, self.path)
+        self.bookings.commit()
+        return refine.build(self.conn, lambda line: None, self.bookings.schema)
 
     def source_of_location(self, name):
         return self.conn.execute(
@@ -131,7 +131,7 @@ class CampingRulesTests(unittest.TestCase):
 
     def test_booking_nights_hang_under_the_campground_id(self):
         self.facility(1, "Upper Pines")
-        self.sqlite.execute(
+        self.bookings.execute(
             "INSERT INTO night_counts (facility_id, night, available, reserved, checked_at)"
             " VALUES (1, '2027-07-04', 3, 200, 'x')"
         )

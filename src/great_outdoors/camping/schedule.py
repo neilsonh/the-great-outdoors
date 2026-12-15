@@ -51,16 +51,17 @@ def ensure_plan(conn, today, at):
     )
     for month in wanted:
         conn.execute(
-            "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
+            "INSERT INTO fetch_plan (facility_id, month, next_due)"
             " SELECT id, ?, ? FROM facilities f WHERE active=1 AND tier != 'off' AND ? <= ?"
             " AND (COALESCE(overnight, 1) = 1"
-            " OR NOT EXISTS (SELECT 1 FROM fetch_plan p WHERE p.facility_id = f.id))",
+            " OR NOT EXISTS (SELECT 1 FROM fetch_plan p WHERE p.facility_id = f.id))"
+            " ON CONFLICT DO NOTHING",
             (month, at, month, near[-1]),
         )
         conn.execute(
-            "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due)"
+            "INSERT INTO fetch_plan (facility_id, month, next_due)"
             " SELECT DISTINCT w.facility_id, ?, ? FROM watches w JOIN facilities f ON f.id = w.facility_id"
-            " WHERE w.active=1",
+            " WHERE w.active=1 ON CONFLICT DO NOTHING",
             (month, at),
         )
     conn.commit()
@@ -91,7 +92,7 @@ def next_task(conn, provider_id, at, background=True):
         "SELECT p.facility_id, p.month, p.last_fetched, p.last_hash, w.start_night, w.end_night"
         " FROM fetch_plan p JOIN facilities f ON f.id = p.facility_id JOIN watches w ON w.facility_id = f.id"
         " WHERE w.active=1 AND f.active=1 AND f.provider_id=? AND (p.last_fetched IS NULL OR p.last_fetched <= ?)"
-        " ORDER BY p.last_fetched",
+        " ORDER BY p.last_fetched NULLS FIRST",
         (provider_id, watch_cutoff),
     ):
         if watched_month(row["month"], row["start_night"], row["end_night"]):

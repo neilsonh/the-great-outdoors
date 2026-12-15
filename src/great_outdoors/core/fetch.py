@@ -111,7 +111,9 @@ def record_success(conn, source):
     row = conn.execute("SELECT failures, paused_until FROM source_state WHERE source=?", (source,)).fetchone()
     if not row or (not row["failures"] and not row["paused_until"]):
         return
-    conn.execute("UPDATE source_state SET failures=MAX(failures - 1, 0), paused_until=NULL WHERE source=?", (source,))
+    conn.execute(
+        "UPDATE source_state SET failures=GREATEST(failures - 1, 0), paused_until=NULL WHERE source=?", (source,)
+    )
     conn.commit()
 
 

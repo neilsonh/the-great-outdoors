@@ -154,7 +154,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
         for pid, p in found.items():
             upsert_unit(conn, facility["id"], pid, seen_at, name=p["name"])
             conn.execute(
-                "UPDATE units SET quantity = MAX(COALESCE(quantity, 0), ?) WHERE facility_id=? AND ext_id=?",
+                "UPDATE units SET quantity = GREATEST(COALESCE(quantity, 0), ?) WHERE facility_id=? AND ext_id=?",
                 (p["quantity"], facility["id"], pid),
             )
     nights = nights_for(open_by_night, known_products(conn, facility["id"]))

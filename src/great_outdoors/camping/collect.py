@@ -1,6 +1,5 @@
 import json
 import re
-import sqlite3
 import time
 from collections import Counter
 from datetime import date, timedelta
@@ -8,7 +7,15 @@ from pathlib import Path
 
 from great_outdoors.camping.collectors import for_provider
 from great_outdoors.camping.schedule import lookahead_months, mark_fetched, next_task
-from great_outdoors.core.db import apply_snapshot, connect, is_watched, now, parse_stamp, save_night_counts
+from great_outdoors.core.db import (
+    DatabaseError,
+    apply_snapshot,
+    connect,
+    is_watched,
+    now,
+    parse_stamp,
+    save_night_counts,
+)
 from great_outdoors.core.fetch import (
     DELAY,
     Blocked,
@@ -42,7 +49,9 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
     for pid in provider_ids:
         if paused_until(conn, pid, watch=True):
             continue
-        run_id = conn.execute("INSERT INTO crawl_runs (source, started_at) VALUES (?, ?)", (pid, now())).lastrowid
+        run_id = conn.execute(
+            "INSERT INTO crawl_runs (source, started_at) VALUES (?, ?) RETURNING id", (pid, now())
+        ).fetchone()[0]
         lanes[pid] = {
             "provider": conn.execute("SELECT * FROM providers WHERE id=?", (pid,)).fetchone(),
             "run_id": run_id,
@@ -120,7 +129,7 @@ def run_lanes(conn, lanes, today, fetcher, deadline):
                 return
             try:
                 save_counts(conn, lane["run_id"], lane["counts"])
-            except sqlite3.OperationalError:
+            except DatabaseError:
                 conn.rollback()
 
 
@@ -131,7 +140,7 @@ def give_up_on(conn, facility, task, pid, error):
             record_error(conn, facility, error, now())
         mark_fetched(conn, task["facility_id"], task["month"], "retry", now(), task["last_hash"], pid)
         conn.commit()
-    except sqlite3.OperationalError:
+    except DatabaseError:
         conn.rollback()
 
 
@@ -153,7 +162,7 @@ def close_lanes(conn, lanes):
                 (now(), lane["status"], note, lane["run_id"]),
             )
             conn.commit()
-        except sqlite3.OperationalError:
+        except DatabaseError:
             conn.rollback()
     return results
 
@@ -218,7 +227,7 @@ def note_use(conn, facility, overnight, at):
     elif facility["overnight"] == 0:
         conn.execute("UPDATE fetch_plan SET next_due=? WHERE facility_id=?", (at, facility["id"]))
         conn.executemany(
-            "INSERT OR IGNORE INTO fetch_plan (facility_id, month, next_due) VALUES (?, ?, ?)",
+            "INSERT INTO fetch_plan (facility_id, month, next_due) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
             [(facility["id"], m, at) for m in lookahead_months(parse_stamp(at).date())],
         )
     conn.execute("UPDATE facilities SET overnight=? WHERE id=?", (int(overnight), facility["id"]))

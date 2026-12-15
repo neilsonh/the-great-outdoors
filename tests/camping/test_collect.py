@@ -203,7 +203,9 @@ class CollectStepTests(unittest.TestCase):
         self.assertLess(due, (datetime.now(timezone.utc) + timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
     def test_stopping_the_last_watch_drops_its_site_rows(self):
-        wid = self.conn.execute("INSERT INTO watches (facility_id, created_at) VALUES (?, ?)", (self.fid, AT)).lastrowid
+        wid = self.conn.execute(
+            "INSERT INTO watches (facility_id, created_at) VALUES (?, ?) RETURNING id", (self.fid, AT)
+        ).fetchone()[0]
         self.run_step(lambda *a: camp_payload({"1": {"2027-01-01": "Available"}}))
         watches.stop(self.conn, wid)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM availability").fetchone()[0], 0)
@@ -219,7 +221,8 @@ class CollectStepTests(unittest.TestCase):
 
 class HardeningTests(unittest.TestCase):
     def setUp(self):
-        self.conn = setup_db()
+        self.path = os.path.join(tempfile.mkdtemp(), "c.db")
+        self.conn = setup_db(self.path)
         upsert_provider(self.conn, "usedirect:Y", "Y", "usedirect", "https://y.test/")
         self.a = upsert_facility(self.conn, "usedirect:X", "1", "campground", "grid", "A camp")
         self.b = upsert_facility(self.conn, "usedirect:Y", "2", "campground", "grid", "B camp")
@@ -228,11 +231,11 @@ class HardeningTests(unittest.TestCase):
 
     def work(self, fetcher, seconds=5):
         self.conn.commit()
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "c.db")
-        self.conn.execute(f"VACUUM INTO '{path}'")
-        collect.work(["usedirect:X", "usedirect:Y"], time.time() + seconds, db_path=path, today=TODAY, fetcher=fetcher)
-        return connect(path)
+        collect.work(
+            ["usedirect:X", "usedirect:Y"], time.time() + seconds, db_path=self.path, today=TODAY, fetcher=fetcher
+        )
+        self.conn.commit()
+        return self.conn
 
     def test_running_out_of_time_leaves_the_month_due_and_closes_the_run(self):
         def out_of_time(*a, **k):
@@ -351,7 +354,8 @@ class DayUsePlanTests(unittest.TestCase):
 
 class FairTurnTests(unittest.TestCase):
     def test_the_system_that_waited_longest_goes_first(self):
-        conn = setup_db()
+        path = os.path.join(tempfile.mkdtemp(), "c.db")
+        conn = setup_db(path)
         upsert_provider(conn, "usedirect:A", "A", "usedirect", "https://a.test/")
         upsert_provider(conn, "usedirect:B", "B", "usedirect", "https://b.test/")
         a = upsert_facility(conn, "usedirect:A", "1", "campground", "camp", "A camp")
@@ -364,9 +368,6 @@ class FairTurnTests(unittest.TestCase):
             "UPDATE fetch_plan SET next_due=?, last_fetched=? WHERE facility_id=?", (AT, "2026-12-01T00:00:00Z", b)
         )
         conn.commit()
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "c.db")
-        conn.execute(f"VACUUM INTO '{path}'")
         seen = []
 
         def fetcher(c, source, url, body, **kw):

@@ -9,7 +9,7 @@ NOT_OVERNIGHT = re.compile(r"day use|picnic|shelter|pavilion|parking|boat|marina
 OVERNIGHT = re.compile(r"camp|cabin|yurt", re.I)
 
 LAST_YEAR = """SELECT facility_id, SUM(reservations) AS reservations FROM history_monthly
-               WHERE month > (SELECT strftime('%Y-%m', MAX(month) || '-01', '-12 months') FROM history_monthly)
+               WHERE month > (SELECT to_char((MAX(month) || '-01')::date - interval '12 months', 'YYYY-MM') FROM history_monthly)
                GROUP BY facility_id"""
 
 
@@ -38,12 +38,12 @@ def snapshot(conn, day=None, window=WINDOW_DAYS):
                     THEN 1.0 * n.weekend_reserved / (n.weekend_available + n.weekend_reserved) END,
                COALESCE(c.freed, 0)
         FROM (SELECT facility_id,
-                     SUM(open) AS available, SUM(MAX(grid_bookable, open) - open) AS reserved,
+                     SUM(open) AS available, SUM(GREATEST(grid_bookable, open) - open) AS reserved,
                      SUM(closed) AS closed, SUM(not_released) AS not_released, SUM(walk_up) AS walk_up,
-                     SUM(CASE WHEN strftime('%w', night) IN ('5', '6') THEN open ELSE 0 END) AS weekend_available,
-                     SUM(CASE WHEN strftime('%w', night) IN ('5', '6') THEN MAX(grid_bookable, open) - open ELSE 0 END)
+                     SUM(CASE WHEN EXTRACT(DOW FROM night::date) IN (5, 6) THEN open ELSE 0 END) AS weekend_available,
+                     SUM(CASE WHEN EXTRACT(DOW FROM night::date) IN (5, 6) THEN GREATEST(grid_bookable, open) - open ELSE 0 END)
                          AS weekend_reserved
-              FROM ({NIGHTLY}) GROUP BY facility_id) n
+              FROM ({NIGHTLY}) nightly GROUP BY facility_id) n
         LEFT JOIN (SELECT u.facility_id, COUNT(*) AS freed FROM changes ch JOIN units u ON u.id = ch.unit_id
                    WHERE ch.old_status = 'reserved' AND ch.new_status = 'available' AND ch.seen_at >= :since
                    GROUP BY u.facility_id) c ON c.facility_id = n.facility_id
@@ -127,7 +127,7 @@ def hardest(conn, state=None, limit=10, day=None, kind="campground"):
         LEFT JOIN ({LAST_YEAR}) h ON h.facility_id = f.id
         WHERE f.kind = :kind AND f.active = 1 AND f.tier != 'off'
               {"AND f.state = :state" if state else "AND f.state IS NOT NULL"}
-        ORDER BY f.state, score DESC, s.readings DESC, h.reservations DESC
+        ORDER BY f.state, score DESC NULLS LAST, s.readings DESC NULLS LAST, h.reservations DESC NULLS LAST
     """,
         {**score_args(), "day": day, "kind": kind, "state": state},
     ).fetchall()

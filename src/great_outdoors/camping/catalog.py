@@ -19,7 +19,7 @@ def park_rows(conn):
         " FROM facilities f JOIN providers pr ON pr.id = f.provider_id LEFT JOIN places p ON p.id = f.place_id"
         " WHERE f.provider_id != 'recgov' AND f.active = 1 AND f.kind = 'campground'"
         " AND COALESCE(f.overnight, 1) = 1 AND f.state IS NOT NULL"
-        " ORDER BY f.state, pr.name, p.name, f.name"
+        " ORDER BY f.state NULLS FIRST, pr.name, p.name NULLS FIRST, f.name"
     ).fetchall()
 
 

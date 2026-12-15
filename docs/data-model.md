@@ -88,7 +88,7 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 
 ## Camping and permits
 
-`great-outdoors refine camping` first copies the collectors' database as it is into `src_campsites`, then builds parks, campgrounds, campsites, permits and permit zones.
+The collectors write straight into the `src_campsites` schema, and `great-outdoors refine camping` builds parks, campgrounds, campsites, permits and permit zones.
 
 - Each booking site's park or recreation area is a parent; its campgrounds and permits sit under it, and campsites and permit zones under those.
 - A campground's point is the booking site's own. Where it gives none, the point is the middle of its sites, and failing that its park's point; the source of the location says which. A campsite or zone without a point takes its campground's or permit's.

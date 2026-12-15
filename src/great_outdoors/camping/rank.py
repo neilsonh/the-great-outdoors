@@ -26,7 +26,10 @@ def derive(conn, today=None):
         "no_sites": no_sites(conn),
         "popularity": popularity.snapshot(conn, day),
     }
-    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('derived_at', ?)", (now(),))
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES ('derived_at', ?) ON CONFLICT (key) DO UPDATE SET value=excluded.value",
+        (now(),),
+    )
     conn.commit()
     return out
 

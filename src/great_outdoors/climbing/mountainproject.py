@@ -103,10 +103,10 @@ def near_campground(point, grid):
     )
 
 
-def campground_points(sqlite):
+def campground_points(pacing):
     return [
         (r[0], r[1])
-        for r in sqlite.execute(
+        for r in pacing.execute(
             "SELECT lat, lon FROM facilities WHERE active=1 AND lat IS NOT NULL AND lon IS NOT NULL"
         )
     ]
@@ -176,10 +176,10 @@ def next_task(conn):
     return ("route", row) if row else (None, None)
 
 
-def step(conn, sqlite, kind, target, grid):
+def step(conn, pacing, kind, target, grid):
     url = target[1] if kind == "route" else target
     try:
-        page = fetch(sqlite, SOURCE, url, delay=(0, 0), headers=PAGE_HEADERS)
+        page = fetch(pacing, SOURCE, url, delay=(0, 0), headers=PAGE_HEADERS)
     except IOError as e:
         if kind != "route":
             raise
@@ -219,19 +219,19 @@ def run(seconds, log=print):
     if not lock:
         log(f"{SOURCE}: previous run still going; skipping")
         return {}
-    sqlite = db.connect()
+    pacing = db.connect()
     done = defaultdict(int)
     try:
         with pg.connect() as conn:
             pg.migrate(conn)
             ensure_view(conn)
-            grid = campground_grid(campground_points(sqlite))
+            grid = campground_grid(campground_points(pacing))
             while True:
                 kind, target = next_task(conn)
                 if not kind or not wait_turn(deadline):
                     break
                 try:
-                    done[step(conn, sqlite, kind, target, grid).split(":")[0]] += 1
+                    done[step(conn, pacing, kind, target, grid).split(":")[0]] += 1
                 except (Blocked, IOError) as e:
                     log(f"{SOURCE} stopped: {e}")
                     break
@@ -240,7 +240,7 @@ def run(seconds, log=print):
 
                 refine.build(conn, lambda line: None)
     finally:
-        sqlite.close()
+        pacing.close()
         lock.close()
     log(f"{SOURCE}: {dict(done) or 'nothing to do'}")
     return dict(done)

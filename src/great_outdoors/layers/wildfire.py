@@ -62,11 +62,11 @@ def parse(text):
     return rows
 
 
-def read(conn, sqlite, fetcher):
+def read(conn, pacing, fetcher):
     seen = []
     offset = 0
     while True:
-        rows = parse(fetcher(sqlite, SOURCE, page_url(offset), delay=DELAY))
+        rows = parse(fetcher(pacing, SOURCE, page_url(offset), delay=DELAY))
         with conn.cursor() as cur:
             cur.executemany(UPSERT, rows)
         seen += [row["id"] for row in rows]

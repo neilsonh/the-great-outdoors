@@ -14,7 +14,7 @@ from great_outdoors.camping.collectors.federal import recgov
 from great_outdoors.camping.collectors.state import aspira, brandt, inntopia, reserveamerica
 from great_outdoors.camping.schedule import ensure_plan
 from great_outdoors.core.config import DATA
-from great_outdoors.core.db import connect, now, prune_past
+from great_outdoors.core.db import ago, connect, now, prune_past
 from great_outdoors.core.fetch import group, group_lock, paused_until
 
 OWN_TICK = (recgov.API, brandt.API, reserveamerica.API, aspira.API, inntopia.API)
@@ -175,7 +175,7 @@ def tick(conn, seconds, sources="all"):
     ensure_plan(conn, today, now())
     conn.execute(
         "UPDATE crawl_runs SET status='interrupted', finished_at=started_at"
-        " WHERE finished_at IS NULL AND started_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 minutes')"
+        f" WHERE finished_at IS NULL AND started_at < {ago('30 minutes')}"
     )
     pruned = prune_past(conn, (today - timedelta(days=1)).isoformat())
     conn.commit()

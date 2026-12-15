@@ -11,7 +11,7 @@ src/great_outdoors/
   cli.py          every command
   activities.py   the list of activities; `load` and `refine` read it
   core/           shared by every activity: Postgres (pg.py), permanent IDs and matching (things.py),
-                  polite requests (fetch.py, net/), the collectors' SQLite database (db.py), migrations/
+                  polite requests (fetch.py, net/), the collectors' tables in the src_campsites schema (db.py), migrations/
   layers/         map layers that cover ground and belong to no one activity: OpenStreetMap, SNOTEL, public land
   camping/        booking-site collectors, schedule, rankings, refine.py
   climbing/       openbeta.py, mountainproject.py, refine.py

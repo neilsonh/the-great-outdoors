@@ -52,8 +52,8 @@ def parse(text):
     return rows
 
 
-def read(conn, sqlite, fetcher):
-    rows = parse(fetcher(sqlite, SOURCE, MAP_LAYER, delay=DELAY))
+def read(conn, pacing, fetcher):
+    rows = parse(fetcher(pacing, SOURCE, MAP_LAYER, delay=DELAY))
     with conn.cursor() as cur:
         cur.executemany(ZONE, rows)
         cur.executemany(FORECAST, rows)

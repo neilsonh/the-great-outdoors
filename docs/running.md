@@ -47,7 +47,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors refine climbing`: rebuilds the clean climbing areas, crags and routes with their permanent IDs ([data model](data-model.md))
 - `great-outdoors refine hot_springs`: rebuilds the clean hot springs and their pools
 - `great-outdoors refine skiing`: rebuilds the clean ski areas, runs and lifts
-- `great-outdoors refine camping`: copies the collectors' database into `src_campsites`, then rebuilds the clean parks, campgrounds, campsites, permits and permit zones
+- `great-outdoors refine camping`: rebuilds the clean parks, campgrounds, campsites, permits and permit zones
 - `great-outdoors refine trails`: rebuilds the clean trails, trailheads and bike places
 - `great-outdoors refine layers`: links every thing to its nearest snow station and its avalanche zone; `refine all` runs every one of these
 - `great-outdoors conditions`: reads wildfire perimeters into `src_wildfire` and avalanche forecasts into `src_avalanche`

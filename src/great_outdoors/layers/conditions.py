@@ -7,7 +7,7 @@ FEEDS = (wildfire, avalanche)
 
 def run(log=print, fetcher=fetch):
     done = {}
-    sqlite = db.connect()
+    pacing = db.connect()
     try:
         with pg.connect() as conn:
             pg.migrate(conn)
@@ -16,13 +16,13 @@ def run(log=print, fetcher=fetch):
                 if not lock:
                     continue
                 try:
-                    done[feed.SOURCE] = feed.read(conn, sqlite, fetcher)
+                    done[feed.SOURCE] = feed.read(conn, pacing, fetcher)
                 except (Blocked, IOError, ValueError) as e:
                     conn.rollback()
                     log(f"{feed.SOURCE} stopped: {type(e).__name__}: {e}")
                 finally:
                     lock.close()
     finally:
-        sqlite.close()
+        pacing.close()
     log(f"conditions: {done}")
     return done

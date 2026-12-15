@@ -19,13 +19,13 @@ SERVER_ERROR = "HTTP 5"
 STATION_COLUMNS = ("triplet", "name", "state", "county", "huc", "elevation_ft", "lat", "lon", "begin_date", "end_date")
 
 
-def read(sqlite, url, fetcher=fetch):
+def read(pacing, url, fetcher=fetch):
     try:
-        return fetcher(sqlite, SOURCE, url, delay=DELAY)
+        return fetcher(pacing, SOURCE, url, delay=DELAY)
     except IOError as e:
         if SERVER_ERROR not in str(e):
             raise
-        return fetcher(sqlite, SOURCE, url, delay=RETRY_DELAY)
+        return fetcher(pacing, SOURCE, url, delay=RETRY_DELAY)
 
 
 def day_of(stamp):
@@ -115,14 +115,14 @@ def save_readings(conn, rows):
     return count
 
 
-def refresh_stations(conn, sqlite):
+def refresh_stations(conn, pacing):
     due = conn.execute(
         "SELECT COALESCE(MAX(seen_at) < now() - make_interval(days => %s), true) FROM src_snotel.stations",
         (STATION_REFRESH_DAYS,),
     ).fetchone()[0]
     if not due:
         return 0
-    rows = parse_stations(read(sqlite, stations_url()))
+    rows = parse_stations(read(pacing, stations_url()))
     if not rows:
         raise IOError(f"{SOURCE}: layout changed: no SNOTEL stations listed")
     columns = ", ".join(STATION_COLUMNS)
@@ -137,13 +137,13 @@ def refresh_stations(conn, sqlite):
     return len(rows)
 
 
-def read_recent(conn, sqlite, today):
+def read_recent(conn, pacing, today):
     if conn.execute("SELECT 1 FROM src_snotel.recent_reads WHERE day = %s", (today,)).fetchone():
         return 0
     triplets = [r[0] for r in conn.execute("SELECT triplet FROM src_snotel.stations ORDER BY triplet")]
     count = 0
     for group in batches(triplets):
-        text = read(sqlite, data_url(group, today - timedelta(days=RECENT_DAYS), today))
+        text = read(pacing, data_url(group, today - timedelta(days=RECENT_DAYS), today))
         count += save_readings(conn, parse_data(text))
         conn.commit()
     conn.execute("INSERT INTO src_snotel.recent_reads (day) VALUES (%s) ON CONFLICT DO NOTHING", (today,))
@@ -151,7 +151,7 @@ def read_recent(conn, sqlite, today):
     return count
 
 
-def backfill_step(conn, sqlite, today):
+def backfill_step(conn, pacing, today):
     stations = [
         (r[0], r[1].year)
         for r in conn.execute("SELECT triplet, begin_date FROM src_snotel.stations WHERE begin_date IS NOT NULL")
@@ -161,7 +161,7 @@ def backfill_step(conn, sqlite, today):
     if not group:
         return None
     end = min(date(year, 12, 31), today)
-    count = save_readings(conn, parse_data(read(sqlite, data_url(group, date(year, 1, 1), end))))
+    count = save_readings(conn, parse_data(read(pacing, data_url(group, date(year, 1, 1), end))))
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO src_snotel.years_read (triplet, year) VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -178,15 +178,15 @@ def run(seconds, log=print, today=None):
         log(f"{SOURCE}: previous run still going; skipping")
         return {}
     set_deadline(time.time() + seconds)
-    sqlite = db.connect()
+    pacing = db.connect()
     done = {"stations": 0, "recent": 0, "backfill_requests": 0, "backfill_readings": 0}
     try:
         with pg.connect() as conn:
             pg.migrate(conn)
             try:
-                done["stations"] = refresh_stations(conn, sqlite)
-                done["recent"] = read_recent(conn, sqlite, today)
-                while (count := backfill_step(conn, sqlite, today)) is not None:
+                done["stations"] = refresh_stations(conn, pacing)
+                done["recent"] = read_recent(conn, pacing, today)
+                while (count := backfill_step(conn, pacing, today)) is not None:
                     done["backfill_requests"] += 1
                     done["backfill_readings"] += count
             except OutOfTime:
@@ -196,7 +196,7 @@ def run(seconds, log=print, today=None):
                 log(f"{SOURCE} stopped: {type(e).__name__}: {e}")
     finally:
         set_deadline(None)
-        sqlite.close()
+        pacing.close()
         lock.close()
     log(f"{SOURCE}: {done}")
     return done
