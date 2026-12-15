@@ -81,7 +81,7 @@ def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=F
         elif body is None:
             page = _plain_session(timeout).get(url, headers=headers or {}, timeout=timeout)
         else:
-            form = isinstance(body, dict)
+            form = isinstance(body, (dict, list))
             data = urlencode(body) if form else body
             sent = {"Content-Type": "application/json", **(headers or {})}
             if form:

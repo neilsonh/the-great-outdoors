@@ -14,11 +14,11 @@ Every federal campground in every state is booked through one site.
 
 ## State
 
-Each state runs its own state park booking site, but most run on one of a few shared platforms, so one script covers every state on its platform. Each state's settings, and the quirks of its site, are in one file under [`states/`](states/); `great-outdoors parks` rewrites this table from them. A state's name links to its list of parks and campgrounds. "Blocked" means the site's firewall challenges every visitor to its booking pages, so its availability is not collected.
+Each state runs its own state park booking site, but most run on one of a few shared platforms, so one script covers every state on its platform. Each state's settings, and the quirks of its site, are in one file under [`states/`](states/); `great-outdoors parks` rewrites this table from them. A state's name links to its list of parks and campgrounds.
 
 | State | Booking site | Platform | Script |
 |---|---|---|---|
-| Alabama | [Alabama State Parks](https://reserve.alapark.com) | Itinio | blocked, [settings](states/alabama.toml) |
+| Alabama | [Alabama State Parks](https://reserve.alapark.com) | Itinio | not collected, [settings](states/alabama.toml) |
 | [Alaska](parks/alaska.md) | [Alaska State Parks](https://reservealaskastateparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/alaska.toml) |
 | [Arizona](parks/arizona.md) | [Arizona State Parks](https://azstateparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/arizona.toml) |
 | [Arkansas](parks/arkansas.md) | [Arkansas State Parks](https://reserve.arkansasstateparks.com) | Itinio | [`itinio.py`](src/great_outdoors/collectors/state/itinio.py), [settings](states/arkansas.toml) |
@@ -29,7 +29,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Florida](parks/florida.md) | [Florida State Parks](https://www.reserve.floridastateparks.org) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/florida.toml) |
 | [Georgia](parks/georgia.md) | [Georgia State Parks](https://gastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/georgia.toml) |
 | [Hawaii](parks/hawaii.md) | [Hawaii State Parks](https://explore.ehawaii.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/hawaii.toml) |
-| Idaho | [Idaho State Parks](https://getoutside.idaho.gov) | Itinio | blocked, [settings](states/idaho.toml) |
+| Idaho | [Idaho State Parks](https://getoutside.idaho.gov) | Itinio | not collected, [settings](states/idaho.toml) |
 | [Illinois](parks/illinois.md) | [Illinois State Parks](https://recreation.exploremoreil.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/illinois.toml) |
 | [Indiana](parks/indiana.md) | [Indiana State Parks](https://indianastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/indiana.toml) |
 | [Iowa](parks/iowa.md) | [Iowa State Parks](https://iowastateparks.reserveamerica.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/iowa.toml) |
@@ -65,7 +65,7 @@ Each state runs its own state park booking site, but most run on one of a few sh
 | [Vermont](parks/vermont.md) | [Vermont State Parks](https://vtstateparks-visit.com) | ReserveAmerica | [`reserveamerica.py`](src/great_outdoors/collectors/state/reserveamerica.py), [settings](states/vermont.toml) |
 | [Virginia](parks/virginia.md) | [Fairfax County Parks](https://fairfax.usedirect.com), [Virginia State Parks](https://reservevaparks.com) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/virginia.toml) |
 | [Washington](parks/washington.md) | [Washington State Parks](https://washington.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/washington.toml) |
-| West Virginia | [West Virginia State Parks](https://reservations.wvstateparks.com) | Inntopia | not yet, [settings](states/west-virginia.toml) |
+| West Virginia | [West Virginia State Parks](https://reservations.wvstateparks.com) | Inntopia | [`inntopia.py`](src/great_outdoors/collectors/state/inntopia.py), [settings](states/west-virginia.toml) |
 | [Wisconsin](parks/wisconsin.md) | [Wisconsin State Parks](https://wisconsin.goingtocamp.com) | Camis | [`camis.py`](src/great_outdoors/collectors/state/camis.py), [settings](states/wisconsin.toml) |
 | [Wyoming](parks/wyoming.md) | [Wyoming State Parks](https://reserve.wyoming.gov) | UseDirect | [`usedirect.py`](src/great_outdoors/collectors/state/usedirect.py), [settings](states/wyoming.toml) |
 

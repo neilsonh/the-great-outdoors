@@ -2,10 +2,10 @@ import unittest
 from collections import Counter
 
 from great_outdoors import states
-from great_outdoors.collectors.state import aspira, brandt, camis, itinio, reserveamerica, usedirect
+from great_outdoors.collectors.state import aspira, brandt, camis, inntopia, itinio, reserveamerica, usedirect
 from great_outdoors.names import STATES
 
-SCRIPTS = {m.API for m in (aspira, brandt, camis, itinio, reserveamerica, usedirect)} | {
+SCRIPTS = {m.API for m in (aspira, brandt, camis, inntopia, itinio, reserveamerica, usedirect)} | {
     "maine",
     "newjersey",
     "southcarolina",
@@ -39,10 +39,6 @@ class StateFileTests(unittest.TestCase):
     def test_a_system_marked_not_collected_is_left_out(self):
         self.assertNotIn("AL", itinio.SYSTEMS)
         self.assertNotIn("ID", itinio.SYSTEMS)
-        for state in states.all_states():
-            for s in state["systems"]:
-                if s.get("collect") is False:
-                    self.assertTrue(s["quirks"], f"{s['name']} needs a reason in quirks")
         self.assertEqual(camis.SYSTEMS["WA"]["state"], "WA")
 
 

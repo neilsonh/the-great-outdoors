@@ -24,7 +24,7 @@ OutOfTime = net.OutOfTime
 set_deadline = net.set_deadline
 
 
-SHARED_BACKEND = {"aspira": "colorado"}
+SHARED_BACKEND = {"colorado": "aspira"}
 
 
 def group(source):

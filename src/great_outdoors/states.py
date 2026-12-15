@@ -3,7 +3,7 @@ from functools import cache
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parents[2] / "states"
-PLATFORMS_WITHOUT_SCRIPT = {"inntopia"}
+PLATFORMS_WITHOUT_SCRIPT = set()
 
 
 @cache

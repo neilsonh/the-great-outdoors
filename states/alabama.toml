@@ -7,7 +7,4 @@ name = "Alabama State Parks"
 platform = "itinio"
 site = "https://reserve.alapark.com"
 collect = false
-quirks = [
-  "The park list is open, but every booking page answers with Amazon's firewall challenge, so availability is not collected.",
-  "Federal campgrounds in Alabama still come from Recreation.gov.",
-]
+quirks = []

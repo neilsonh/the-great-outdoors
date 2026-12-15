@@ -57,7 +57,8 @@ class LaneTests(unittest.TestCase):
             [(["reserveamerica:NY", "reserveamerica:UT"], reserveamerica.DELAY)],
         )
         state = [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")]
-        self.assertEqual(state, [["colorado"], ["usedirect:A", "usedirect:B"]])
+        self.assertEqual(state, [["usedirect:A", "usedirect:B"]])
+        self.assertEqual([pids for pids, _ in lanes(self.PROVIDERS, "aspira")], [["colorado"]])
 
 
 if __name__ == "__main__":

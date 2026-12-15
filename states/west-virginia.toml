@@ -6,6 +6,13 @@ key = "WV"
 name = "West Virginia State Parks"
 platform = "inntopia"
 site = "https://reservations.wvstateparks.com"
+api = "https://book.wvstateparks.com"
+sales_id = "7816932"
+box = [37.1, -82.7, 40.7, -77.7]
+skip = "\\bshelters?$"
 quirks = [
-  "Runs on Inntopia, a lodging shop that no collector reads yet.",
+  "Every campground, cabin area and lodge is its own listing; picnic shelters are skipped.",
+  "The site only answers which sites are open for given dates, so every night is asked for one at a time, and Fridays are also asked as a two-night weekend stay to catch sites with a weekend minimum.",
+  "A site not open on a night counts as booked; nights before the first or after the last open night of a month count as closed for the season.",
+  "Some listings have map points outside West Virginia; those points are dropped.",
 ]

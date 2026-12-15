@@ -71,7 +71,7 @@ def script_cell(system):
     if system["platform"] in states.PLATFORMS_WITHOUT_SCRIPT:
         return "not yet"
     if system.get("collect") is False:
-        return "blocked"
+        return "not collected"
     path = f"src/great_outdoors/collectors/state/{system['platform']}.py"
     return f"[`{system['platform']}.py`]({path})"
 
