@@ -1,0 +1,152 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from great_outdoors.camping import refine
+from great_outdoors.core import db, pg
+from tests.core.test_pg import URL
+
+OSM_PLACES = """
+CREATE SCHEMA src_osm;
+CREATE TABLE src_osm.places (
+    osm_type text, osm_id bigint, kind text, name text, tags jsonb DEFAULT '{}', geom geometry(Point, 4326));
+"""
+YOSEMITE = (37.74, -119.56)
+
+
+@unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")
+class CampingRulesTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = pg.connect(URL)
+        for (schema,) in self.conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'src\\_%'").fetchall():
+            self.conn.execute(f"DROP SCHEMA {schema} CASCADE")
+        self.conn.execute("DROP SCHEMA public CASCADE")
+        self.conn.execute("CREATE SCHEMA public")
+        self.conn.commit()
+        pg.migrate(self.conn)
+        self.conn.execute(OSM_PLACES)
+        self.conn.commit()
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = str(Path(self.folder.name) / "campsites.db")
+        self.sqlite = db.connect(self.path)
+        self.sqlite.execute("INSERT INTO providers (id, name, api) VALUES ('recgov', 'Recreation.gov', 'recgov')")
+        self.sqlite.execute(
+            "INSERT INTO places (id, provider_id, ext_id, name, state, lat, lon)"
+            " VALUES (1, 'recgov', '2991', 'Yosemite National Park', 'CA', ?, ?)",
+            YOSEMITE,
+        )
+
+    def tearDown(self):
+        self.sqlite.close()
+        self.conn.close()
+        self.folder.cleanup()
+
+    def facility(self, id, name, kind="campground", point=YOSEMITE):
+        self.sqlite.execute(
+            "INSERT INTO facilities (id, provider_id, ext_id, place_id, kind, endpoint, name, state, lat, lon)"
+            " VALUES (?, 'recgov', ?, 1, ?, 'x', ?, 'CA', ?, ?)",
+            (id, str(id), kind, name, *(point or (None, None))),
+        )
+
+    def unit(self, id, facility, name, point=None):
+        self.sqlite.execute(
+            "INSERT INTO units (id, facility_id, ext_id, name, lat, lon, first_seen, last_seen)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'x', 'x')",
+            (id, facility, str(id), name, *(point or (None, None))),
+        )
+
+    def osm(self, osm_id, name, north_m, tags="{}"):
+        self.conn.execute(
+            "INSERT INTO src_osm.places VALUES ('W', %s, 'camp_site', %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
+            (osm_id, name, tags, YOSEMITE[1], YOSEMITE[0] + north_m / 111000),
+        )
+
+    def build(self):
+        self.sqlite.commit()
+        return refine.build(self.conn, lambda line: None, self.path)
+
+    def source_of_location(self, name):
+        return self.conn.execute(
+            "SELECT f.source FROM thing_fields f JOIN things t ON t.id = f.thing_id"
+            " WHERE t.name = %s AND f.field = 'location'",
+            (name,),
+        ).fetchone()[0]
+
+    def test_a_campground_sits_under_its_park_and_its_sites_under_it(self):
+        self.facility(1, "UPPER PINES")
+        self.unit(1, 1, "042")
+        self.build()
+        rows = self.conn.execute("SELECT id, kind, parent_id FROM things ORDER BY kind").fetchall()
+        self.assertEqual(
+            rows,
+            [
+                ("CG-0000001", "campground", "RA-0000001"),
+                ("CS-0000001", "campsite", "CG-0000001"),
+                ("RA-0000001", "recreation_area", None),
+            ],
+        )
+        self.assertEqual(self.source_of_location("042"), "recgov (its campground)")
+
+    def test_a_campground_without_a_point_takes_the_middle_of_its_sites_then_its_park(self):
+        self.facility(1, "Sites Known", point=None)
+        self.unit(1, 1, "A", (37.70, -119.50))
+        self.unit(2, 1, "B", (37.72, -119.50))
+        self.facility(2, "Nothing Known", point=None)
+        self.build()
+        self.assertEqual(self.source_of_location("Sites Known"), "recgov (middle of its sites)")
+        self.assertEqual(self.source_of_location("Nothing Known"), "recgov (its park)")
+        lat = self.conn.execute("SELECT ST_Y(geom) FROM campgrounds WHERE name = 'Sites Known'").fetchone()[0]
+        self.assertAlmostEqual(lat, 37.71, places=4)
+
+    def test_an_osm_campground_with_the_same_name_gives_the_location(self):
+        self.facility(1, "Upper Pines (Yosemite Valley, CA)")
+        self.osm(1, "Upper Pines Campground", 120, '{"fee": "yes"}')
+        counts = self.build()
+        self.assertEqual((counts["osm_close"], counts["campground"]), (1, 1))
+        self.assertEqual(self.source_of_location("Upper Pines (Yosemite Valley, CA)"), "osm")
+        names = {r[0] for r in self.conn.execute("SELECT name FROM thing_names WHERE thing_id LIKE 'CG-%'").fetchall()}
+        self.assertEqual(names, {"Upper Pines (Yosemite Valley, CA)", "Upper Pines Campground"})
+
+    def test_the_same_name_up_to_3_km_away_is_the_same_campground(self):
+        self.facility(1, "Lake Fork Campground")
+        self.osm(1, "Lake Fork Campground", 900)
+        self.assertEqual(self.build()["osm_same_name"], 1)
+
+    def test_a_differently_named_neighbour_is_its_own_campground(self):
+        self.facility(1, "Upper Pines")
+        self.osm(1, "Lower Pines Campground", 200)
+        self.osm(2, None, 5000, '{"backcountry": "yes"}')
+        counts = self.build()
+        self.assertEqual((counts["osm_campgrounds_added"], counts["campground"]), (2, 3))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 1)
+
+    def test_a_permit_has_one_point_and_its_zones_under_it(self):
+        self.facility(1, "Half Dome Cables", kind="permit")
+        self.unit(1, 1, "Day hike")
+        self.build()
+        permit = self.conn.execute("SELECT id, ST_GeometryType(geom) FROM permits").fetchone()
+        self.assertEqual(permit, ("PM-0000001", "ST_Point"))
+        self.assertEqual(self.conn.execute("SELECT parent_id FROM permit_zones").fetchone()[0], "PM-0000001")
+
+    def test_booking_nights_hang_under_the_campground_id(self):
+        self.facility(1, "Upper Pines")
+        self.sqlite.execute(
+            "INSERT INTO night_counts (facility_id, night, available, reserved, checked_at)"
+            " VALUES (1, '2027-07-04', 3, 200, 'x')"
+        )
+        self.build()
+        row = self.conn.execute("SELECT thing_id, available, reserved FROM booking_nights").fetchone()
+        self.assertEqual(row, ("CG-0000001", 3, 200))
+
+    def test_a_rebuild_changes_nothing(self):
+        self.facility(1, "Upper Pines")
+        self.unit(1, 1, "042")
+        self.osm(1, "Upper Pines Campground", 120)
+        self.osm(2, "Lonely Camp", 9000)
+        self.build()
+        before = self.conn.execute("SELECT id, name, parent_id, ST_AsText(geom) FROM things ORDER BY id").fetchall()
+        counts = self.build()
+        after = self.conn.execute("SELECT id, name, parent_id, ST_AsText(geom) FROM things ORDER BY id").fetchall()
+        self.assertEqual(after, before)
+        self.assertEqual((counts["osm_campgrounds_added"], counts["gone"]), (0, 0))

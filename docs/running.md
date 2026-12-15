@@ -29,7 +29,7 @@ docker compose up -d
 great-outdoors db migrate
 ```
 
-Every row in `places` records which source and which import run it came from. Schema changes are numbered files in `src/great_outdoors/migrations/`, applied once each by `db migrate`.
+Every row in `places` records which source and which import run it came from. Schema changes are numbered files in `src/great_outdoors/core/migrations/`, applied once each by `db migrate`.
 
 - `great-outdoors db status`: applied migrations, row counts, latest backups
 - `great-outdoors db backup`: a `pg_dump` into `BACKUP_DIR`, keeping the newest 14 (nightly via the `backup` LaunchAgent)
@@ -44,7 +44,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors load openbeta`: US climbing routes and grades into `src_openbeta.climbs`, from `RAW_DIR/openbeta/openbeta-climbs.parquet`, OpenBeta's weekly export ([releases](https://github.com/OpenBeta/parquet-exporter/releases)). OpenBeta data is public domain (CC0).
 - `great-outdoors climbs`: fills what OpenBeta lacks (length, pitches, GPS, stars, votes) from Mountain Project route pages, one page a minute as its robots.txt asks, routes near campgrounds first. OpenBeta climb IDs are UUIDv5 of Mountain Project route IDs, so the two match exactly. The `climbs` view joins them.
 - `great-outdoors refine climbing`: rebuilds the clean climbing areas, crags and routes with their permanent IDs ([data model](data-model.md))
-- `great-outdoors refine hotsprings`: rebuilds the clean hot springs and their pools
+- `great-outdoors refine hot_springs`: rebuilds the clean hot springs and their pools
 - `great-outdoors refine skiing`: rebuilds the clean ski areas, runs and lifts
 - `great-outdoors refine camping`: copies the collectors' database into `src_campsites`, then rebuilds the clean parks, campgrounds, campsites, permits and permit zones
 - `great-outdoors load openskimap`: US ski areas, runs and lifts into `src_openskimap`, from OpenSkiMap's GeoJSON in `RAW_DIR/openskimap` ([skiing](skiing.md))

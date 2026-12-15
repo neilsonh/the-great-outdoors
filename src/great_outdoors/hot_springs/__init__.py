@@ -1,0 +1,1 @@
+LOADS = {"hotsprings": ("noaa", "load")}

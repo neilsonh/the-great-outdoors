@@ -1,0 +1,58 @@
+import unittest
+from collections import Counter
+
+from great_outdoors.camping import states
+from great_outdoors.camping.collectors.state import (
+    aspira,
+    baxter,
+    brandt,
+    camis,
+    inntopia,
+    itinio,
+    reserveamerica,
+    usedirect,
+)
+from great_outdoors.core.names import STATES
+
+SCRIPTS = {m.API for m in (aspira, baxter, brandt, camis, inntopia, itinio, reserveamerica, usedirect)} | {
+    "maine",
+    "newjersey",
+    "southcarolina",
+}
+
+
+class StateFileTests(unittest.TestCase):
+    def test_every_state_has_one_file(self):
+        codes = [s["code"] for s in states.all_states()]
+        self.assertEqual(len(codes), 50)
+        self.assertEqual(len(set(codes)), 50)
+        self.assertLessEqual(set(codes), set(STATES.values()))
+
+    def test_every_system_names_a_platform_and_a_site(self):
+        for state in states.all_states():
+            self.assertTrue(state["systems"], state["file"])
+            for s in state["systems"]:
+                self.assertTrue(s["site"].startswith("https://"), s)
+                self.assertIn(s["platform"], SCRIPTS | states.PLATFORMS_WITHOUT_SCRIPT, s)
+                self.assertIsInstance(s["quirks"], list, s)
+
+    def test_keys_are_unique_within_a_platform(self):
+        keys = Counter((s["platform"], s["key"]) for st in states.all_states() for s in st["systems"])
+        self.assertEqual([k for k, n in keys.items() if n > 1], [])
+
+    def test_collectors_read_their_systems_from_the_state_files(self):
+        self.assertEqual(usedirect.SYSTEMS["FairfaxCountyParks"]["state"], "VA")
+        self.assertIn("KS", aspira.SYSTEMS)
+        self.assertNotIn("KS", reserveamerica.CONTRACTS)
+
+    def test_a_system_marked_not_collected_is_left_out(self):
+        self.assertNotIn("AL", itinio.SYSTEMS)
+        self.assertNotIn("ID", itinio.SYSTEMS)
+        self.assertEqual(camis.SYSTEMS["WA"]["state"], "WA")
+
+
+class CampingPageTests(unittest.TestCase):
+    def test_the_camping_page_state_table_matches_the_state_files(self):
+        from great_outdoors.camping import catalog
+
+        self.assertIn(catalog.state_table(), catalog.CAMPING_PAGE.read_text())

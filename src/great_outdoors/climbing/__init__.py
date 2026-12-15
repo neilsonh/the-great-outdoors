@@ -1,0 +1,1 @@
+LOADS = {"openbeta": ("openbeta", "load")}

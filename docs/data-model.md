@@ -67,7 +67,7 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 
 ## Hot springs
 
-`great-outdoors refine hotsprings` builds springs and pools.
+`great-outdoors refine hot_springs` builds springs and pools.
 
 - Every NOAA spring is a hot spring, with NOAA's name and temperature.
 - An OpenStreetMap spring within 1 km of a NOAA spring belongs to it. When it is the only one there, it is the same spring: it gives the location, access, fee and website, and its name is kept as an alternate. When there are several, each is a pool under the spring, and the spring keeps NOAA's location.
@@ -92,6 +92,7 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 
 ## Adding to it
 
-- **A new kind:** one `register_kind` call and a module in `src/great_outdoors/refine/` that fills the `stage` table. No table changes.
+- **A new kind:** one more entry in the activity's `KINDS` and a query in its `refine.py` that fills the `stage` table. No table changes.
+- **A new activity:** a new folder; the steps are in [`CLAUDE.md`](../CLAUDE.md).
 - **A new source for a kind:** fill `candidates` and call `things.match_nearby`, or link by ID.
 - **A new fact or layer value:** add it to `facts` and `thing_fields`. No table changes.

@@ -1,0 +1,1 @@
+LOADS = {"openskimap": ("openskimap", "load")}

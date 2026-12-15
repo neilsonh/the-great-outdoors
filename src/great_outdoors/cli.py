@@ -6,21 +6,22 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
-from great_outdoors import checks
-from great_outdoors.collect import work
-from great_outdoors.collectors import COLLECTORS
-from great_outdoors.collectors.federal import recgov
-from great_outdoors.collectors.state import aspira, brandt, inntopia, reserveamerica
-from great_outdoors.config import DATA
-from great_outdoors.db import connect, now, prune_past
-from great_outdoors.fetch import group, group_lock, paused_until
-from great_outdoors.schedule import ensure_plan
+from great_outdoors.activities import ACTIVITIES, loaders
+from great_outdoors.camping import checks
+from great_outdoors.camping.collect import work
+from great_outdoors.camping.collectors import COLLECTORS
+from great_outdoors.camping.collectors.federal import recgov
+from great_outdoors.camping.collectors.state import aspira, brandt, inntopia, reserveamerica
+from great_outdoors.camping.schedule import ensure_plan
+from great_outdoors.core.config import DATA
+from great_outdoors.core.db import connect, now, prune_past
+from great_outdoors.core.fetch import group, group_lock, paused_until
 
 OWN_TICK = (recgov.API, brandt.API, reserveamerica.API, aspira.API, inntopia.API)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="great-outdoors", description="Collect US campsite availability.")
+    ap = argparse.ArgumentParser(prog="great-outdoors", description="A data layer for the US outdoors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("tick", help="fetch whatever is due, then stop")
     t.add_argument("--seconds", type=int, default=270)
@@ -51,79 +52,80 @@ def main(argv=None):
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
-    rf.add_argument("what", choices=["all", "climbing", "hotsprings", "skiing", "camping"])
+    rf.add_argument("what", choices=["all", *ACTIVITIES])
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
         "load", help="load a map layer into Postgres: mvum, padus, osm, openbeta, openskimap or hotsprings"
     )
-    ld.add_argument("source", choices=["mvum", "padus", "osm", "openbeta", "openskimap", "hotsprings"])
+    ld.add_argument("source", choices=sorted(loaders()))
     ld.add_argument(
         "--extract",
         help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf; for openbeta: a file in RAW_DIR/openbeta",
     )
     args = ap.parse_args(argv)
     if args.cmd == "climbs":
-        from great_outdoors import mountainproject
+        from great_outdoors.climbing import mountainproject
 
         mountainproject.run(args.seconds, log)
         return 0
     if args.cmd == "refine":
-        import importlib
+        from great_outdoors import activities
+        from great_outdoors.core import pg
 
-        from great_outdoors import pg
-
-        kinds = ["climbing", "hotsprings", "skiing", "camping"] if args.what == "all" else [args.what]
+        chosen = activities.ACTIVITIES if args.what == "all" else [args.what]
         with pg.connect() as conn:
             pg.migrate(conn)
-            for kind in kinds:
-                counts = importlib.import_module(f"great_outdoors.refine.{kind}").build(conn, log)
-                log(f"refine {kind}: {counts}")
+            for activity in chosen:
+                log(f"refine {activity}: {activities.refine(activity, conn, log)}")
         return 0
     if args.cmd == "snotel":
-        from great_outdoors import snotel
+        from great_outdoors.layers import snotel
 
         snotel.run(args.seconds, log)
         return 0
     if args.cmd == "load":
-        from great_outdoors import load
+        from great_outdoors import activities
+        from great_outdoors.core import pg
 
-        return load.cli(args, log)
+        with pg.connect() as conn:
+            log(f"{args.source}: {activities.load(args.source, conn, log, args.extract)} rows")
+        return 0
     if args.cmd == "db":
-        from great_outdoors import pg
+        from great_outdoors.core import pg
 
         return pg.cli(args, log)
     conn = connect()
     if args.cmd == "tick":
         return tick(conn, args.seconds, args.sources)
     if args.cmd == "derive":
-        from great_outdoors import rank
+        from great_outdoors.camping import rank
 
         log(f"derived: {rank.derive(conn)}")
         return 0
     if args.cmd == "inventory":
         return inventory(conn, args.which, args.only)
     if args.cmd == "watch":
-        from great_outdoors import watches
+        from great_outdoors.camping import watches
 
         return watches.cli(conn, args)
     if args.cmd == "history":
-        from great_outdoors import history
+        from great_outdoors.camping import history
 
         log(f"history: {history.load(conn, args.zip)}")
         return 0
     if args.cmd == "parks":
-        from great_outdoors import catalog
+        from great_outdoors.camping import catalog
 
         log(f"parks pages: {catalog.write(conn, args.out)}")
         catalog.write_camping_page()
         return 0
     if args.cmd == "map":
-        from great_outdoors import atlas
+        from great_outdoors.camping import atlas
 
         log(f"map: {atlas.write(conn, args.out)} -> {args.out}/index.html")
         return 0
-    from great_outdoors import report
+    from great_outdoors.camping import report
 
     report.status(conn)
     checks.report(conn, print)
@@ -198,7 +200,7 @@ def after_tick(today):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return "skipped (other tick busy)"
-    from great_outdoors import rank
+    from great_outdoors.camping import rank
 
     conn = connect()
     try:
@@ -225,7 +227,7 @@ def inventory(conn, which, only=None):
             log(f"{name} inventory failed: {type(e).__name__}: {e}")
         finally:
             lock.close()
-    from great_outdoors import places
+    from great_outdoors.camping import places
 
     log(f"states, test entries and coordinates: {places.fill_missing_states(conn)}")
     checks.report(conn, log)
