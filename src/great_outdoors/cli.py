@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+from great_outdoors import activities
 from great_outdoors.activities import ACTIVITIES, loaders
 from great_outdoors.camping import checks
 from great_outdoors.camping.collect import work
@@ -13,11 +14,14 @@ from great_outdoors.camping.collectors import COLLECTORS
 from great_outdoors.camping.collectors.federal import recgov
 from great_outdoors.camping.collectors.state import aspira, brandt, inntopia, reserveamerica
 from great_outdoors.camping.schedule import ensure_plan
+from great_outdoors.core import health
 from great_outdoors.core.config import DATA
 from great_outdoors.core.db import ago, connect, now, prune_past
 from great_outdoors.core.fetch import group, group_lock, paused_until
 
 OWN_TICK = (recgov.API, brandt.API, reserveamerica.API, aspira.API, inntopia.API)
+
+STATUS_AFTER = {"tick", "climbs", "snotel", "conditions", "refine", "db", "load", "inventory"}
 
 
 def main(argv=None):
@@ -42,6 +46,7 @@ def main(argv=None):
     h = sub.add_parser("history", help="load a Recreation.gov reservations zip")
     h.add_argument("zip")
     sub.add_parser("status", help="what was collected and what is failing")
+    sub.add_parser("health", help="rebuild the status page: every source, green, amber or red")
     pk = sub.add_parser("parks", help="write one page per state listing its state parks")
     pk.add_argument("--out", default="parks")
     mp = sub.add_parser("map", help="write a map of every campground and permit, as one page")
@@ -65,13 +70,33 @@ def main(argv=None):
         help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf; for openbeta: a file in RAW_DIR/openbeta",
     )
     args = ap.parse_args(argv)
+    try:
+        return dispatch(args)
+    finally:
+        if args.cmd in STATUS_AFTER:
+            refresh_status()
+
+
+def refresh_status():
+    try:
+        activities.write_status()
+    except Exception as e:
+        log(f"status page not rebuilt: {type(e).__name__}: {e}")
+
+
+def dispatch(args):
+    if args.cmd == "health":
+        checks = activities.write_status(log)
+        for c in sorted(checks, key=lambda c: (health.ORDER[c.state], c.group, c.name)):
+            if c.state in (health.DOWN, health.WARN):
+                log(f"{health.WORDS[c.state].upper()}: {c.group} / {c.name}: {c.summary}")
+        return 1 if any(c.state == health.DOWN for c in checks) else 0
     if args.cmd == "climbs":
         from great_outdoors.climbing import mountainproject
 
         mountainproject.run(args.seconds, log)
         return 0
     if args.cmd == "refine":
-        from great_outdoors import activities
         from great_outdoors.core import pg
         from great_outdoors.layers import stamps
 
@@ -94,7 +119,6 @@ def main(argv=None):
         snotel.run(args.seconds, log)
         return 0
     if args.cmd == "load":
-        from great_outdoors import activities
         from great_outdoors.core import pg
 
         with pg.connect() as conn:

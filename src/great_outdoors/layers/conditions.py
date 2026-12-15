@@ -17,6 +17,7 @@ def run(log=print, fetcher=fetch):
                     continue
                 try:
                     done[feed.SOURCE] = feed.read(conn, pacing, fetcher)
+                    pg.record_load(conn, feed.SOURCE, done[feed.SOURCE])
                 except (Blocked, IOError, ValueError) as e:
                     conn.rollback()
                     log(f"{feed.SOURCE} stopped: {type(e).__name__}: {e}")

@@ -18,6 +18,20 @@ Commands:
 - `great-outdoors tick`: fetch whatever is due, then stop (what the jobs run)
 - `great-outdoors inventory`: reload the list of campgrounds from each booking system
 - `great-outdoors status`: what was collected and what is failing
+- `great-outdoors health`: rebuild the status page and list what is failing or needs a look; exits 1 if anything is failing
+
+## Status page
+
+Every job rebuilds `~/.great-outdoors/status.html` when it finishes, from what the collectors already record: one row per booking site, feed, nightly job and one-off load. Open it in a browser; it reloads every minute, and says so if no job has rebuilt it for 15 minutes. The same checks are written to `status.json` beside it.
+
+| Colour | Meaning |
+|---|---|
+| Green, working | Its recent reads succeeded |
+| Amber, needs a look | Resting after errors, behind on its months, some places failing, or booking codes it can't read |
+| Red, failing | Blocked by the site, stuck in a run, its last three runs failed, or no good read in three days (feeds: none since they were due) |
+| Grey, not scheduled | One-off loads, or nothing to read right now |
+
+Each row also says "Running now" or when it next reads.
 - `great-outdoors parks`: rewrite the park lists and the state table in [camping](camping.md)
 - `great-outdoors map`: write the campground map
 

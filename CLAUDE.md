@@ -11,7 +11,8 @@ src/great_outdoors/
   cli.py          every command
   activities.py   the list of activities; `load` and `refine` read it
   core/           shared by every activity: Postgres (pg.py), permanent IDs and matching (things.py),
-                  polite requests (fetch.py, net/), the collectors' tables in the src_campsites schema (db.py), migrations/
+                  polite requests (fetch.py, net/), the collectors' tables in the src_campsites schema (db.py),
+                  the status page (health.py), migrations/
   layers/         map layers that cover ground and belong to no one activity: OpenStreetMap, SNOTEL, public land
   camping/        booking-site collectors, schedule, rankings, refine.py
   climbing/       openbeta.py, mountainproject.py, refine.py
@@ -27,6 +28,7 @@ Every activity folder has the same shape:
 - `__init__.py` holds only `LOADS`: each source name for `great-outdoors load`, with the module and function that loads it.
 - One module per source, named after the source. It loads that source unchanged into its own `src_<source>` schema.
 - `refine.py` holds `KINDS` (kind, two-letter prefix, label, activities), the merge rules as constants at the top, and `build(conn, log)`. Nothing else merges sources.
+- `health.py`, for a source that runs on a schedule, holds `checks(conn, now, schema)`: one `core.health.Check` per source, saying whether it is working. `activities.health_checks` gathers them into the status page; one-off loads are listed from the `loads` table without one.
 
 `tests/test_layout.py` fails when a folder breaks this shape.
 
@@ -34,7 +36,7 @@ Every activity folder has the same shape:
 
 - A change to one activity touches only its folder, its tests folder and its docs page.
 - Code two activities need goes in `core/`. An activity never imports another activity; `layers/` and `core/` never import an activity.
-- A new source for an activity: a module in its folder, a line in `LOADS`, a rule in its `refine.py`, a row in its docs page.
+- A new source for an activity: a module in its folder, a line in `LOADS` (or a check in its `health.py` if it runs on a schedule), a rule in its `refine.py`, a row in its docs page.
 - A new activity: a folder with the shape above, its name in `activities.ACTIVITIES`, `tests/<activity>/test_refine.py`, `docs/<activity>.md`, a line in `README.md` and its kinds in the table in `docs/data-model.md`.
 - A schema change: the next numbered file in `core/migrations/`, written so it can run twice.
 - A new command: `cli.py`, and a line in `docs/running.md`.

@@ -43,6 +43,15 @@ def connect(url=None):
     return psycopg.connect(url or database_url())
 
 
+def record_load(conn, source, result):
+    conn.execute(
+        "INSERT INTO loads (source, loaded_at, result) VALUES (%s, now(), %s)"
+        " ON CONFLICT (source) DO UPDATE SET loaded_at = now(), result = excluded.result",
+        (source, str(result)),
+    )
+    conn.commit()
+
+
 def migrations(folder=None):
     folder = folder or files("great_outdoors") / "core" / "migrations"
     found = []
