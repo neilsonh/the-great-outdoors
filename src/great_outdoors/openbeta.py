@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from great_outdoors import pg
+from great_outdoors import mountainproject, pg
 
 SCHEMA = "src_openbeta"
 EXPORT = "openbeta-climbs.parquet"
@@ -108,7 +108,7 @@ def load(conn, log=print, name=EXPORT, reader=read_export):
         rows = us_climbs(reader(path))
         log(f"openbeta: {len(rows)} US climbs")
         conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-        conn.execute(f"DROP TABLE IF EXISTS {SCHEMA}.climbs")
+        conn.execute(f"DROP TABLE IF EXISTS {SCHEMA}.climbs CASCADE")
         conn.execute(TABLE)
         with conn.cursor().copy(f"COPY {SCHEMA}.climbs ({', '.join(COLUMNS)}) FROM STDIN") as copy:
             for row in rows:
@@ -116,6 +116,7 @@ def load(conn, log=print, name=EXPORT, reader=read_export):
         conn.execute(f"CREATE INDEX ON {SCHEMA}.climbs USING gist (geom)")
         conn.execute(f"CREATE INDEX ON {SCHEMA}.climbs (state, region, area)")
         conn.commit()
+        mountainproject.ensure_view(conn)
     except BaseException as e:
         conn.rollback()
         pg.finish_run(conn, run, "failed", f"{type(e).__name__}: {e}"[:300], rows=0)

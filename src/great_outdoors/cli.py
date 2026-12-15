@@ -48,6 +48,8 @@ def main(argv=None):
     d = sub.add_parser("db", help="the Postgres/PostGIS database: migrate, status, backup, check-restore, restore")
     d.add_argument("action", choices=["migrate", "status", "backup", "check-restore", "restore"])
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
+    mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
+    mp.add_argument("--seconds", type=int, default=3300)
     ld = sub.add_parser("load", help="load a map layer into Postgres: mvum, padus, osm or openbeta")
     ld.add_argument("source", choices=["mvum", "padus", "osm", "openbeta"])
     ld.add_argument(
@@ -55,6 +57,11 @@ def main(argv=None):
         help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf; for openbeta: a file in RAW_DIR/openbeta",
     )
     args = ap.parse_args(argv)
+    if args.cmd == "climbs":
+        from great_outdoors import mountainproject
+
+        mountainproject.run(args.seconds, log)
+        return 0
     if args.cmd == "load":
         from great_outdoors import load
 

@@ -58,7 +58,9 @@ def paused_until(conn, source, watch=False):
     return rows[0]
 
 
-def fetch(conn, source, url, body=None, delay=DELAY, browser=False, watch=False, forms=None, action=None):
+def fetch(
+    conn, source, url, body=None, delay=DELAY, browser=False, watch=False, forms=None, action=None, headers=JSON_HEADERS
+):
     if paused_until(conn, source, watch):
         raise Blocked(f"{pause_key(source, watch)}: paused")
     if net.wait(delay) is None:
@@ -75,9 +77,7 @@ def fetch(conn, source, url, body=None, delay=DELAY, browser=False, watch=False,
         form_id, field_sets = forms
         replies = net.submit_form(url, form_id, field_sets, profile=group(source), delay=delay)
         return [check(conn, source, url, status, data, watch) for status, data in replies]
-    status, data = net.request(
-        url, body, headers=None if browser else JSON_HEADERS, browser=browser, profile=group(source)
-    )
+    status, data = net.request(url, body, headers=None if browser else headers, browser=browser, profile=group(source))
     return check(conn, source, url, status, data, watch)
 
 
