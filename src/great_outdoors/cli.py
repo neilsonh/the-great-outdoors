@@ -50,6 +50,8 @@ def main(argv=None):
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
+    sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
+    sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
         "load", help="load a map layer into Postgres: mvum, padus, osm, openbeta, openskimap or hotsprings"
     )
@@ -63,6 +65,11 @@ def main(argv=None):
         from great_outdoors import mountainproject
 
         mountainproject.run(args.seconds, log)
+        return 0
+    if args.cmd == "snotel":
+        from great_outdoors import snotel
+
+        snotel.run(args.seconds, log)
         return 0
     if args.cmd == "load":
         from great_outdoors import load

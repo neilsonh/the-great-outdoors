@@ -8,6 +8,7 @@ Everything runs on one Mac. The collectors are LaunchAgents: `deploy/install-lau
 | `stateparks` | State park sites without a job of their own |
 | `reserveamerica`, `brandt`, `aspira`, `inntopia` | One job each for these platforms, whose reads take longer |
 | `climbs` | Mountain Project route pages, one a minute |
+| `snotel` | SNOTEL snow stations and their daily readings |
 | `backup` | Nightly database backup |
 
 Commands:
