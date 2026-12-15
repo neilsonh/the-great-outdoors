@@ -38,6 +38,8 @@ local places = osm2pgsql.define_table({
     },
 })
 
+local PARK = { park = true, nature_reserve = true }
+local PROTECTED = { protected_area = true, national_park = true }
 local FOOTWAY_IN_TOWN = { sidewalk = true, crossing = true, access_aisle = true, traffic_island = true }
 local CLOSED = { no = true, private = true }
 
@@ -63,6 +65,10 @@ local function place_kind(t)
         if t.leisure == 'bikepark' or has_sport(t, 'mtb') then return 'bike_park' end
         if has_sport(t, 'bmx') then return 'bmx_track' end
     end
+    if t.boundary == 'administrative' and t.admin_level == '4' and (t['ISO3166-2'] or ''):sub(1, 3) == 'US-' then
+        return 'state'
+    end
+    if t.name and (PARK[t.leisure] or PROTECTED[t.boundary]) then return 'park' end
     return nil
 end
 
@@ -134,7 +140,7 @@ function osm2pgsql.process_relation(object)
         })
         return
     end
-    if t.type == 'multipolygon' then
+    if t.type == 'multipolygon' or t.type == 'boundary' then
         local kind = place_kind(t)
         if kind then
             local area = object:as_multipolygon()

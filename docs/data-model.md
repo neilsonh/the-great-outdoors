@@ -91,7 +91,7 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 The collectors write straight into the `src_campsites` schema, and `great-outdoors refine camping` builds parks, campgrounds, campsites, permits and permit zones.
 
 - Each booking site's park or recreation area is a parent; its campgrounds and permits sit under it, and campsites and permit zones under those.
-- A campground's point is the booking site's own. Where it gives none, the point is the middle of its sites, and failing that its park's point; the source of the location says which. A campsite or zone without a point takes its campground's or permit's.
+- A campground's point is the booking site's own. Where it gives none, the point is the middle of its sites, and failing that its park's point; the source of the location says which. A park or campground still without a point takes the point of the OpenStreetMap park, forest or protected area with the same name in its state, unless two such places far apart share the name. A campground, permit, campsite or zone still without one takes its parent's.
 - An OpenStreetMap camp site joins a booking campground within 250 m with a name likeness of 0.75 or more, within 250 m when it has no name, or within 3 km with a likeness of 0.9 or more. Names are compared with words like "campground" and "state park" and anything in brackets set aside. A named match gives the campground its location. The rest become campgrounds of their own, with no booking site.
 - A permit is one point with its zones and entry points under it.
 - Live booking counts are not copied onto things. The `booking_nights` view reads them from `src_campsites` under each thing's ID.

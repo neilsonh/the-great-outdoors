@@ -10,7 +10,8 @@ from tests.core.test_pg import URL
 OSM_PLACES = """
 CREATE SCHEMA src_osm;
 CREATE TABLE src_osm.places (
-    osm_type text, osm_id bigint, kind text, name text, tags jsonb DEFAULT '{}', geom geometry(Point, 4326));
+    osm_type text, osm_id bigint, kind text, name text, tags jsonb DEFAULT '{}', geom geometry(Point, 4326),
+    area geometry(MultiPolygon, 4326));
 """
 YOSEMITE = (37.74, -119.56)
 
@@ -138,6 +139,48 @@ class CampingRulesTests(unittest.TestCase):
         self.build()
         row = self.conn.execute("SELECT thing_id, available, reserved FROM booking_nights").fetchone()
         self.assertEqual(row, ("CG-0000001", 3, 200))
+
+    def park_without_a_point(self, name):
+        self.bookings.execute(
+            "INSERT INTO places (id, provider_id, ext_id, name, state) VALUES (2, 'recgov', 'p2', ?, 'CA')", (name,)
+        )
+        self.bookings.execute(
+            "INSERT INTO facilities (id, provider_id, ext_id, place_id, kind, endpoint, name, state)"
+            " VALUES (9, 'recgov', '9', 2, 'campground', 'x', 'Main Loop', 'CA')"
+        )
+        self.unit(9, 9, "001")
+
+    def osm_area(self, osm_id, kind, name, west, south, tags="{}"):
+        self.conn.execute(
+            "INSERT INTO src_osm.places (osm_type, osm_id, kind, name, tags, geom, area)"
+            " SELECT 'R', %s, %s, %s, %s, ST_Centroid(a), ST_Multi(a)"
+            " FROM (SELECT ST_MakeEnvelope(%s, %s, %s, %s, 4326) AS a) e",
+            (osm_id, kind, name, tags, west, south, west + 0.1, south + 0.1),
+        )
+
+    def california(self):
+        self.osm_area(1, "state", "California", -125, 32, '{"ISO3166-2": "US-CA"}')
+        self.conn.execute("UPDATE src_osm.places SET area = ST_Multi(ST_MakeEnvelope(-125, 32, -114, 42, 4326))")
+
+    def test_a_park_without_a_point_takes_the_osm_park_of_the_same_name_in_its_state(self):
+        self.park_without_a_point("Lost Lake")
+        self.california()
+        self.osm_area(2, "park", "Lost Lake State Park", -120.0, 38.0)
+        self.osm_area(3, "park", "Lost Lake State Park", -100.0, 40.0)
+        self.build()
+        self.assertEqual(self.source_of_location("Lost Lake"), "osm (park of the same name)")
+        self.assertEqual(self.source_of_location("Main Loop"), "its parent")
+        self.assertEqual(self.source_of_location("001"), "its parent")
+        lon = self.conn.execute("SELECT ST_X(geom) FROM campsites WHERE name = '001'").fetchone()[0]
+        self.assertAlmostEqual(lon, -119.95, places=2)
+
+    def test_two_far_apart_parks_of_the_same_name_place_neither(self):
+        self.park_without_a_point("Lost Lake")
+        self.california()
+        self.osm_area(2, "park", "Lost Lake State Park", -120.0, 38.0)
+        self.osm_area(3, "park", "Lost Lake Park", -116.0, 34.0)
+        self.build()
+        self.assertIsNone(self.conn.execute("SELECT geom FROM recreation_areas WHERE name = 'Lost Lake'").fetchone()[0])
 
     def test_a_rebuild_changes_nothing(self):
         self.facility(1, "Upper Pines")

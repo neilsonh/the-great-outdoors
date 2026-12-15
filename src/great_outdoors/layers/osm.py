@@ -21,6 +21,9 @@ FILTER = [
     "nwr/sport=mtb,bmx",
     "nwr/cycling=pump_track",
     "nwr/leisure=bikepark",
+    "nwr/leisure=park,nature_reserve",
+    "nwr/boundary=protected_area,national_park",
+    "r/admin_level=4",
 ]
 
 

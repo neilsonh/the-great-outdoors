@@ -25,6 +25,13 @@ CAMPGROUND_MATCH = (
     },
     {"reach_m": 3000, "sure_m": 3000, "sure_likeness": 0.9, "maybe_likeness": 1, "filler": FILLER},
 )
+PARK_FILLER = (
+    FILLER + "|state parks?|state recreation areas?|state natural areas?|state forests?|state beach"
+    "|parks?|recreation areas?|natural areas?|cabins?|lodging|lodge|day use|county|regional|metro"
+)
+PARK_SURE = 0.8
+PARK_TIE = 0.05
+PARK_SAME_PLACE_M = 5000
 OSM_TAGS = ("fee", "access", "website", "operator", "backcountry", "capacity", "reservation")
 REAL = "{0}.lat IS NOT NULL AND {0}.lon IS NOT NULL AND abs({0}.lat) > 1"
 POINT = "CASE WHEN " + REAL + " THEN ST_SetSRID(ST_MakePoint({0}.lon, {0}.lat), 4326) END"
@@ -110,6 +117,53 @@ WITH best AS (
 INSERT INTO thing_fields (thing_id, field, source) SELECT id, 'location', '{OSM}' FROM moved
 ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()
 """
+OSM_PARKS = f"""
+DROP TABLE IF EXISTS state_pieces, osm_parks;
+CREATE TEMP TABLE state_pieces AS
+SELECT substr(tags->>'ISO3166-2', 4) AS state, ST_Subdivide(area, 200) AS area
+FROM src_osm.places WHERE kind = 'state' AND area IS NOT NULL;
+CREATE INDEX ON state_pieces USING gist (area);
+CREATE TEMP TABLE osm_parks AS
+SELECT DISTINCT ON (o.osm_type, o.osm_id) {OSM_ID} AS source_id, o.name, s.state,
+       without_filler(o.name, '{PARK_FILLER}') AS bare,
+       COALESCE(ST_PointOnSurface(o.area), o.geom) AS geom
+FROM src_osm.places o
+JOIN state_pieces s ON ST_Intersects(s.area, o.geom)
+WHERE o.kind = 'park' AND o.name IS NOT NULL;
+CREATE INDEX ON osm_parks USING gin (bare gin_trgm_ops);
+"""
+PARK_GIVES_LOCATION = f"""
+WITH lost AS (
+    SELECT t.id, t.name, t.facts->>'state' AS state, without_filler(t.name, '{PARK_FILLER}') AS bare
+    FROM things t
+    WHERE t.kind IN ('{AREA}', '{CAMPGROUND}') AND t.geom IS NULL AND t.status = 'active'
+      AND t.name IS NOT NULL AND t.facts ? 'state'
+), ranked AS (
+    SELECT l.id, p.source_id, p.geom, name_likeness(p.name, l.name, '{PARK_FILLER}') AS likeness,
+           row_number() OVER (PARTITION BY l.id ORDER BY name_likeness(p.name, l.name, '{PARK_FILLER}') DESC,
+                              p.source_id) AS place
+    FROM lost l JOIN osm_parks p ON p.state = l.state AND p.bare %% l.bare
+), best AS (
+    SELECT b.id, b.geom FROM ranked b
+    WHERE b.place = 1 AND b.likeness >= {PARK_SURE} AND NOT EXISTS (
+        SELECT 1 FROM ranked o
+        WHERE o.id = b.id AND o.place > 1 AND o.likeness >= b.likeness - {PARK_TIE}
+          AND NOT ST_DWithin(o.geom::geography, b.geom::geography, {PARK_SAME_PLACE_M}))
+), moved AS (
+    UPDATE things t SET geom = best.geom FROM best WHERE t.id = best.id RETURNING t.id
+)
+INSERT INTO thing_fields (thing_id, field, source) SELECT id, 'location', '{OSM} (park of the same name)' FROM moved
+ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()
+"""
+PARENT_GIVES_LOCATION = """
+WITH moved AS (
+    UPDATE things c SET geom = p.geom FROM things p
+    WHERE c.parent_id = p.id AND c.geom IS NULL AND p.geom IS NOT NULL AND c.kind = ANY(%s)
+    RETURNING c.id
+)
+INSERT INTO thing_fields (thing_id, field, source) SELECT id, 'location', 'its parent' FROM moved
+ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()
+"""
 VIEWS = f"""
 CREATE OR REPLACE VIEW recreation_areas AS
 SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'booking_system' AS booking_system, t.geom
@@ -154,6 +208,15 @@ def osm_campgrounds(conn, build_id):
     return {"osm_close": close, "osm_same_name": same_name, "osm_possible": maybe, "osm_campgrounds_added": added}
 
 
+def place_the_unplaced(conn):
+    conn.execute(OSM_PARKS)
+    parks = conn.execute(PARK_GIVES_LOCATION, ()).rowcount
+    inherited = 0
+    for kinds in ((CAMPGROUND, PERMIT), (SITE, ZONE)):
+        inherited += conn.execute(PARENT_GIVES_LOCATION, (list(kinds),)).rowcount
+    return {"placed_by_park_name": parks, "placed_by_parent": inherited}
+
+
 def build(conn, log=print, schema=db.SCHEMA_NAME):
     def run(sql, params=None):
         return conn.execute(sql.replace(S, schema), params)
@@ -174,6 +237,7 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
         things.empty_stage(conn)
         run(UNITS, (booking_kind,))
         counts[f"{unit}s_added"] = things.apply(conn, unit, build_id)
+    counts |= place_the_unplaced(conn)
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     run(VIEWS)
     for kind, _, _, _ in KINDS:
