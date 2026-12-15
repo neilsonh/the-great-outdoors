@@ -7,3 +7,20 @@ name = "Maine State Parks"
 platform = "maine"
 site = "https://www.campwithme.com"
 quirks = []
+
+[[systems]]
+key = "BAXTER"
+name = "Baxter State Park"
+platform = "baxter"
+site = "https://reservation.baxterstatepark.org"
+api = "https://production.baxterstatepark.org/api"
+rolling_months = 4
+point = [45.9044, -68.9213]
+quirks = [
+  "Run by the park's own authority, not the state: the whole park is one listing and each campground is a loop.",
+  "The calendar comes a week at a time for every site at once, so a month is about five requests.",
+  "Sites go on sale four months ahead; later nights count as not released.",
+  "Sites marked 'Offline Only' can only be booked by phone or in person, so they are not counted as bookable online.",
+  "Bookings carry who booked and party size; only the night counts are kept.",
+  "The map point is Katahdin's summit.",
+]

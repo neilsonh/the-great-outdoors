@@ -2,10 +2,10 @@ import unittest
 from collections import Counter
 
 from great_outdoors import states
-from great_outdoors.collectors.state import aspira, brandt, camis, inntopia, itinio, reserveamerica, usedirect
+from great_outdoors.collectors.state import aspira, baxter, brandt, camis, inntopia, itinio, reserveamerica, usedirect
 from great_outdoors.names import STATES
 
-SCRIPTS = {m.API for m in (aspira, brandt, camis, inntopia, itinio, reserveamerica, usedirect)} | {
+SCRIPTS = {m.API for m in (aspira, baxter, brandt, camis, inntopia, itinio, reserveamerica, usedirect)} | {
     "maine",
     "newjersey",
     "southcarolina",

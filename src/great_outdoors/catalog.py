@@ -53,6 +53,7 @@ def write(conn, folder):
 
 PLATFORM_NAMES = {
     "aspira": "Aspira",
+    "baxter": "Own site",
     "brandt": "Brandt",
     "camis": "Camis",
     "inntopia": "Inntopia",
