@@ -2,8 +2,8 @@ from great_outdoors.collectors.federal import recgov
 from great_outdoors.collectors.state import (
     aspira,
     brandt,
-    inntopia,
     camis,
+    inntopia,
     itinio,
     maine,
     newjersey,
