@@ -85,6 +85,10 @@ class PostgisTests(unittest.TestCase):
         self.place(run, "1", "crag", "Somewhere", None, None)
         self.assertEqual(pg.near(self.conn, 38.57, -109.55, 3000), [])
         self.assertEqual(pg.table_counts(self.conn)["places"], 1)
+        self.conn.execute("CREATE SCHEMA src_example")
+        self.conn.execute("CREATE TABLE src_example.rows (id int)")
+        self.conn.execute("INSERT INTO src_example.rows VALUES (1), (2)")
+        self.assertEqual(pg.table_counts(self.conn)["src_example.rows"], 2)
 
     def test_a_layer_load_is_logged_with_its_version_and_row_count(self):
         def fake(schema, table, path, layer):

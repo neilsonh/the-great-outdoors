@@ -188,13 +188,15 @@ def backup(folder=None, keep=KEEP_BACKUPS):
 
 
 def table_counts(conn):
-    tables = [
-        r[0]
-        for r in conn.execute(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename != 'spatial_ref_sys' ORDER BY 1"
-        )
-    ]
-    return {t: conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in tables}
+    tables = conn.execute(
+        "SELECT schemaname, tablename FROM pg_tables"
+        " WHERE (schemaname = 'public' AND tablename != 'spatial_ref_sys') OR schemaname LIKE 'src\\_%'"
+        " ORDER BY 1, 2"
+    ).fetchall()
+    return {
+        (t if s == "public" else f"{s}.{t}"): conn.execute(f'SELECT COUNT(*) FROM "{s}"."{t}"').fetchone()[0]
+        for s, t in tables
+    }
 
 
 def restore_into(dump, dbname, s):
