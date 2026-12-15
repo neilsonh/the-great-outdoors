@@ -181,27 +181,28 @@ def retire(conn, kinds, build_id):
     return len(gone)
 
 
-def match_nearby(conn, kinds, reach_m, sure_m, sure_likeness, maybe_likeness, unnamed_by_distance=False):
+def match_nearby(conn, kinds, reach_m, sure_m, sure_likeness, maybe_likeness, unnamed_by_distance=False, filler=None):
+    likeness = "name_likeness(c.name, t.name, %(filler)s)" if filler else "name_likeness(c.name, t.name)"
     conn.execute("DROP TABLE IF EXISTS best_match")
     conn.execute(
-        """
+        f"""
         CREATE TEMP TABLE best_match AS
         SELECT c.source, c.source_id, c.name, b.id AS thing_id, b.meters, b.likeness
         FROM candidates c
         CROSS JOIN LATERAL (
-            SELECT t.id, ST_Distance(t.center, c.geom::geography) AS meters, name_likeness(c.name, t.name) AS likeness
+            SELECT t.id, ST_Distance(t.center, c.geom::geography) AS meters, {likeness} AS likeness
             FROM things t
             WHERE t.kind = ANY(%(kinds)s) AND t.status = 'active'
               AND ST_DWithin(t.center, c.geom::geography, %(reach)s)
             ORDER BY (ST_Distance(t.center, c.geom::geography) <= %(sure_m)s
-                      AND name_likeness(c.name, t.name) >= %(sure)s) DESC,
-                     name_likeness(c.name, t.name) DESC, ST_Distance(t.center, c.geom::geography)
+                      AND {likeness} >= %(sure)s) DESC,
+                     {likeness} DESC, ST_Distance(t.center, c.geom::geography)
             LIMIT 1
         ) b
         WHERE NOT EXISTS
             (SELECT 1 FROM thing_sources x WHERE x.source = c.source AND x.source_id = c.source_id)
         """,
-        {"kinds": list(kinds), "reach": reach_m, "sure_m": sure_m, "sure": sure_likeness},
+        {"kinds": list(kinds), "reach": reach_m, "sure_m": sure_m, "sure": sure_likeness, "filler": filler},
     )
     sure = conn.execute(
         """

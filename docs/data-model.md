@@ -10,6 +10,8 @@ Everything revolves around located things. A thing is one real place or feature:
 
 Map layers that cover ground rather than describe a thing (public land, elevation, night sky) stay as their own layers. A thing stores the layer's value at its location as one more fact, with the layer and its version as the source.
 
+Every thing has one point, including things that cover ground, like a permit area or a ski area. An outline can be added later as one more fact without changing anything else.
+
 ## IDs
 
 An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the thing is, not what you do there, because one trail serves hikers and riders; activities are a list on the kind. The number means nothing and is never reused. The format is fixed.
@@ -24,6 +26,11 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | Ski area | `SK` |
 | Ski run | `SR` |
 | Ski lift | `SL` |
+| Park or recreation area | `RA` |
+| Campground | `CG` |
+| Campsite | `CS` |
+| Permit | `PM` |
+| Permit zone or entry point | `PZ` |
 
 ## Tables
 
@@ -37,7 +44,7 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
 | `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
 
-Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`).
+Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`, `recreation_areas`, `campgrounds`, `campsites`, `permits`, `permit_zones`).
 
 ## Rules
 
@@ -72,6 +79,16 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 
 - OpenSkiMap is the base. Its runs and lifts sit under their ski area, with their length measured from the line. Abandoned and disused ones are `closed`.
 - An OpenStreetMap ski area joins the OpenSkiMap area within 500 m whatever its name, or one within 3 km with a name likeness of 0.75 or more, and its name is kept as an alternate. Tubing, sledding and snow-play areas are left out. The rest become ski areas of their own.
+
+## Camping and permits
+
+`great-outdoors refine camping` first copies the collectors' database as it is into `src_campsites`, then builds parks, campgrounds, campsites, permits and permit zones.
+
+- Each booking site's park or recreation area is a parent; its campgrounds and permits sit under it, and campsites and permit zones under those.
+- A campground's point is the booking site's own. Where it gives none, the point is the middle of its sites, and failing that its park's point; the source of the location says which. A campsite or zone without a point takes its campground's or permit's.
+- An OpenStreetMap camp site joins a booking campground within 250 m with a name likeness of 0.75 or more, within 250 m when it has no name, or within 3 km with a likeness of 0.9 or more. Names are compared with words like "campground" and "state park" and anything in brackets set aside. A named match gives the campground its location. The rest become campgrounds of their own, with no booking site.
+- A permit is one point with its zones and entry points under it.
+- Live booking counts are not copied onto things. The `booking_nights` view reads them from `src_campsites` under each thing's ID.
 
 ## Adding to it
 

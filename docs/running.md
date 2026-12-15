@@ -9,6 +9,7 @@ Everything runs on one Mac. The collectors are LaunchAgents: `deploy/install-lau
 | `reserveamerica`, `brandt`, `aspira`, `inntopia` | One job each for these platforms, whose reads take longer |
 | `climbs` | Mountain Project route pages, one a minute |
 | `snotel` | SNOTEL snow stations and their daily readings |
+| `refine` | Rebuilds the clean things from every source layer, nightly ([data model](data-model.md)) |
 | `backup` | Nightly database backup |
 
 Commands:
@@ -45,6 +46,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors refine climbing`: rebuilds the clean climbing areas, crags and routes with their permanent IDs ([data model](data-model.md))
 - `great-outdoors refine hotsprings`: rebuilds the clean hot springs and their pools
 - `great-outdoors refine skiing`: rebuilds the clean ski areas, runs and lifts
+- `great-outdoors refine camping`: copies the collectors' database into `src_campsites`, then rebuilds the clean parks, campgrounds, campsites, permits and permit zones
 - `great-outdoors load openskimap`: US ski areas, runs and lifts into `src_openskimap`, from OpenSkiMap's GeoJSON in `RAW_DIR/openskimap` ([skiing](skiing.md))
 - `great-outdoors load hotsprings`: NOAA's thermal springs into `src_hotsprings`, from `RAW_DIR/hotsprings/pangaea-981233.tab` ([hot springs](hot-springs.md))
 

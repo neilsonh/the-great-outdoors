@@ -51,7 +51,7 @@ def main(argv=None):
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
-    rf.add_argument("what", choices=["climbing", "hotsprings", "skiing"])
+    rf.add_argument("what", choices=["all", "climbing", "hotsprings", "skiing", "camping"])
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
@@ -73,10 +73,12 @@ def main(argv=None):
 
         from great_outdoors import pg
 
-        kind = importlib.import_module(f"great_outdoors.refine.{args.what}")
+        kinds = ["climbing", "hotsprings", "skiing", "camping"] if args.what == "all" else [args.what]
         with pg.connect() as conn:
             pg.migrate(conn)
-            log(f"refine {args.what}: {kind.build(conn, log)}")
+            for kind in kinds:
+                counts = importlib.import_module(f"great_outdoors.refine.{kind}").build(conn, log)
+                log(f"refine {kind}: {counts}")
         return 0
     if args.cmd == "snotel":
         from great_outdoors import snotel
