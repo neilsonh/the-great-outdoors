@@ -64,35 +64,38 @@ PLATFORM_NAMES = {
     "southcarolina": "Own site",
     "usedirect": "UseDirect",
 }
+REPO = Path(__file__).resolve().parents[2]
+CAMPING_PAGE = REPO / "docs" / "camping.md"
 TABLE_START = "| State | Booking site | Platform | Script |"
 TABLE_END = "\n\n## "
 
 
-def script_cell(system):
+def script_cell(system, prefix=""):
     if system["platform"] in states.PLATFORMS_WITHOUT_SCRIPT:
         return "not yet"
     if system.get("collect") is False:
         return "not collected"
-    path = f"src/great_outdoors/collectors/state/{system['platform']}.py"
+    path = f"{prefix}src/great_outdoors/collectors/state/{system['platform']}.py"
     return f"[`{system['platform']}.py`]({path})"
 
 
-def state_table(parks_folder="parks"):
+def state_table(root=REPO, prefix="../"):
     lines = [TABLE_START, "|---|---|---|---|"]
     for state in states.all_states():
         page = file_name(state["code"])
-        name = f"[{state['name']}]({parks_folder}/{page})" if (Path(parks_folder) / page).exists() else state["name"]
+        exists = (Path(root) / "parks" / page).exists()
+        name = f"[{state['name']}]({prefix}parks/{page})" if exists else state["name"]
         systems = state["systems"]
         sites = ", ".join(f"[{s['name']}]({s['site']})" for s in systems)
         platforms = ", ".join(dict.fromkeys(PLATFORM_NAMES[s["platform"]] for s in systems))
-        scripts = ", ".join(dict.fromkeys(script_cell(s) for s in systems))
-        files = f"[settings](states/{state['file']})"
+        scripts = ", ".join(dict.fromkeys(script_cell(s, prefix) for s in systems))
+        files = f"[settings]({prefix}states/{state['file']})"
         lines.append(f"| {name} | {sites} | {platforms} | {scripts}, {files} |")
     return "\n".join(lines)
 
 
-def write_readme(path="README.md", parks_folder="parks"):
+def write_camping_page(path=CAMPING_PAGE, root=REPO):
     text = Path(path).read_text()
     start = text.index(TABLE_START)
     end = text.index(TABLE_END, start)
-    Path(path).write_text(text[:start] + state_table(parks_folder) + text[end:])
+    Path(path).write_text(text[:start] + state_table(root) + text[end:])

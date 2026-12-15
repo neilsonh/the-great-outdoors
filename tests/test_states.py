@@ -42,13 +42,8 @@ class StateFileTests(unittest.TestCase):
         self.assertEqual(camis.SYSTEMS["WA"]["state"], "WA")
 
 
-class ReadmeTests(unittest.TestCase):
-    def test_the_readme_state_table_matches_the_state_files(self):
-        from pathlib import Path
-
+class CampingPageTests(unittest.TestCase):
+    def test_the_camping_page_state_table_matches_the_state_files(self):
         from great_outdoors import catalog
 
-        root = Path(__file__).resolve().parents[1]
-        self.assertIn(
-            catalog.state_table(root / "parks").replace(str(root / "parks"), "parks"), (root / "README.md").read_text()
-        )
+        self.assertIn(catalog.state_table(), catalog.CAMPING_PAGE.read_text())
