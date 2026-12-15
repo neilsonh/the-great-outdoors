@@ -17,6 +17,7 @@ src/great_outdoors/
   climbing/       openbeta.py, mountainproject.py, refine.py
   hot_springs/    noaa.py, refine.py
   skiing/         openskimap.py, refine.py
+  trails/         refine.py: trails, trailheads and bike places for hiking and mountain biking
 tests/            the same folders: tests/climbing/ tests climbing/
 docs/             one page per activity, plus data-model.md, shared-layers.md and running.md
 ```

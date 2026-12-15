@@ -1,6 +1,6 @@
 import importlib
 
-ACTIVITIES = ("camping", "climbing", "hot_springs", "skiing")
+ACTIVITIES = ("camping", "climbing", "hot_springs", "skiing", "trails")
 SHARED = "layers"
 
 

@@ -31,6 +31,11 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | Campsite | `CS` |
 | Permit | `PM` |
 | Permit zone or entry point | `PZ` |
+| Trail | `TR` |
+| Trailhead | `TH` |
+| Bike park | `BP` |
+| Pump track | `PT` |
+| BMX track | `BX` |
 
 ## Tables
 
@@ -44,7 +49,7 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
 | `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
 
-Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`, `recreation_areas`, `campgrounds`, `campsites`, `permits`, `permit_zones`).
+Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`, `recreation_areas`, `campgrounds`, `campsites`, `permits`, `permit_zones`, `trails`, `trailheads`, `bike_places`).
 
 ## Rules
 
@@ -89,6 +94,10 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 - An OpenStreetMap camp site joins a booking campground within 250 m with a name likeness of 0.75 or more, within 250 m when it has no name, or within 3 km with a likeness of 0.9 or more. Names are compared with words like "campground" and "state park" and anything in brackets set aside. A named match gives the campground its location. The rest become campgrounds of their own, with no booking site.
 - A permit is one point with its zones and entry points under it.
 - Live booking counts are not copied onto things. The `booking_nights` view reads them from `src_campsites` under each thing's ID.
+
+## Trails
+
+`great-outdoors refine trails` builds trails, trailheads and bike places from OpenStreetMap; the rules are on the [trails page](trails.md).
 
 ## Adding to it
 

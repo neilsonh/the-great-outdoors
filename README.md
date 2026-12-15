@@ -8,6 +8,7 @@ One data layer for everything outdoors in the US: where to camp, climb, ride, hi
 - [Climbing](docs/climbing.md): about 206,000 routes with grades, from OpenBeta and Mountain Project
 - [Mountain biking](docs/mountain-biking.md): mountain bike trails and named rides
 - [Hiking](docs/hiking.md): trails, long-distance routes and trailheads
+- [Trails](docs/trails.md): the trail, trailhead and bike-park records behind hiking and mountain biking
 - [Skiing](docs/skiing.md): about 1,500 operating ski areas with their runs and lifts, plus abandoned ones
 - [Hot springs](docs/hot-springs.md): mapped hot springs with water temperatures
 
