@@ -100,7 +100,7 @@ def judge(provider, plan, runs, pause, now):
         problems.append((DOWN, f"the last {RECENT_RUNS} runs failed", finished[0]["note"] or ""))
     if months and last_good is None:
         problems.append((DOWN, "has never given a good answer", ""))
-    elif months and hours_since(last_good, now) > SILENT_HOURS:
+    elif months and overdue and hours_since(last_good, now) > SILENT_HOURS:
         problems.append((DOWN, f"no good answer for {int(hours_since(last_good, now) // 24)} days", ""))
     if provider["failing"] and provider["failing"] * 2 > provider["places"]:
         problems.append(

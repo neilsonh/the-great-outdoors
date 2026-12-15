@@ -191,6 +191,14 @@ class CampingRulesTests(unittest.TestCase):
         names = [r[0] for r in self.conn.execute("SELECT name FROM recreation_areas").fetchall()]
         self.assertEqual(names, ["Yosemite National Park"])
 
+    def test_a_listing_switched_off_as_day_use_is_not_a_campground(self):
+        self.facility(1, "UPPER PINES")
+        self.facility(2, "Sandy Beach Picnic Area")
+        self.bookings.execute("UPDATE facilities SET tier = 'off' WHERE id = 2")
+        self.build()
+        names = [r[0] for r in self.conn.execute("SELECT name FROM campgrounds").fetchall()]
+        self.assertEqual(names, ["UPPER PINES"])
+
     def test_a_rebuild_changes_nothing(self):
         self.facility(1, "Upper Pines")
         self.unit(1, 1, "042")

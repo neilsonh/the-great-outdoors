@@ -59,10 +59,15 @@ class BookingHealthTests(unittest.TestCase):
             self.run_row("blocked", at(minutes=minutes), note="HTTP 403")
         self.assertEqual(self.state().state, DOWN)
 
-    def test_a_site_silent_for_three_days_is_failing(self):
-        self.conn.execute("UPDATE fetch_plan SET last_fetched = ?", (at(days=4),))
+    def test_a_site_silent_for_three_days_with_months_due_is_failing(self):
+        self.conn.execute("UPDATE fetch_plan SET last_fetched = ?, next_due = ?", (at(days=4), at(hours=1)))
         self.conn.commit()
         self.assertEqual(self.state().state, DOWN)
+
+    def test_a_weekly_site_with_nothing_due_yet_is_working(self):
+        self.conn.execute("UPDATE fetch_plan SET last_fetched = ?, next_due = ?", (at(days=4), at(days=-3)))
+        self.conn.commit()
+        self.assertEqual(self.state().state, OK)
 
     def test_a_site_that_never_answered_is_failing(self):
         self.conn.execute("UPDATE fetch_plan SET last_fetched = NULL, last_hash = NULL")
