@@ -2,6 +2,7 @@ from great_outdoors.core.db import ago
 from great_outdoors.core.names import US_BOXES
 
 ON = "active = 1 AND tier != 'off'"
+PLACEHOLDER_NIGHT = 10000
 IN_US = " OR ".join(f"(lat BETWEEN {s} AND {n} AND lon BETWEEN {w} AND {e})" for s, w, n, e in US_BOXES)
 
 CHECKS = (
@@ -26,6 +27,11 @@ CHECKS = (
         "SELECT COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM night_counts n WHERE n.facility_id = f.id)), COUNT(*)"
         " FROM facilities f"
         " WHERE overnight = 0 AND NOT EXISTS (SELECT 1 FROM watches w WHERE w.facility_id = f.id)",
+    ),
+    (
+        "nights count a placeholder quota as open spots",
+        0,
+        f"SELECT COUNT(*) FILTER (WHERE available >= {PLACEHOLDER_NIGHT}), COUNT(*) FROM night_counts",
     ),
     (
         "booking systems have not answered in 3 days",

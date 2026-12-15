@@ -43,6 +43,10 @@ class SouthCarolinaTests(unittest.TestCase):
         page = self.grid().replace('<td class="sold ">', '<td class="ctr ">')
         self.assertIn("closed", {n["status"] for n in sc.parse_grid(page, date(2026, 12, 13))})
 
+    def test_first_come_first_served_sites_are_walk_up(self):
+        page = self.grid().replace('<td class="sold ">', '<td class="fcfs ">')
+        self.assertIn("walk_up", {n["status"] for n in sc.parse_grid(page, date(2026, 12, 13))})
+
     def test_only_parks_with_camping_are_listed(self):
         parks = sc.parse_parks((FIXTURES / "sc_home.html").read_text())
         self.assertEqual([p["slug"] for p in parks], ["aiken", "andrew-jackson"])

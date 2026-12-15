@@ -27,6 +27,7 @@ STATUS = {
     "notavail": "closed",
     "walkup": "walk_up",
 }
+LETTER = {"a": "available", "r": "reserved", "x": "closed", "w": "walk_up"}
 PAGE_OF = re.compile(r"Page\s+(\d+)\s+of\s+(\d+)")
 PARK_NAME = re.compile(r'class="[^"]*facilityName[^"]*"[^>]*>\s*<a[^>]*>([^<]+)</a>')
 PARK_ID = re.compile(r"(?:/pid|_|checkavail-)(\d{5,})\b")
@@ -154,6 +155,10 @@ def parse_calendar(page, start):
         for i, cell in enumerate(cells[:DAYS]):
             raw = cell.attrib["data-auto-id"].removeprefix("statuscontainer")
             status = STATUS.get(raw, "unknown")
+            if not raw:
+                letter = "".join(cell.css(".field_text::text").getall()).strip()
+                raw = f"blank cell showing {letter!r}"
+                status = LETTER.get(letter.lower(), "unknown")
             nights.append(
                 {
                     "unit": unit,

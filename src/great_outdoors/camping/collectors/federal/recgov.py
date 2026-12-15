@@ -96,7 +96,7 @@ def parse_camp(data, month):
     return out
 
 
-NO_QUOTA = 10000
+NO_QUOTA = 999
 
 
 def quota(status, total, remaining):

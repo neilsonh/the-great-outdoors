@@ -28,6 +28,7 @@ STATUS = {
     "w": "walk_up",
     "n": "closed",
     "c": "closed",
+    "p": "closed",
 }
 DAYS = 14
 PAGE = 25
@@ -94,6 +95,10 @@ def parse_calendar(page, start):
         raise IOError(f"{API}: layout changed: no #day01date calendar header from {start.isoformat()}")
     if int(first) != start.day:
         raise WrongDates(f"calendar starts on day {first}, asked for {start.isoformat()}")
+    legend = {
+        cell.get_all_text().strip().lower(): cell.attrib.get("title", "")
+        for cell in doc.css(".calendarLegend div.status[title]")
+    }
     nights = []
     for row in doc.css("div.br"):
         label = row.css("div.siteListLabel a[href*='siteId=']")
@@ -111,7 +116,7 @@ def parse_calendar(page, start):
                     "night": (start + timedelta(days=i)).isoformat(),
                     "status": STATUS.get(letter.lower(), "unknown"),
                     "quantity": None,
-                    "raw": letter,
+                    "raw": f"{letter} ({legend[letter.lower()]})" if letter.lower() in legend else letter,
                 }
             )
     return nights

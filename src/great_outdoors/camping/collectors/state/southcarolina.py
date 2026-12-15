@@ -16,7 +16,7 @@ NAME = "South Carolina State Parks"
 FORM = "resForm"
 DAYS = 14
 RELEASE_DAYS = 300
-STATUS = {"avail": "available", "sold": "reserved", "ctr": "closed"}
+STATUS = {"avail": "available", "sold": "reserved", "ctr": "closed", "fcfs": "walk_up"}
 
 
 def camping_url(slug):

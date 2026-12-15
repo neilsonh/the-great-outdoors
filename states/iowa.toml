@@ -7,5 +7,5 @@ name = "Iowa State Parks"
 platform = "reserveamerica"
 site = "https://iowastateparks.reserveamerica.com"
 quirks = [
-  "Some calendar cells use the letter 'p', whose meaning is unknown; they are stored as unknown.",
+  "Cells marked 'p' mean 'Call the park': not bookable online, so they count as closed.",
 ]

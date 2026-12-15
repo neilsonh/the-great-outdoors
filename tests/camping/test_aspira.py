@@ -25,6 +25,15 @@ class ColoradoTests(unittest.TestCase):
         page = self.grid().replace('"statuscontainerreserved"', '"statuscontainerwalkup"')
         self.assertIn("walk_up", {n["status"] for n in co.parse_calendar(page, date(2027, 6, 1))})
 
+    def test_a_cell_without_a_status_name_is_read_by_the_letter_it_shows(self):
+        page = self.grid().replace('"statuscontainerreserved"', '"statuscontainer"', 1)
+        page = page.replace('"statuscontainernotavail"', '"statuscontainer"', 1).replace(
+            'field_text">X', 'field_text">?'
+        )
+        nights = co.parse_calendar(page, date(2027, 6, 1))
+        blank = [(n["status"], n["raw"]) for n in nights if n["raw"].startswith("blank")]
+        self.assertEqual(sorted(blank), [("reserved", "blank cell showing 'R'"), ("unknown", "blank cell showing '?'")])
+
     def test_a_page_without_day_headers_is_a_layout_change(self):
         with self.assertRaisesRegex(IOError, "layout changed"):
             co.parse_calendar("<html><body>Sorry, something went wrong</body></html>", date(2027, 6, 1))

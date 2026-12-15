@@ -26,6 +26,18 @@ class ReserveAmericaTests(unittest.TestCase):
         )
         self.assertEqual((nights[0]["name"], nights[0]["loop"], nights[4]["status"]), ("A01", "North Loop", "unknown"))
 
+    def test_call_the_park_counts_as_closed_and_unknown_letters_carry_the_legend(self):
+        legend = (
+            "<div class='calendarLegend'><div class='status P' title='Call the park.'>P</div>"
+            "<div class='status Q' title='Something new'>Q</div></div>"
+        )
+        page = ra_calendar(8, 1, [ra_row("101", "A01", "North Loop", "pq")]) + legend
+        nights = ra.parse_calendar(page, date(2026, 12, 8))
+        self.assertEqual(
+            [(n["status"], n["raw"]) for n in nights],
+            [("closed", "p (Call the park.)"), ("unknown", "q (Something new)")],
+        )
+
     def test_calendar_that_ignored_the_date_is_rejected(self):
         with self.assertRaises(ra.WrongDates):
             ra.parse_calendar(ra_calendar(1, 1, []), date(2026, 12, 8))

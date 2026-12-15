@@ -6,7 +6,7 @@ import unittest.mock
 import zipfile
 from pathlib import Path
 
-from great_outdoors.camping import popularity
+from great_outdoors.camping import checks, popularity
 from great_outdoors.camping.collectors.federal import recgov
 from great_outdoors.core.db import connect, save_night_counts, upsert_facility
 from tests.helpers import AT, camp_payload, setup_db
@@ -98,8 +98,8 @@ class PermitCountTests(unittest.TestCase):
 
     def test_nights_without_a_quota_are_not_counted_as_bookable(self):
         conn = setup_db()
-        fid = upsert_facility(conn, "recgov", "6", "permit", "permit", "Desolation")
-        day = {"total": 999999, "remaining": 999999}
+        fid = upsert_facility(conn, "recgov", "6", "permit", "permit", "Desolation", state="CA")
+        day = {"total": 999, "remaining": 999}
         text = json.dumps(
             {
                 "payload": {
@@ -113,6 +113,9 @@ class PermitCountTests(unittest.TestCase):
         save_night_counts(conn, fid, recgov.parse("permit", text, "2027-01"), AT)
         row = conn.execute("SELECT available, reserved, walk_up FROM night_counts").fetchone()
         self.assertEqual(tuple(row), (0, 0, 2))
+        self.assertEqual(checks.failing(conn), [])
+        conn.execute("UPDATE night_counts SET available = 1999998")
+        self.assertEqual(checks.failing(conn), ["1 of 1 nights count a placeholder quota as open spots"])
 
 
 class RecgovNightTests(unittest.TestCase):
