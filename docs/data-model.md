@@ -19,6 +19,8 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | Climbing area | `AR` |
 | Crag | `CR` |
 | Climbing route | `RT` |
+| Hot spring | `HS` |
+| Hot spring pool | `HP` |
 
 ## Tables
 
@@ -32,7 +34,7 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
 | `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
 
-Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`).
+Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`).
 
 ## Rules
 
@@ -51,6 +53,14 @@ Each kind has a view with typed columns over `things` (`climbing_routes`, `crags
 - OpenStreetMap climbing spots that are buildings or businesses are left out. A crag joins an OpenBeta crag within 250 m with a name likeness of 0.75 or more, or within 250 m when it has no name; one mapped as a crag outline then gives the crag its location. A route joins by its Mountain Project link, or within 500 m with a likeness of 0.8 or more. The rest become things of their own.
 
 OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap crags added as new are walls OpenBeta holds deeper in its tree.
+
+## Hot springs
+
+`great-outdoors refine hotsprings` builds springs and pools.
+
+- Every NOAA spring is a hot spring, with NOAA's name and temperature.
+- An OpenStreetMap spring within 1 km of a NOAA spring belongs to it. When it is the only one there, it is the same spring: it gives the location, access, fee and website, and its name is kept as an alternate. When there are several, each is a pool under the spring, and the spring keeps NOAA's location.
+- An OpenStreetMap spring with no NOAA spring within 1 km is a hot spring of its own.
 
 ## Adding to it
 

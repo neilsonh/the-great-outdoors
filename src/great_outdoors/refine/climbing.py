@@ -23,27 +23,27 @@ OPENBETA_ONLY = '{"name": "openbeta", "location": "openbeta", "state": "openbeta
 AREAS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
 SELECT 'openbeta_area', state || '|' || region, region, ST_Centroid(ST_Collect(geom)),
-       jsonb_build_object('state', state, 'level', 'region', 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb, NULL, NULL
-FROM src_openbeta.climbs WHERE region IS NOT NULL GROUP BY state, region
+       jsonb_build_object('state', MAX(COALESCE(sc.code, state)), 'level', 'region', 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb, NULL, NULL
+FROM src_openbeta.climbs LEFT JOIN state_codes sc ON sc.name = lower(state) WHERE region IS NOT NULL GROUP BY state, region
 UNION ALL
 SELECT 'openbeta_area', state || '|' || region || '|' || area, area, ST_Centroid(ST_Collect(geom)),
-       jsonb_build_object('state', state, 'level', 'area', 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb,
+       jsonb_build_object('state', MAX(COALESCE(sc.code, state)), 'level', 'area', 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb,
        'openbeta_area', state || '|' || region
-FROM src_openbeta.climbs WHERE region IS NOT NULL AND area IS NOT NULL GROUP BY state, region, area
+FROM src_openbeta.climbs LEFT JOIN state_codes sc ON sc.name = lower(state) WHERE region IS NOT NULL AND area IS NOT NULL GROUP BY state, region, area
 """
 CRAGS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
 SELECT 'openbeta_crag', concat_ws('|', state, region, area, crag), crag, ST_Centroid(ST_Collect(geom)),
-       jsonb_build_object('state', state, 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb,
+       jsonb_build_object('state', MAX(COALESCE(sc.code, state)), 'routes', COUNT(*)), '{OPENBETA_ONLY}'::jsonb,
        'openbeta_area', concat_ws('|', state, region, area)
-FROM src_openbeta.climbs WHERE crag IS NOT NULL GROUP BY state, region, area, crag
+FROM src_openbeta.climbs LEFT JOIN state_codes sc ON sc.name = lower(state) WHERE crag IS NOT NULL GROUP BY state, region, area, crag
 """
 ROUTES = """
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id, links)
 SELECT 'openbeta', c.climb_id::text, c.name,
        ST_SetSRID(ST_MakePoint(COALESCE(m.lon, c.lon), COALESCE(m.lat, c.lat)), 4326),
        jsonb_strip_nulls(jsonb_build_object(
-           'state', c.state, 'grade_yds', c.grade_yds, 'grade_vscale', c.grade_vscale,
+           'state', COALESCE(sc.code, c.state), 'grade_yds', c.grade_yds, 'grade_vscale', c.grade_vscale,
            'grade_french', c.grade_french, 'types', to_jsonb(c.types), 'first_ascent', c.first_ascent,
            'safety', c.safety, 'bolts', c.bolts,
            'length_ft', COALESCE(m.length_ft, ROUND(c.length_m / 0.3048)::integer),
@@ -68,6 +68,7 @@ SELECT 'openbeta', c.climb_id::text, c.name,
            'source', 'mountainproject', 'source_id', m.mp_id::text, 'matched_by', 'shared id')) END
 FROM src_openbeta.climbs c
 LEFT JOIN src_mountainproject.routes m ON m.climb_id = c.climb_id
+LEFT JOIN state_codes sc ON sc.name = lower(c.state)
 """
 VIEWS = """
 CREATE OR REPLACE VIEW climbing_routes AS
@@ -190,6 +191,7 @@ def build(conn, log=print):
     for kind in KINDS:
         things.register_kind(conn, *kind)
     build_id = things.start_build(conn, BUILD)
+    things.state_codes(conn)
     counts = {}
     for kind, staging in ((AREA, AREAS), (CRAG, CRAGS), (ROUTE, ROUTES)):
         things.empty_stage(conn)

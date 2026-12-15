@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import PurePosixPath
 
-from great_outdoors import hotsprings, pg
+from great_outdoors import pg
 
 SCHEMA = "src_osm"
 EXTRACT = "us-latest.osm.pbf"
@@ -50,7 +50,6 @@ def load(conn, log=print, extract=EXTRACT):
         log(f"filtering {extract}")
         pg.compose("run", "--rm", "-T", "osmium", "tags-filter", source, *FILTER, "-o", filtered, "--overwrite")
         conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-        conn.execute("DROP VIEW IF EXISTS public.hot_springs")
         conn.commit()
         log("importing")
         pg.compose(
@@ -73,6 +72,5 @@ def load(conn, log=print, extract=EXTRACT):
         conn.rollback()
         pg.finish_run(conn, run, "failed", f"{type(e).__name__}: {e}"[:300], rows=0)
         raise
-    hotsprings.ensure_view(conn)
     pg.finish_run(conn, run, rows=rows)
     return rows

@@ -1,5 +1,7 @@
 import json
 
+from great_outdoors.names import STATES
+
 ID_DIGITS = 7
 OWN_RECORD = "source record"
 SHARED_ID = "shared id"
@@ -248,3 +250,10 @@ def add_names(conn, source):
         """,
         (source, OWN_RECORD),
     )
+
+
+def state_codes(conn):
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS state_codes (name text PRIMARY KEY, code text NOT NULL)")
+    conn.execute("TRUNCATE state_codes")
+    with conn.cursor() as cur:
+        cur.executemany("INSERT INTO state_codes VALUES (%s, %s)", [(n.lower(), c) for n, c in STATES.items()])
