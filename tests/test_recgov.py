@@ -96,7 +96,7 @@ class PermitCountTests(unittest.TestCase):
         row = conn.execute("SELECT available, reserved FROM night_counts").fetchone()
         self.assertEqual(tuple(row), (10, 110))
 
-    def test_a_placeholder_quota_counts_as_one_open_slot_per_zone(self):
+    def test_nights_without_a_quota_are_not_counted_as_bookable(self):
         conn = setup_db()
         fid = upsert_facility(conn, "recgov", "6", "permit", "permit", "Desolation")
         day = {"total": 999999, "remaining": 999999}
@@ -111,8 +111,8 @@ class PermitCountTests(unittest.TestCase):
             }
         )
         save_night_counts(conn, fid, recgov.parse("permit", text, "2027-01"), AT)
-        row = conn.execute("SELECT available, reserved FROM night_counts").fetchone()
-        self.assertEqual(tuple(row), (2, 0))
+        row = conn.execute("SELECT available, reserved, walk_up FROM night_counts").fetchone()
+        self.assertEqual(tuple(row), (0, 0, 2))
 
 
 class RecgovNightTests(unittest.TestCase):
