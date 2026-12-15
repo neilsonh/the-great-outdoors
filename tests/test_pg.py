@@ -32,6 +32,8 @@ URL = test_url()
 class PostgisTests(unittest.TestCase):
     def setUp(self):
         self.conn = pg.connect(URL)
+        for (schema,) in self.conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'src\\_%'").fetchall():
+            self.conn.execute(f"DROP SCHEMA {schema} CASCADE")
         self.conn.execute("DROP SCHEMA public CASCADE")
         self.conn.execute("CREATE SCHEMA public")
         self.conn.commit()
