@@ -1,6 +1,7 @@
 import fcntl
 import gzip
 import hashlib
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -129,3 +130,13 @@ def record_block(conn, source, error, minutes=None):
         (source, until, failures, error),
     )
     conn.commit()
+
+
+def reuse(conn, source, url, body, fetcher, seconds, now=None):
+    now = time.time() if now is None else now
+    kept = conn.recall(url, body, seconds, now)
+    if kept is not None:
+        return kept, False
+    text = fetcher(conn, source, url, body)
+    conn.remember(url, body, text, now)
+    return text, True

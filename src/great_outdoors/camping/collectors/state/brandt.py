@@ -1,12 +1,11 @@
 import calendar
 import json
 import re
-import time
 from datetime import date, timedelta
 
 from great_outdoors.camping import states
 from great_outdoors.core.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.core.fetch import DELAY, Blocked, fetch, paused_until
+from great_outdoors.core.fetch import DELAY, Blocked, fetch, paused_until, reuse
 from great_outdoors.core.names import clean_name, sleeps_overnight
 
 API = "brandt"
@@ -21,7 +20,6 @@ SITES = "var sites = "
 REUSE_SECONDS = 6 * 3600
 WHERE = (("data-facilityid", r"\d+"), ("data-latitude", r"-?[\d.]+"), ("data-longitude", r"-?[\d.]+"))
 ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-_recent = {}
 
 
 def provider_id(code):
@@ -70,13 +68,7 @@ def parse_sites(page):
 
 
 def recent(conn, pid, url, body, fetcher, now=None):
-    now = time.time() if now is None else now
-    key = (url, body)
-    if key in _recent and now - _recent[key][0] < REUSE_SECONDS:
-        return _recent[key][1], False
-    text = fetcher(conn, pid, url, body)
-    _recent[key] = (now, text)
-    return text, True
+    return reuse(conn, pid, url, body, fetcher, REUSE_SECONDS, now)
 
 
 def iso_day(stamp, unit):
@@ -126,7 +118,7 @@ def read_month(conn, provider, facility, month, today, fetcher):
     url = base + DETAILS.format(facility=facility["ext_id"])
     page, asked = recent(conn, pid, url, None, fetcher)
     if SITES not in page:
-        _recent.pop((url, None), None)
+        conn.forget(url, None)
         raise IOError(f"{API}: layout changed: no {SITES.strip()!r} on {url}")
     requests, replies, nights = int(asked), [], []
     for site in parse_sites(page):

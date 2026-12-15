@@ -1,5 +1,6 @@
 import hashlib
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from psycopg.adapt import Dumper, Loader
 from great_outdoors.core import pg
 
 SCHEMA_NAME = "src_campsites"
+REPLIES_KEPT_SECONDS = 24 * 3600
 SCRATCH_DB = "outdoors_test"
 MEMORY = ":memory:"
 DatabaseError = psycopg.Error
@@ -145,6 +147,13 @@ CREATE TABLE IF NOT EXISTS night_counts (
     PRIMARY KEY (facility_id, night)
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS replies (
+    url TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    fetched_at DOUBLE PRECISION NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (url, body)
+);
 """
 
 
@@ -225,9 +234,12 @@ def ago(interval):
 
 
 class Connection:
-    def __init__(self, raw, schema=None):
+    def __init__(self, raw, schema=None, url=None):
         self.raw = raw
         self.schema = schema
+        self.url = url
+        self.side = None
+        self.kept = {}
         raw.adapters.register_dumper(bool, BoolAsInteger)
         raw.adapters.register_loader("numeric", NumericAsNumber)
 
@@ -265,7 +277,42 @@ class Connection:
         if self.in_transaction:
             self.raw.execute("ROLLBACK")
 
+    def keeper(self):
+        if self.side is None:
+            self.side = psycopg.connect(self.url, autocommit=True)
+            self.side.execute(f"SET search_path = {self.schema}, public")
+        return self.side
+
+    def recall(self, url, body, seconds, now):
+        if not self.schema:
+            found = self.kept.get((url, body or ""))
+        else:
+            found = (
+                self.keeper()
+                .execute("SELECT fetched_at, text FROM replies WHERE url = %s AND body = %s", (url, body or ""))
+                .fetchone()
+            )
+        return found[1] if found and now - found[0] < seconds else None
+
+    def remember(self, url, body, text, now):
+        if not self.schema:
+            self.kept[(url, body or "")] = (now, text)
+            return
+        self.keeper().execute(
+            "INSERT INTO replies (url, body, fetched_at, text) VALUES (%s, %s, %s, %s)"
+            " ON CONFLICT (url, body) DO UPDATE SET fetched_at = excluded.fetched_at, text = excluded.text",
+            (url, body or "", now, text),
+        )
+
+    def forget(self, url, body):
+        if not self.schema:
+            self.kept.pop((url, body or ""), None)
+            return
+        self.keeper().execute("DELETE FROM replies WHERE url = %s AND body = %s", (url, body or ""))
+
     def close(self):
+        if self.side is not None:
+            self.side.close()
         self.raw.close()
 
 
@@ -294,7 +341,7 @@ def scratch_schema(raw, path):
 
 
 def create_tables(raw, temporary=False):
-    if raw.execute("SELECT to_regclass('meta')").fetchone()[0]:
+    if raw.execute("SELECT to_regclass('replies')").fetchone()[0]:
         return
     with raw.transaction():
         raw.execute(SCHEMA.replace("CREATE TABLE", "CREATE TEMP TABLE") if temporary else SCHEMA)
@@ -306,16 +353,18 @@ def create_tables(raw, temporary=False):
 def connect(path=None):
     schema = None
     if path is None:
-        raw = psycopg.connect(pg.database_url(), autocommit=True)
+        url = pg.database_url()
+        raw = psycopg.connect(url, autocommit=True)
         schema = SCHEMA_NAME
         raw.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     else:
-        raw = psycopg.connect(scratch_url(), autocommit=True)
+        url = scratch_url()
+        raw = psycopg.connect(url, autocommit=True)
         if str(path) != MEMORY:
             schema = scratch_schema(raw, path)
     raw.execute(f"SET search_path = {schema or 'pg_temp'}, public")
     create_tables(raw, temporary=schema is None)
-    return Connection(raw, schema)
+    return Connection(raw, schema, url)
 
 
 def is_cabin(night):
@@ -425,6 +474,7 @@ def apply_snapshot(conn, facility_id, nights, seen_at, last_checked_at=None):
 def prune_past(conn, today):
     n = conn.execute("DELETE FROM availability WHERE night < ?", (today,)).rowcount
     conn.execute("DELETE FROM night_counts WHERE night < ?", (today,))
+    conn.execute("DELETE FROM replies WHERE fetched_at < ?", (time.time() - REPLIES_KEPT_SECONDS,))
     return n
 
 

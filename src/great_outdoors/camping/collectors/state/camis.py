@@ -1,13 +1,12 @@
 import calendar
 import json
 import re
-import time
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from great_outdoors.camping import states
 from great_outdoors.core.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.core.fetch import SHARED_BACKEND_DELAY, Blocked, fetch, paused_until
+from great_outdoors.core.fetch import SHARED_BACKEND_DELAY, Blocked, fetch, paused_until, reuse
 from great_outdoors.core.names import clean_name, sleeps_overnight
 
 API = "camis"
@@ -20,7 +19,6 @@ BOOKING_CATEGORIES = (0, 1, 2)
 STATUS = {0: "available", 7: "available", 1: "reserved", 8: "reserved", 2: "closed", 4: "closed", 3: "walk_up"}
 WRONG_CATEGORY = (5, 6)
 REUSE_SECONDS = 3600
-_recent = {}
 
 
 def provider_id(code):
@@ -117,13 +115,8 @@ def merge(found, reply, start):
 
 
 def recent(conn, pid, url, fetcher, now=None):
-    now = time.time() if now is None else now
-    if url in _recent and now - _recent[url][0] < REUSE_SECONDS:
-        return _recent[url][1], _recent[url][2], False
-    text = fetcher(conn, pid, url, None)
-    data = json.loads(text)
-    _recent[url] = (now, text, data)
-    return text, data, True
+    text, asked = reuse(conn, pid, url, None, fetcher, REUSE_SECONDS, now)
+    return text, json.loads(text), asked
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
@@ -149,9 +142,11 @@ def read_month(conn, provider, facility, month, today, fetcher):
             if map_id in seen:
                 continue
             seen.add(map_id)
-            texts.append(fetcher(conn, pid, availability_url(base, map_id, booking_category, start, end), None))
-            requests += 1
-            reply = json.loads(texts[-1])
+            text, reply, asked = recent(
+                conn, pid, availability_url(base, map_id, booking_category, start, end), fetcher
+            )
+            texts.append(text)
+            requests += int(asked)
             merge(found, reply, start)
             maps += [int(m) for m in reply.get("mapLinkAvailabilities") or {}]
     nights = []

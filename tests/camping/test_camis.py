@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from datetime import date
 from urllib.parse import parse_qs, urlparse
@@ -7,11 +8,6 @@ from great_outdoors.camping.collectors.state import camis
 from great_outdoors.core.db import upsert_facility, upsert_provider
 from great_outdoors.core.names import sleeps_overnight
 from tests.helpers import TODAY, setup_db
-
-
-def _now(url):
-    return camis._recent[url][0]
-
 
 CATEGORIES = [
     {"resourceCategoryId": 1, "localizedValues": [{"name": "Campsite"}]},
@@ -63,9 +59,6 @@ def replies(categories, resources, grids):
 
 
 class CamisTests(unittest.TestCase):
-    def setUp(self):
-        camis._recent.clear()
-
     def test_categories_that_no_longer_name_anywhere_to_sleep_are_a_layout_change(self):
         conn = setup_db()
         provider, facility = washington(conn)
@@ -103,7 +96,8 @@ class CamisTests(unittest.TestCase):
         self.assertEqual((requests, asked.count("/api/resourcecategory")), (1, 1))
         self.assertIn("Campsite", raw)
         url = "https://wa.test/api/resourcecategory"
-        self.assertTrue(camis.recent(None, "camis:WA", url, fetcher, now=_now(url) + 3601)[2])
+        self.assertFalse(camis.recent(conn, "camis:WA", url, fetcher)[2])
+        self.assertTrue(camis.recent(conn, "camis:WA", url, fetcher, now=time.time() + 3601)[2])
 
     def test_overnight_categories_are_kept_and_day_use_and_marinas_dropped(self):
         kept = [

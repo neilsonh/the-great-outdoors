@@ -1,9 +1,11 @@
 import json
+import os
+import tempfile
 import unittest
 from datetime import date
 
 from great_outdoors.camping.collectors.state import brandt
-from great_outdoors.core.db import upsert_facility, upsert_provider
+from great_outdoors.core.db import connect, upsert_facility, upsert_provider
 from tests.helpers import setup_db
 
 
@@ -48,9 +50,6 @@ def custer(conn):
 
 
 class BrandtTests(unittest.TestCase):
-    def setUp(self):
-        brandt._recent.clear()
-
     def test_search_reads_attributes_in_any_order_and_quoting(self):
         page = (
             '<div title="O\'Leary Lake" class="facilitycard" data-facility-id="13"></div>'
@@ -70,6 +69,24 @@ class BrandtTests(unittest.TestCase):
             brandt.read_month(conn, provider, facility, "2026-12", date(2026, 12, 28), fetcher)
         nights, _, _, requests = brandt.read_month(conn, provider, facility, "2026-12", date(2026, 12, 28), fetcher)
         self.assertEqual((nights, requests), ([], 1))
+
+    def test_replies_outlive_a_run_that_was_cut_short(self):
+        path = os.path.join(tempfile.mkdtemp(), "c.db")
+        first = setup_db(path)
+        provider, facility = custer(first)
+        first.commit()
+        asked = []
+
+        def fetcher(c, pid, url, body):
+            asked.append(url)
+            return details(site(1, "Cabin")) if body is None else unit_reply(1)
+
+        brandt.read_month(first, provider, facility, "2026-12", date(2026, 12, 28), fetcher)
+        first.rollback()
+        first.close()
+        later = connect(path)
+        _, _, _, requests = brandt.read_month(later, provider, facility, "2027-01", date(2026, 12, 28), fetcher)
+        self.assertEqual((len(asked) > 0, requests), (True, 0))
 
     def test_dates_that_are_not_iso_days_are_refused(self):
         reply = {"UnavailableDates": ["12/29/2026"], "MaxArrivalDate": "2027-12-31T00:00:00"}
