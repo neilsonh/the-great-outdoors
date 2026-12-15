@@ -85,4 +85,8 @@ def cli(args, log=print):
             from great_outdoors import osm
 
             log(f"osm: {osm.load(conn, log, args.extract or osm.EXTRACT)} rows")
+        elif args.source == "openbeta":
+            from great_outdoors import openbeta
+
+            log(f"openbeta: {openbeta.load(conn, log, args.extract or openbeta.EXPORT)} rows")
     return 0

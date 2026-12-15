@@ -94,6 +94,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors load mvum`: USFS Motor Vehicle Use Map roads and trails into `src_mvum`, from `RAW_DIR/mvum/S_USA.Road_MVUM.zip` and `S_USA.Trail_MVUM.zip` ([USFS EDW](https://data.fs.usda.gov/geodata/edw/datasets.php))
 - `great-outdoors load padus`: PAD-US public land into `src_padus`, from `RAW_DIR/padus/PADUS4_1Geodatabase.zip` ([USGS](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-download))
 - `great-outdoors load osm`: OpenStreetMap trails, routes and outdoor places into `src_osm`, from a [Geofabrik](https://download.geofabrik.de/north-america.html) file in `RAW_DIR/osm` (`--extract`, default `us-latest.osm.pbf`), filtered to outdoor tags by `src/great_outdoors/layers/osm.lua`. OpenStreetMap data is © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright).
+- `great-outdoors load openbeta`: US climbing routes and grades into `src_openbeta.climbs`, from `RAW_DIR/openbeta/openbeta-climbs.parquet`, OpenBeta's weekly export ([releases](https://github.com/OpenBeta/parquet-exporter/releases)). OpenBeta data is public domain (CC0).
 
 The database only listens on `127.0.0.1`. Tests run against a real PostGIS: with the container up they use an `outdoors_test` database, and CI starts its own.
 
