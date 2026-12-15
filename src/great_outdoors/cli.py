@@ -53,6 +53,7 @@ def main(argv=None):
     mp.add_argument("--seconds", type=int, default=3300)
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
     rf.add_argument("what", choices=["all", *ACTIVITIES])
+    sub.add_parser("conditions", help="read current wildfire perimeters and avalanche forecasts")
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
@@ -78,6 +79,11 @@ def main(argv=None):
             pg.migrate(conn)
             for activity in chosen:
                 log(f"refine {activity}: {activities.refine(activity, conn, log)}")
+        return 0
+    if args.cmd == "conditions":
+        from great_outdoors.layers import conditions
+
+        conditions.run(log)
         return 0
     if args.cmd == "snotel":
         from great_outdoors.layers import snotel

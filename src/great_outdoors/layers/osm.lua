@@ -41,6 +41,13 @@ local places = osm2pgsql.define_table({
 local FOOTWAY_IN_TOWN = { sidewalk = true, crossing = true, access_aisle = true, traffic_island = true }
 local CLOSED = { no = true, private = true }
 
+local function has_sport(t, sport)
+    for value in string.gmatch(t.sport or '', '[^;]+') do
+        if value:match('^%s*(.-)%s*$') == sport then return true end
+    end
+    return false
+end
+
 local function place_kind(t)
     if t.highway == 'trailhead' then return 'trailhead' end
     if t.natural == 'hot_spring' then return 'hot_spring' end
@@ -51,6 +58,11 @@ local function place_kind(t)
         return 'climbing'
     end
     if t.tourism == 'camp_site' then return 'camp_site' end
+    if t.cycling == 'pump_track' then return 'pump_track' end
+    if t.highway == nil and t.route == nil then
+        if t.leisure == 'bikepark' or has_sport(t, 'mtb') then return 'bike_park' end
+        if has_sport(t, 'bmx') then return 'bmx_track' end
+    end
     return nil
 end
 

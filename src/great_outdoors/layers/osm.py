@@ -18,6 +18,9 @@ FILTER = [
     "nwr/sport=climbing",
     "nwr/climbing",
     "nwr/tourism=camp_site",
+    "nwr/sport=mtb,bmx",
+    "nwr/cycling=pump_track",
+    "nwr/leisure=bikepark",
 ]
 
 
