@@ -21,6 +21,9 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | Climbing route | `RT` |
 | Hot spring | `HS` |
 | Hot spring pool | `HP` |
+| Ski area | `SK` |
+| Ski run | `SR` |
+| Ski lift | `SL` |
 
 ## Tables
 
@@ -34,14 +37,15 @@ An ID is a two-letter kind and a number, like `CR-0000318`. The kind is what the
 | `possible_matches` | Pairs that might be the same thing but were not sure enough to join |
 | `builds`, `thing_changes` | Each rebuild, and what it added, renamed, retired or brought back |
 
-Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`).
+Each kind has a view with typed columns over `things` (`climbing_routes`, `crags`, `climbing_areas`, `hot_springs`, `hot_spring_pools`, `ski_areas`, `ski_runs`, `ski_lifts`).
 
 ## Rules
 
 - **Sources are ranked per field.** A dedicated source beats OpenStreetMap on its speciality (grades, temperatures, bookings); OpenStreetMap is often best for where something is.
 - **Matching is strict.** Records join on a shared ID, or on a close distance with a near-identical name. Anything less is left as its own thing and written to `possible_matches`. Two entries are easy to join later; a wrong join corrupts both.
 - **Names are compared without articles, apostrophes or spacing**, so "Bookend, The" equals "The Book End", by trigram similarity (`name_likeness`).
-- **Nothing is deleted.** A thing whose source records all disappear is marked `gone` and keeps its ID; one replaced by another points at it with `replaced_by`.
+- **Nothing is deleted.** A thing whose source records all disappear is marked `gone` and keeps its ID; one its source says has shut is `closed`; one replaced by another points at it with `replaced_by`.
+- **Builds take turns.** Each build is one transaction holding a database lock, so two builds never hand out IDs at once.
 - **The crosswalk is read first on every rebuild**, which is what keeps IDs permanent.
 
 ## Climbing
@@ -61,6 +65,13 @@ OpenBeta's export flattens its area tree to three levels, so some OpenStreetMap 
 - Every NOAA spring is a hot spring, with NOAA's name and temperature.
 - An OpenStreetMap spring within 1 km of a NOAA spring belongs to it. When it is the only one there, it is the same spring: it gives the location, access, fee and website, and its name is kept as an alternate. When there are several, each is a pool under the spring, and the spring keeps NOAA's location.
 - An OpenStreetMap spring with no NOAA spring within 1 km is a hot spring of its own.
+
+## Skiing
+
+`great-outdoors refine skiing` builds ski areas, runs and lifts.
+
+- OpenSkiMap is the base. Its runs and lifts sit under their ski area, with their length measured from the line. Abandoned and disused ones are `closed`.
+- An OpenStreetMap ski area joins the OpenSkiMap area within 500 m whatever its name, or one within 3 km with a name likeness of 0.75 or more, and its name is kept as an alternate. Tubing, sledding and snow-play areas are left out. The rest become ski areas of their own.
 
 ## Adding to it
 

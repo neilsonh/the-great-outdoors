@@ -42,6 +42,7 @@ def register_kind(conn, kind, prefix, label, activities=()):
 
 
 def start_build(conn, name):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('things'))")
     return conn.execute("INSERT INTO builds (name) VALUES (%s) RETURNING id", (name,)).fetchone()[0]
 
 

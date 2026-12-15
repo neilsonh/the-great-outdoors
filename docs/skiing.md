@@ -10,3 +10,5 @@ US ski areas with their runs and lifts, including closed and abandoned ones.
 OpenSkiMap builds its ski areas from OpenStreetMap and [Skimap.org](https://skimap.org), and ties each run and lift to its area. `great-outdoors load openskimap` loads its three files (`ski_areas`, `runs` and `lifts` GeoJSON from `https://tiles.openskimap.org/geojson/`, saved in `RAW_DIR/openskimap`) into `src_openskimap`, keeping US features only. OpenSkiMap asks that downloads be rare: once a month is plenty.
 
 Snow depth from the SNOTEL stations is a [shared layer](shared-layers.md).
+
+The two are merged into one record per ski area, run and lift with a permanent ID ([data model](data-model.md)); the clean lists are the `ski_areas`, `ski_runs` and `ski_lifts` views.

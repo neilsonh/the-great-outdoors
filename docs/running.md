@@ -44,6 +44,7 @@ Map layers are loaded as published, one schema per source, and each load is logg
 - `great-outdoors climbs`: fills what OpenBeta lacks (length, pitches, GPS, stars, votes) from Mountain Project route pages, one page a minute as its robots.txt asks, routes near campgrounds first. OpenBeta climb IDs are UUIDv5 of Mountain Project route IDs, so the two match exactly. The `climbs` view joins them.
 - `great-outdoors refine climbing`: rebuilds the clean climbing areas, crags and routes with their permanent IDs ([data model](data-model.md))
 - `great-outdoors refine hotsprings`: rebuilds the clean hot springs and their pools
+- `great-outdoors refine skiing`: rebuilds the clean ski areas, runs and lifts
 - `great-outdoors load openskimap`: US ski areas, runs and lifts into `src_openskimap`, from OpenSkiMap's GeoJSON in `RAW_DIR/openskimap` ([skiing](skiing.md))
 - `great-outdoors load hotsprings`: NOAA's thermal springs into `src_hotsprings`, from `RAW_DIR/hotsprings/pangaea-981233.tab` ([hot springs](hot-springs.md))
 

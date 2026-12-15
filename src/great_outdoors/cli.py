@@ -51,7 +51,7 @@ def main(argv=None):
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
-    rf.add_argument("what", choices=["climbing", "hotsprings"])
+    rf.add_argument("what", choices=["climbing", "hotsprings", "skiing"])
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
