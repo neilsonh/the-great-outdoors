@@ -65,3 +65,22 @@ class SnotelTests(unittest.TestCase):
         url = snotel.data_url(["651:OR:SNTL"], date(2026, 1, 1), date(2026, 12, 15))
         self.assertIn("elements=SNWD%2CWTEQ%2CPREC%2CTAVG%2CTMAX%2CTMIN", url)
         self.assertIn("beginDate=2026-01-01", url)
+
+    def test_a_server_error_is_tried_once_more(self):
+        calls = []
+
+        def flaky(sqlite, source, url, delay):
+            calls.append(delay)
+            if len(calls) == 1:
+                raise IOError("snotel: HTTP 500 on x")
+            return "[]"
+
+        self.assertEqual(snotel.read(None, "x", flaky), "[]")
+        self.assertEqual(calls, [snotel.DELAY, snotel.RETRY_DELAY])
+
+    def test_other_errors_are_not_retried(self):
+        def missing(sqlite, source, url, delay):
+            raise IOError("snotel: HTTP 404 on x")
+
+        with self.assertRaises(IOError):
+            snotel.read(None, "x", missing)

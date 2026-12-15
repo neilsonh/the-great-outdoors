@@ -14,7 +14,18 @@ BATCH = 50
 RECENT_DAYS = 30
 STATION_REFRESH_DAYS = 7
 DELAY = (3.0, 6.0)
+RETRY_DELAY = (30.0, 45.0)
+SERVER_ERROR = "HTTP 5"
 STATION_COLUMNS = ("triplet", "name", "state", "county", "huc", "elevation_ft", "lat", "lon", "begin_date", "end_date")
+
+
+def read(sqlite, url, fetcher=fetch):
+    try:
+        return fetcher(sqlite, SOURCE, url, delay=DELAY)
+    except IOError as e:
+        if SERVER_ERROR not in str(e):
+            raise
+        return fetcher(sqlite, SOURCE, url, delay=RETRY_DELAY)
 
 
 def day_of(stamp):
@@ -111,7 +122,7 @@ def refresh_stations(conn, sqlite):
     ).fetchone()[0]
     if not due:
         return 0
-    rows = parse_stations(fetch(sqlite, SOURCE, stations_url(), delay=DELAY))
+    rows = parse_stations(read(sqlite, stations_url()))
     if not rows:
         raise IOError(f"{SOURCE}: layout changed: no SNOTEL stations listed")
     columns = ", ".join(STATION_COLUMNS)
@@ -132,7 +143,7 @@ def read_recent(conn, sqlite, today):
     triplets = [r[0] for r in conn.execute("SELECT triplet FROM src_snotel.stations ORDER BY triplet")]
     count = 0
     for group in batches(triplets):
-        text = fetch(sqlite, SOURCE, data_url(group, today - timedelta(days=RECENT_DAYS), today), delay=DELAY)
+        text = read(sqlite, data_url(group, today - timedelta(days=RECENT_DAYS), today))
         count += save_readings(conn, parse_data(text))
         conn.commit()
     conn.execute("INSERT INTO src_snotel.recent_reads (day) VALUES (%s) ON CONFLICT DO NOTHING", (today,))
@@ -150,7 +161,7 @@ def backfill_step(conn, sqlite, today):
     if not group:
         return None
     end = min(date(year, 12, 31), today)
-    count = save_readings(conn, parse_data(fetch(sqlite, SOURCE, data_url(group, date(year, 1, 1), end), delay=DELAY)))
+    count = save_readings(conn, parse_data(read(sqlite, data_url(group, date(year, 1, 1), end))))
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO src_snotel.years_read (triplet, year) VALUES (%s, %s) ON CONFLICT DO NOTHING",
