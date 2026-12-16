@@ -39,11 +39,11 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(transport.request("https://x.test", browser=True), (200, REAL))
         self.assertEqual(b.calls, [{"timeout": 60_000, "network_idle": False}])
 
-    def test_cloudflare_page_is_retried_with_the_solver(self):
+    def test_a_cloudflare_challenge_is_a_block_and_is_never_solved(self):
         b = FakeBrowser([CHALLENGE, REAL])
         self.use(b)
-        self.assertEqual(transport.request("https://x.test", browser=True, timeout=30), (200, REAL))
-        self.assertEqual(b.calls[1], {"solve_cloudflare": True, "timeout": 60_000, "network_idle": False})
+        self.assertEqual(transport.request("https://x.test", browser=True, timeout=30), (403, CHALLENGE))
+        self.assertEqual(len(b.calls), 1)
 
     def test_plain_get_and_post(self):
         sent = []
