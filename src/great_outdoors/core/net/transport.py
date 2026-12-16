@@ -65,9 +65,6 @@ def _forget(session):
     _local.browser = None
 
 
-CHALLENGED = 403
-
-
 def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=False, profile="default"):
     if browser and body is not None:
         raise ValueError("browser mode is GET only")
@@ -78,7 +75,9 @@ def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=F
                 fetch_kw["extra_headers"] = headers
             page = _browser_session(timeout, profile).fetch(url, **fetch_kw)
             if cloudflare_challenge(page.body[:20000].decode("utf-8", "replace")):
-                return CHALLENGED, page.body
+                page = _browser_session(timeout, profile).fetch(
+                    url, **{**fetch_kw, "solve_cloudflare": True, "timeout": max(timeout, 60) * 1000}
+                )
         elif body is None:
             page = _plain_session(timeout).get(url, headers=headers or {}, timeout=timeout)
         else:
