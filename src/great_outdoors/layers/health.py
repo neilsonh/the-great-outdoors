@@ -7,7 +7,7 @@ from great_outdoors.layers import avalanche, snotel, wildfire
 GROUP = "Map layers"
 LIVE_MINUTES = 5
 FEEDS = {
-    snotel.SOURCE: ("Snow stations (SNOTEL)", "USDA NRCS", 1, 6),
+    snotel.SOURCE: ("Snow stations (SNOTEL)", "USDA NRCS", 24, 30),
     wildfire.SOURCE: ("Wildfire perimeters", "NIFC", 6, 13),
     avalanche.SOURCE: ("Avalanche forecasts", "avalanche.org", 6, 13),
 }
