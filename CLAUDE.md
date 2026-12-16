@@ -49,6 +49,7 @@ Every activity folder has the same shape:
 - Every thing has one point.
 - No comments or docstrings; names and tests explain the code.
 - No README except the root one, and no status or progress notes anywhere in the repo.
+- Never add comments, notes, explanations or new rules to any file (README, CLAUDE.md, docs, code) unless the user approved the exact wording. Propose it in chat and wait for a yes.
 - Python runs in `.venv`. Collectors run on the Mac mini only; CI runs tests and lint with no network.
 - Be polite to every site: keep the pacing in `core/fetch.py`
 
