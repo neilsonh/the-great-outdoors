@@ -7,4 +7,6 @@ name = "New York State Parks"
 platform = "reserveamerica"
 site = "https://newyorkstateparks.reserveamerica.com"
 slug = "NewYork"
-quirks = []
+quirks = [
+  "Many listings rent only party pavilions and tent shelters; a park whose every site type is day-use is switched off when it is first read.",
+]

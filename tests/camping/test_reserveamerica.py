@@ -46,6 +46,27 @@ class ReserveAmericaTests(unittest.TestCase):
         with self.assertRaisesRegex(IOError, "layout changed: no #day01date"):
             ra.parse_calendar("<html><body>Service unavailable</body></html>", date(2026, 12, 8))
 
+    def test_a_park_of_pavilions_only_is_day_use_and_switched_off(self):
+        types = "".join(
+            f"<div class='site_type_item_redesigned'><a href='/campsiteFilterAction.do?sitefilter={t}&startIdx=0'>{t} (0)</a></div>"
+            for t in ("Pavilion", "Tent Shelter")
+        )
+        with self.assertRaises(ra.DayUseOnly):
+            ra.parse_calendar(f"<html><body>{types}</body></html>", date(2026, 12, 8))
+        conn = setup_db()
+        upsert_provider(conn, "reserveamerica:NY", "New York", "reserveamerica", "https://ny.test")
+        fid = upsert_facility(conn, "reserveamerica:NY", "6585", "campground", "calendar", "Seneca Lake State Park")
+        provider = conn.execute("SELECT * FROM providers WHERE id='reserveamerica:NY'").fetchone()
+        facility = {"id": fid, "ext_id": "6585"}
+        nights, _ = ra.fetch_month(conn, provider, facility, "2027-02", TODAY, lambda *a, **k: types)
+        self.assertEqual(nights, [])
+        self.assertEqual(conn.execute("SELECT tier FROM facilities WHERE id = ?", (fid,)).fetchone()[0], "off")
+
+    def test_a_park_with_camping_but_no_calendar_is_still_a_layout_change(self):
+        types = "<div class='site_type_item_redesigned'><a href='/x.do?sitefilter=Lean-to&startIdx=0'>Lean-to</a></div>"
+        with self.assertRaisesRegex(IOError, "layout changed"):
+            ra.parse_calendar(types, date(2026, 12, 8))
+
     def test_a_park_with_no_matching_sites_is_empty(self):
         page = "<span id='resulttotal_dr_top'>0</span><div>No sites found</div>"
         self.assertEqual(ra.parse_calendar(page, date(2026, 12, 8)), [])

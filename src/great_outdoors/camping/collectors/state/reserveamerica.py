@@ -30,6 +30,10 @@ STATUS = {
     "c": "closed",
     "p": "closed",
 }
+DAY_USE = re.compile(
+    r"pavilion|picnic|party tent|tent shelter|day use|boat slip|marina|dock|mooring|parking|golf|banquet|hall|room",
+    re.I,
+)
 DAYS = 14
 PAGE = 25
 EDGE_DAYS = 150
@@ -86,8 +90,20 @@ def status_letter(cell, unit):
     return rest[0]
 
 
+class DayUseOnly(Exception):
+    pass
+
+
+def site_types(doc):
+    found = (a.attrib.get("href", "") for a in doc.css(".site_type_item_redesigned a[href*='sitefilter=']"))
+    return [re.search(r"sitefilter=([^&]*)", href).group(1) for href in found]
+
+
 def parse_calendar(page, start):
     doc = Selector(page)
+    types = site_types(doc)
+    if types and all(DAY_USE.search(t) for t in types):
+        raise DayUseOnly(", ".join(sorted(set(types))))
     first = doc.css("#day01date::text").get()
     if first is None:
         if (doc.css("#resulttotal_dr_top::text").get() or "").strip() == "0":
@@ -143,6 +159,9 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
             page = fetcher(conn, provider["id"], url, None, browser=True)
             try:
                 found = parse_calendar(page, start)
+            except DayUseOnly:
+                conn.execute("UPDATE facilities SET tier = 'off' WHERE id = ?", (facility["id"],))
+                return [], [page]
             except WrongDates:
                 page = fetcher(conn, provider["id"], url, None, browser=True)
                 found = parse_calendar(page, start)
