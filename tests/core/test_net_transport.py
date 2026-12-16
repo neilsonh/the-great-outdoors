@@ -1,5 +1,6 @@
 import threading
 import unittest
+import unittest.mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from great_outdoors.core.net import transport
@@ -26,6 +27,7 @@ class FakeBrowser:
 class TransportTests(unittest.TestCase):
     def setUp(self):
         self.real = transport._browser_session
+        transport._local.slow_hosts = set()
 
     def tearDown(self):
         transport._browser_session = self.real
@@ -44,6 +46,61 @@ class TransportTests(unittest.TestCase):
         self.use(b)
         self.assertEqual(transport.request("https://x.test", browser=True, timeout=30), (200, REAL))
         self.assertEqual(b.calls[1], {"solve_cloudflare": True, "timeout": 60_000, "network_idle": False})
+
+    def cleared_cookies(self, call):
+        class Context:
+            def __init__(self):
+                self.cleared = []
+
+            def clear_cookies(self, name, domain):
+                self.cleared.append((name, domain))
+
+        class Page:
+            context = Context()
+
+        call["page_setup"](Page)
+        return Page.context.cleared
+
+    def test_a_slow_page_leaves_its_pinned_server_before_the_next_one(self):
+        b = FakeBrowser([REAL, REAL, REAL])
+        self.use(b)
+        with unittest.mock.patch.object(transport.time, "monotonic", side_effect=[0, 31, 40, 41, 50, 51]):
+            for _ in range(3):
+                transport.request("https://parks.test/calendar", browser=True)
+        self.assertNotIn("page_setup", b.calls[0])
+        self.assertEqual(
+            self.cleared_cookies(b.calls[1]),
+            [("AWSALB", "parks.test"), ("AWSALBCORS", "parks.test"), ("JSESSIONID", "parks.test")],
+        )
+        self.assertNotIn("page_setup", b.calls[2])
+
+    def test_a_page_that_never_loads_is_tried_once_more_on_another_server(self):
+        class Hangs(FakeBrowser):
+            def fetch(self, url, **kw):
+                self.calls.append(kw)
+                if len(self.calls) == 1:
+                    raise TimeoutError("Page.goto: Timeout 60000ms exceeded.")
+                return FakePage(REAL)
+
+        b = Hangs([])
+        self.use(b)
+        self.assertEqual(transport.request("https://parks.test/calendar", browser=True), (200, REAL))
+        self.assertNotIn("page_setup", b.calls[0])
+        self.assertEqual(len(self.cleared_cookies(b.calls[1])), 3)
+
+    def test_a_page_that_hangs_on_two_servers_is_a_network_error(self):
+        class Dead(FakeBrowser):
+            def fetch(self, url, **kw):
+                self.calls.append(kw)
+                raise TimeoutError("Page.goto: Timeout 60000ms exceeded.")
+
+        b = Dead([])
+        self.use(b)
+        status, body = transport.request("https://parks.test/calendar", browser=True)
+        self.assertEqual((status, len(b.calls)), (0, 2))
+        self.assertIn(b"Timeout", body)
+        transport.request("https://parks.test/calendar", browser=True)
+        self.assertEqual(len(b.calls), 3)
 
     def test_plain_get_and_post(self):
         sent = []

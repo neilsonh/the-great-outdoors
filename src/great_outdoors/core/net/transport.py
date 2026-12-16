@@ -1,6 +1,7 @@
 import atexit
 import threading
-from urllib.parse import urlencode
+import time
+from urllib.parse import urlencode, urlsplit
 
 from great_outdoors.core import config
 from great_outdoors.core.net.challenge import cloudflare_challenge
@@ -9,6 +10,8 @@ from great_outdoors.core.net.pace import OutOfTime, wait
 _local = threading.local()
 _open = []
 _open_lock = threading.Lock()
+SERVER_PIN_COOKIES = ("AWSALB", "AWSALBCORS", "JSESSIONID")
+SLOW_PAGE_SECONDS = 15
 SUBMIT = """async ([formId, fields]) => {
   const form = document.getElementById(formId);
   if (!form) return [404, "no form #" + formId + " on " + location.href];
@@ -65,6 +68,38 @@ def _forget(session):
     _local.browser = None
 
 
+def _unpin(host):
+    def clear(page):
+        for name in SERVER_PIN_COOKIES:
+            page.context.clear_cookies(name=name, domain=host)
+
+    return clear
+
+
+def _browser_page(url, timeout, profile, fetch_kw):
+    host = urlsplit(url).hostname
+    slow = getattr(_local, "slow_hosts", None)
+    if slow is None:
+        slow = _local.slow_hosts = set()
+    for attempt in (1, 2):
+        kw = {**fetch_kw, "page_setup": _unpin(host)} if host in slow else fetch_kw
+        started = time.monotonic()
+        try:
+            page = _browser_session(timeout, profile).fetch(url, **kw)
+        except (ImportError, TypeError, AttributeError):
+            raise
+        except Exception:
+            first_failure = host not in slow
+            slow.add(host)
+            if attempt == 2 or not first_failure:
+                raise
+            continue
+        slow.discard(host)
+        if time.monotonic() - started > SLOW_PAGE_SECONDS:
+            slow.add(host)
+        return page
+
+
 def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=False, profile="default"):
     if browser and body is not None:
         raise ValueError("browser mode is GET only")
@@ -73,7 +108,7 @@ def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=F
             fetch_kw = {"timeout": timeout * 1000, "network_idle": wait_idle}
             if headers:
                 fetch_kw["extra_headers"] = headers
-            page = _browser_session(timeout, profile).fetch(url, **fetch_kw)
+            page = _browser_page(url, timeout, profile, fetch_kw)
             if cloudflare_challenge(page.body[:20000].decode("utf-8", "replace")):
                 page = _browser_session(timeout, profile).fetch(
                     url, **{**fetch_kw, "solve_cloudflare": True, "timeout": max(timeout, 60) * 1000}

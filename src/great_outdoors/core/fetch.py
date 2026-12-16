@@ -21,6 +21,12 @@ class Blocked(Exception):
     pass
 
 
+class Unreadable(IOError):
+    def __init__(self, message, page):
+        super().__init__(message)
+        self.page = page
+
+
 OutOfTime = net.OutOfTime
 set_deadline = net.set_deadline
 
@@ -104,8 +110,10 @@ def archive(source, name, text):
     folder = DATA / "raw" / source.replace(":", "_") / at.strftime("%Y-%m-%d")
     folder.mkdir(parents=True, exist_ok=True)
     ext = "json" if text.lstrip()[:1] in ("{", "[") else "html"
-    with gzip.open(folder / f"{name}_{at.strftime('%H%M%S')}.{ext}.gz", "wt", encoding="utf-8") as f:
+    path = folder / f"{name}_{at.strftime('%H%M%S')}.{ext}.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as f:
         f.write(text)
+    return path
 
 
 def record_success(conn, source):

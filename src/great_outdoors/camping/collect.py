@@ -33,6 +33,9 @@ from great_outdoors.core.fetch import (
 
 GONE_CODES = ("HTTP 404", "HTTP 410")
 NETWORK_ERROR = re.compile(r"HTTP (0|5\d\d)\b|[Tt]imeout|timed out|[Cc]onnection")
+NO_ANSWER = re.compile(r"HTTP 0\b|[Tt]imeout|timed out")
+UNREADABLE = "layout changed"
+HTTP_CODE = re.compile(r"HTTP (\d+)")
 ERRORS_BEFORE_PAUSE = 3
 ERROR_PAUSE_MINUTES = 15
 DAYS_FAILING_BEFORE_RETIRE = 3
@@ -114,6 +117,7 @@ def run_lanes(conn, lanes, today, fetcher, deadline):
                 error = f"{type(e).__name__}: {e}"
                 lane["counts"]["errors"] += 1
                 give_up_on(conn, facility, task, pid, error)
+                report_failure(pid, facility, task["month"], error)
             if error:
                 lane["note"] = error[:300]
             network_errors_in_row = network_errors_in_row + 1 if error and is_network(error) else 0
@@ -142,6 +146,27 @@ def give_up_on(conn, facility, task, pid, error):
         conn.commit()
     except DatabaseError:
         conn.rollback()
+
+
+def failure_kind(error):
+    if NO_ANSWER.search(error):
+        return "no answer"
+    if UNREADABLE in error:
+        return "unreadable page"
+    code = HTTP_CODE.search(error)
+    return f"HTTP {code.group(1)}" if code else "error"
+
+
+def report_failure(provider_id, facility, month, error, page=None):
+    park = f"{facility['ext_id']} ({facility['name']})" if facility else "unknown park"
+    line = f"[{now()}] FAILED {provider_id} park {park} month {month}: {failure_kind(error)}: {error[:300]}"
+    if page:
+        try:
+            saved = archive(provider_id, f"failed_{facility['ext_id'] if facility else 'unknown'}_{month}", page)
+            line += f" | page saved: {saved}"
+        except OSError as e:
+            line += f" | page not saved: {e}"
+    print(line, flush=True)
 
 
 def is_network(error):
@@ -177,6 +202,7 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
         record_error(conn, facility, error, at)
         mark_fetched(conn, facility["id"], month, "retry", at, task["last_hash"], facility["provider_id"])
         conn.commit()
+        report_failure(facility["provider_id"], facility, month, error, getattr(e, "page", None))
         return error
     watched = is_watched(conn, facility["id"])
     site = for_provider(provider["id"])
@@ -269,7 +295,8 @@ def record_error(conn, facility, error, at):
     code = next((c for c in GONE_CODES if c in error), None)
     previous = facility["last_error"] or ""
     since = facility["failing_since"] or at
-    retire = (code and code in previous) or failing_alone(conn, facility, since, at)
+    ours = NO_ANSWER.search(error) or UNREADABLE in error
+    retire = (code and code in previous) or (not ours and failing_alone(conn, facility, since, at))
     conn.execute(
         "UPDATE facilities SET active=?, last_error=?, failing_since=? WHERE id=?",
         (0 if retire else 1, error[:300], since, facility["id"]),

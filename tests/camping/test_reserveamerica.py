@@ -46,6 +46,12 @@ class ReserveAmericaTests(unittest.TestCase):
         with self.assertRaisesRegex(IOError, "layout changed: no #day01date"):
             ra.parse_calendar("<html><body>Service unavailable</body></html>", date(2026, 12, 8))
 
+    def test_a_page_without_the_calendar_keeps_the_page_for_the_failure_log(self):
+        page = "<html><body>Service unavailable</body></html>"
+        with self.assertRaises(IOError) as raised:
+            ra.parse_calendar(page, date(2026, 12, 8))
+        self.assertEqual(raised.exception.page, page)
+
     def test_a_park_of_pavilions_only_is_day_use_and_switched_off(self):
         types = "".join(
             f"<div class='site_type_item_redesigned'><a href='/campsiteFilterAction.do?sitefilter={t}&startIdx=0'>{t} (0)</a></div>"

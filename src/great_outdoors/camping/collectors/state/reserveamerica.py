@@ -7,7 +7,7 @@ from scrapling.parser import Selector
 
 from great_outdoors.camping import states
 from great_outdoors.core.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, fetch, paused_until
+from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, Unreadable, fetch, paused_until
 from great_outdoors.core.names import clean_name
 
 API = "reserveamerica"
@@ -108,7 +108,7 @@ def parse_calendar(page, start):
     if first is None:
         if (doc.css("#resulttotal_dr_top::text").get() or "").strip() == "0":
             return []
-        raise IOError(f"{API}: layout changed: no #day01date calendar header from {start.isoformat()}")
+        raise Unreadable(f"{API}: layout changed: no #day01date calendar header from {start.isoformat()}", page)
     if int(first) != start.day:
         raise WrongDates(f"calendar starts on day {first}, asked for {start.isoformat()}")
     legend = {

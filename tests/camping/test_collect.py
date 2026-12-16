@@ -1,3 +1,6 @@
+import contextlib
+import gzip
+import io
 import json
 import os
 import tempfile
@@ -147,6 +150,50 @@ class CollectStepTests(unittest.TestCase):
         self.healthy_neighbour_read_at(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         self.run_step(self.server_error)
         self.assertEqual(self.active(), 0)
+
+    def test_days_of_pages_that_never_loaded_retire_nothing(self):
+        def hangs(*a):
+            raise IOError("recgov: HTTP 0 on x: Page.goto: Timeout 60000ms exceeded.")
+
+        self.fail_since(4)
+        self.healthy_neighbour_read_at(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.run_step(hangs)
+        self.assertEqual(self.active(), 1)
+
+    def test_days_of_pages_we_could_not_read_retire_nothing(self):
+        def strange(*a):
+            raise fetch.Unreadable("recgov: layout changed: no calendar", "<html>please wait</html>")
+
+        self.fail_since(4)
+        self.healthy_neighbour_read_at(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.run_step(strange)
+        self.assertEqual(self.active(), 1)
+
+    def failure_line(self, fetcher):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.run_step(fetcher)
+        return out.getvalue().strip()
+
+    def test_a_failure_is_logged_with_its_park_month_and_kind(self):
+        def hangs(*a):
+            raise IOError("recgov: HTTP 0 on x: Page.goto: Timeout 60000ms exceeded.")
+
+        line = self.failure_line(hangs)
+        self.assertIn("FAILED recgov park 232445 (Watchman) month 2027-01: no answer: ", line)
+        self.assertNotIn("page saved", line)
+        self.assertIn(": HTTP 500: ", self.failure_line(self.server_error))
+
+    def test_a_page_we_could_not_read_is_kept_beside_its_log_line(self):
+        def strange(*a):
+            raise fetch.Unreadable("recgov: layout changed: no calendar", "<html>please wait</html>")
+
+        line = self.failure_line(strange)
+        self.assertIn(": unreadable page: ", line)
+        saved = Path(line.split(" | page saved: ")[1])
+        self.assertTrue(saved.name.startswith("failed_232445_2027-01_"))
+        with gzip.open(saved, "rt", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "<html>please wait</html>")
 
     def test_a_whole_site_down_for_days_retires_nothing(self):
         started = self.fail_since(4)
