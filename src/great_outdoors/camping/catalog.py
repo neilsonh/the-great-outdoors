@@ -51,6 +51,43 @@ def write(conn, folder):
     return written
 
 
+REPO = Path(__file__).resolve().parents[3]
+PERMITS_PAGE = REPO / "docs" / "permits.md"
+PERMIT_NAME = r"\mpermits?\M"
+
+
+def permit_rows(conn):
+    return conn.execute(
+        "SELECT f.provider_id = 'recgov' AS federal, f.state, p.name AS park, f.name, f.url"
+        " FROM facilities f LEFT JOIN places p ON p.id = f.place_id"
+        " WHERE f.active = 1 AND (f.kind = 'permit' OR (f.provider_id != 'recgov' AND f.name ~* ?))"
+        " ORDER BY f.state NULLS LAST, p.name NULLS FIRST, f.name",
+        (PERMIT_NAME,),
+    ).fetchall()
+
+
+def permit_link(row):
+    return f"[{row['name']}]({row['url']})" if row["url"] else row["name"]
+
+
+def permits_page(rows):
+    federal = [r for r in rows if r["federal"]]
+    state = [r for r in rows if not r["federal"]]
+    lines = ["# Permits", "", "## Federal permits", "", "| State | Permit |", "|---|---|"]
+    lines += [f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {permit_link(r)} |" for r in federal]
+    lines += ["", "## State permits", "", "| State | Park | Permit |", "|---|---|---|"]
+    lines += [
+        f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {r['park'] or ''} | {permit_link(r)} |" for r in state
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def write_permits_page(conn, path=PERMITS_PAGE):
+    rows = permit_rows(conn)
+    Path(path).write_text(permits_page(rows))
+    return len(rows)
+
+
 PLATFORM_NAMES = {
     "aspira": "Aspira",
     "baxter": "Own site",
@@ -64,7 +101,6 @@ PLATFORM_NAMES = {
     "southcarolina": "Own site",
     "usedirect": "UseDirect",
 }
-REPO = Path(__file__).resolve().parents[3]
 CAMPING_PAGE = REPO / "docs" / "camping.md"
 TABLE_START = "| State | Booking site | Platform | Script |"
 TABLE_END = "\n\n## "

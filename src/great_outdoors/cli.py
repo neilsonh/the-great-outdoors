@@ -152,6 +152,7 @@ def dispatch(args):
 
         log(f"parks pages: {catalog.write(conn, args.out)}")
         catalog.write_camping_page()
+        log(f"permits page: {catalog.write_permits_page(conn)}")
         return 0
     if args.cmd == "map":
         from great_outdoors.camping import atlas

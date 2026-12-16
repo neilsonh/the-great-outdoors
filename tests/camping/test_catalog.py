@@ -45,5 +45,33 @@ class ParkPageTests(unittest.TestCase):
         self.assertNotIn("Watchman", utah)
 
 
+class PermitPageTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = connect(":memory:")
+        upsert_provider(self.conn, "recgov", "Recreation.gov", "recgov")
+        upsert_facility(self.conn, "recgov", "1", "permit", "permit", "Mount Whitney", state="CA", url="r1")
+        upsert_facility(self.conn, "recgov", "2", "permit", "permit", "Desolation Gray Canyons", state="UT", url="r2")
+        upsert_facility(self.conn, "recgov", "3", "permit", "permit", "Retired Permit", state="UT", url="r3")
+        self.conn.execute("UPDATE facilities SET active = 0 WHERE ext_id = '3'")
+        upsert_facility(self.conn, "recgov", "9", "campground", "camp", "Watchman", state="UT", url="r9")
+        upsert_provider(self.conn, "usedirect:AlaskaStateParks", "Alaska", "usedirect", None, "https://ak.test")
+        place = upsert_place(self.conn, "usedirect:AlaskaStateParks", "50", "Wood-Tikchik State Park", "AK")
+        for ext, name in (("102", "Chikuminuk Camping Permit"), ("26", "Public Use Cabin")):
+            upsert_facility(
+                self.conn, "usedirect:AlaskaStateParks", ext, "campground", "grid", name, place, "AK", url=f"a{ext}"
+            )
+
+    def test_federal_and_state_permits_are_listed_with_their_state(self):
+        path = Path(tempfile.mkdtemp()) / "permits.md"
+        self.assertEqual(catalog.write_permits_page(self.conn, path), 3)
+        federal, state = path.read_text().split("## State permits")
+        self.assertIn("| California | [Mount Whitney](r1) |", federal)
+        self.assertIn("| Utah | [Desolation Gray Canyons](r2) |", federal)
+        self.assertNotIn("Retired", federal)
+        self.assertNotIn("Watchman", federal)
+        self.assertIn("| Alaska | Wood-Tikchik State Park | [Chikuminuk Camping Permit](a102) |", state)
+        self.assertNotIn("Public Use Cabin", state)
+
+
 if __name__ == "__main__":
     unittest.main()

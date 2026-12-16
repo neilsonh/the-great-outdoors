@@ -5,6 +5,7 @@ One data layer for everything outdoors in the US: where to camp, climb, ride, hi
 ## Activities
 
 - [Camping](docs/camping.md): availability for about 9,000 campgrounds, cabins and permits on Recreation.gov and every state park booking site, ranked by how booked up they are, plus campsites without a booking site
+- [Permits](docs/permits.md): every permit we track on Recreation.gov and the state park booking sites, with a link to book each one
 - [Climbing](docs/climbing.md): about 206,000 routes with grades, from OpenBeta and Mountain Project
 - [Mountain biking](docs/mountain-biking.md): mountain bike trails and named rides
 - [Hiking](docs/hiking.md): trails, long-distance routes and trailheads
