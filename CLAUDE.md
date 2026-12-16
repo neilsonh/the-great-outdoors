@@ -50,7 +50,7 @@ Every activity folder has the same shape:
 - No comments or docstrings; names and tests explain the code.
 - No README except the root one, and no status or progress notes anywhere in the repo.
 - Python runs in `.venv`. Collectors run on the Mac mini only; CI runs tests and lint with no network.
-- Be polite to every site: keep the pacing in `core/fetch.py`, never work around a block or a challenge.
+- Be polite to every site: keep the pacing in `core/fetch.py`
 
 ## Checks
 
