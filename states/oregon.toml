@@ -6,7 +6,7 @@ key = "OregonMetro"
 name = "Oregon Metro"
 platform = "usedirect"
 site = "https://reservemetro.usedirect.com"
-api = "https://oregonrdr.usedirect.com/oregonmetrordr/"
+api = "https://prod-om-rdr.recreation-management.tylerapp.com/oregonmetrordr/"
 book = "/MetroWeb/Facilities/SearchViewUnitAvailabity.aspx"
 quirks = []
 
