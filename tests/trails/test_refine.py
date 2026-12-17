@@ -93,6 +93,35 @@ class TrailRulesTests(unittest.TestCase):
         ids = [r[0][:2] for r in self.conn.execute("SELECT id FROM things ORDER BY id").fetchall()]
         self.assertEqual(ids, ["BP", "BX", "PT", "TH"])
 
+    def trailhead(self, lon, lat=38.6):
+        self.conn.execute(
+            "INSERT INTO src_osm.places VALUES ('N', 1, 'trailhead', 'Sand Flats', '{}', ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
+            (lon, lat),
+        )
+
+    def trails_at_the_trailhead(self):
+        return [
+            r[0]
+            for r in self.conn.execute(
+                "SELECT t.name FROM trailhead_trails l JOIN things t ON t.id = l.trail_id ORDER BY 1"
+            ).fetchall()
+        ]
+
+    def test_a_trail_that_touches_a_trailhead_is_linked_to_it(self):
+        self.way(11, "Slickrock Trail", -109.60, -109.59)
+        self.route(21, "Hell's Revenge", -109.60, -109.58, route="mtb")
+        self.way(13, "Porcupine Rim", -109.50, -109.49)
+        self.trailhead(-109.60)
+        self.build()
+        self.build()
+        self.assertEqual(self.trails_at_the_trailhead(), ["Hell's Revenge", "Slickrock Trail"])
+
+    def test_a_trail_that_passes_near_a_trailhead_without_touching_is_not_linked(self):
+        self.way(11, "Slickrock Trail", -109.60, -109.59)
+        self.trailhead(-109.60, lat=38.6005)
+        self.build()
+        self.assertEqual(self.trails_at_the_trailhead(), [])
+
     def test_a_rebuild_changes_nothing(self):
         self.route(1, "Wonderland Trail", -121.80, -121.70)
         self.way(11, "Wonderland Trail", -121.78, -121.76)

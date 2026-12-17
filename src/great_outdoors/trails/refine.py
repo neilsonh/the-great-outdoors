@@ -86,6 +86,26 @@ SELECT '{OSM}', osm_type || osm_id, name, geom,
            'access', CASE WHEN tags ? 'access' THEN 'osm' END, 'fee', CASE WHEN tags ? 'fee' THEN 'osm' END))
 FROM src_osm.places WHERE kind = %s
 """
+TOUCHING_M = 1
+TOUCHING_DEGREES = 0.00002
+TRAILS_AT_TRAILHEADS = f"""
+INSERT INTO trailhead_trails (trailhead_id, trail_id)
+SELECT h.thing_id, x.thing_id
+FROM src_osm.places p
+JOIN thing_sources h ON h.source = '{OSM}' AND h.source_id = p.osm_type || p.osm_id
+JOIN way_trails w ON ST_DWithin(w.geom, p.geom, {TOUCHING_DEGREES})
+    AND ST_DWithin(w.geom::geography, p.geom::geography, {TOUCHING_M})
+JOIN thing_sources x ON x.source = '{WAYS}' AND x.source_id = w.source_id
+WHERE p.kind = '{TRAILHEAD}'
+UNION
+SELECT h.thing_id, x.thing_id
+FROM src_osm.places p
+JOIN thing_sources h ON h.source = '{OSM}' AND h.source_id = p.osm_type || p.osm_id
+JOIN src_osm.routes r ON r.route = ANY(%s) AND ST_DWithin(r.geom, p.geom, {TOUCHING_DEGREES})
+    AND ST_DWithin(r.geom::geography, p.geom::geography, {TOUCHING_M})
+JOIN thing_sources x ON x.source = '{ROUTE}' AND x.source_id = r.relation_id::text
+WHERE p.kind = '{TRAILHEAD}'
+"""
 VIEWS = f"""
 CREATE OR REPLACE VIEW trails AS
 SELECT t.id, t.name, t.status, t.facts->>'use' AS use, t.facts->>'network' AS network,
@@ -125,6 +145,8 @@ def build(conn, log=print):
         things.empty_stage(conn)
         conn.execute(PLACES, (kind,))
         counts[f"{kind}s_added"] = things.apply(conn, kind, build_id)
+    conn.execute("DELETE FROM trailhead_trails")
+    counts["trails_at_trailheads"] = conn.execute(TRAILS_AT_TRAILHEADS, (list(TRAIL_ROUTES),)).rowcount
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     conn.execute(VIEWS)
     for kind, _, _, _ in KINDS:
