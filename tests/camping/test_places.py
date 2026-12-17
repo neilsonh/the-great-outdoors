@@ -93,3 +93,20 @@ class StateShapeTests(unittest.TestCase):
                 "offshore": (33.4, -119.0),
             },
         )
+
+
+class QuietSystemTests(unittest.TestCase):
+    def quiet(self, read, due):
+        conn = connect(":memory:")
+        upsert_provider(conn, "recgov", "Recreation.gov", "recgov")
+        camp = upsert_facility(conn, "recgov", "1", "campground", "camp", "Camp", state="UT", lat=38.5, lon=-111.0)
+        conn.execute(
+            "INSERT INTO fetch_plan (facility_id, month, next_due, last_fetched, last_hash) VALUES (?, ?, ?, ?, ?)",
+            (camp, "2026-12", due, read, "h"),
+        )
+        return [line for line in checks.failing(conn) if "not answered" in line]
+
+    def test_a_quiet_system_counts_only_when_something_is_overdue(self):
+        self.assertEqual(self.quiet("2020-01-01T00:00:00Z", "2999-01-01T00:00:00Z"), [])
+        self.assertEqual(len(self.quiet("2020-01-01T00:00:00Z", "2020-01-15T00:00:00Z")), 1)
+        self.assertEqual(self.quiet("2998-01-01T00:00:00Z", "2020-01-15T00:00:00Z"), [])

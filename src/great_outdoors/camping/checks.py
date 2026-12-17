@@ -34,10 +34,10 @@ CHECKS = (
         f"SELECT COUNT(*) FILTER (WHERE available >= {PLACEHOLDER_NIGHT}), COUNT(*) FROM night_counts",
     ),
     (
-        "booking systems have not answered in 3 days",
+        "booking systems are overdue and have not answered in 3 days",
         0,
-        f"SELECT COUNT(*) FILTER (WHERE last IS NULL OR last < {ago('3 days')}), COUNT(*) FROM"
-        " (SELECT MAX(CASE WHEN p.last_hash IS NOT NULL THEN p.last_fetched END) AS last"
+        f"SELECT COUNT(*) FILTER (WHERE due < {ago('0 days')} AND (last IS NULL OR last < {ago('3 days')})), COUNT(*)"
+        " FROM (SELECT MIN(p.next_due) AS due, MAX(CASE WHEN p.last_hash IS NOT NULL THEN p.last_fetched END) AS last"
         f"  FROM fetch_plan p JOIN facilities f ON f.id = p.facility_id WHERE {ON} GROUP BY f.provider_id) answered",
     ),
 )
