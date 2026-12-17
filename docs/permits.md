@@ -169,3 +169,14 @@
 | Texas | [Somerville Lake Waterfowl Blind Permits](https://www.recreation.gov/permits/5282828) |
 | Texas | [Waco Lake Public Hunting Permit](https://www.recreation.gov/permits/5343434) |
 | Texas | [Whitney and Aquilla Lakes Public Hunting Permit](https://www.recreation.gov/permits/5303030) |
+
+## Vehicle permits
+
+| State | Permit |
+|---|---|
+| California | [Clear Creek Management Area](https://www.recreation.gov/permits/250848) |
+| Florida | [Big Cypress National Preserve ORV Permits](https://www.recreation.gov/permits/3332404) |
+| Florida | [National Forests in Florida OHV Trails](https://www.recreation.gov/permits/74048) |
+| Maryland | [Assateague Island National Seashore OSV Permits](https://www.recreation.gov/permits/3332403) |
+| North Carolina | [Cape Hatteras National Seashore ORV Permit](https://www.recreation.gov/permits/249978) |
+| North Carolina | [Cape Lookout National Seashore ORV Permits](https://www.recreation.gov/permits/3332402) |
