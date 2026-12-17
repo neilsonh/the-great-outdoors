@@ -1,6 +1,6 @@
 # the-great-outdoors
 
-A data layer for the US outdoors. Each source is loaded as it is, then merged into one clean record per real place with a permanent ID. `README.md` is the front page; `docs/data-model.md` explains the IDs and merge rules; `docs/running.md` lists the jobs and commands.
+A data layer for the US outdoors. Each source is loaded as it is, then merged into one clean record per real place with a permanent ID. `README.md` is the front page; `docs/data-model.md` explains the IDs and merge rules.
 
 ## Layout: one folder per activity
 
@@ -20,7 +20,7 @@ src/great_outdoors/
   skiing/         openskimap.py, refine.py
   trails/         refine.py: trails, trailheads and bike places for hiking and mountain biking
 tests/            the same folders: tests/climbing/ tests climbing/
-docs/             one page per activity, plus data-model.md, shared-layers.md and running.md
+docs/             one page per activity, plus data-model.md and shared-layers.md
 web/              the map website, reads Postgres
 ```
 
@@ -42,7 +42,7 @@ Every activity folder has the same shape:
 - A new source for an activity: a module in its folder, a line in `LOADS` (or a check in its `health.py` if it runs on a schedule), a rule in its `refine.py`, a row in its docs page.
 - A new activity: a folder with the shape above, its name in `activities.ACTIVITIES`, `tests/<activity>/test_refine.py`, `docs/<activity>.md`, a line in `README.md` and its kinds in the table in `docs/data-model.md`.
 - A schema change: the next numbered file in `core/migrations/`, written so it can run twice.
-- A new command: `cli.py`, and a line in `docs/running.md`.
+- A new command: `cli.py`.
 
 ## Rules
 
