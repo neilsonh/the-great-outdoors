@@ -57,6 +57,7 @@ SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count,
                 c.facts->>'type', c.facts->>'lift_type') AS detail
 FROM things c
 WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind <> 'campsite'
+  AND (c.name IS NOT NULL OR c.kind <> 'permit_zone')
 ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind),
          (c.facts->>'routes')::int DESC NULLS LAST, (c.facts->>'stars')::numeric DESC NULLS LAST, c.name
 LIMIT 400
