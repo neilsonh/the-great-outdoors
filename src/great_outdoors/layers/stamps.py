@@ -1,15 +1,14 @@
 SNOW_STATION, AVALANCHE_ZONE = "snow_station", "avalanche_zone"
 STATE, PUBLIC_LAND, PROTECTED_AREA = "state", "public_land", "protected_area"
 NEEDS = {
-    STATE: "src_osm.places",
+    STATE: "src_census.states",
     PUBLIC_LAND: "src_padus.fee_pieces",
     PROTECTED_AREA: "src_padus.designation_pieces",
 }
 STATE_PIECES = """
 DROP TABLE IF EXISTS state_pieces;
 CREATE TEMP TABLE state_pieces AS
-SELECT substr(tags->>'ISO3166-2', 4) AS state, ST_Subdivide(area, 200) AS area
-FROM src_osm.places WHERE kind = 'state' AND area IS NOT NULL;
+SELECT stusps AS state, ST_Subdivide(geom, 200) AS area FROM src_census.states;
 CREATE INDEX ON state_pieces USING gist (area);
 """
 PADUS_STAMP = """

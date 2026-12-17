@@ -8,8 +8,8 @@ from tests.core.test_pg import URL
 ALTA = (-111.638, 40.588)
 ZONE = "SRID=4326;MULTIPOLYGON(((-112 40, -112 41, -111 41, -111 40, -112 40)))"
 LAND = """
-CREATE SCHEMA src_osm;
-CREATE TABLE src_osm.places (kind text, tags jsonb, area geometry(MultiPolygon, 4326));
+CREATE SCHEMA src_census;
+CREATE TABLE src_census.states (stusps text, geom geometry(MultiPolygon, 4326));
 CREATE SCHEMA src_padus;
 CREATE TABLE src_padus.fee (
     fid int, unit_nm text, mang_name text, mang_type text, own_name text, des_tp text, pub_access text,
@@ -89,7 +89,7 @@ class StampsTests(unittest.TestCase):
 
     def test_a_thing_gets_its_state_and_the_smallest_public_land_around_it(self):
         self.conn.execute(LAND)
-        self.conn.execute("INSERT INTO src_osm.places VALUES ('state', '{\"ISO3166-2\": \"US-UT\"}', %s)", (ZONE,))
+        self.conn.execute("INSERT INTO src_census.states VALUES ('UT', %s)", (ZONE,))
         self.conn.execute(
             "INSERT INTO src_padus.fee VALUES"
             " (1, 'Wasatch National Forest', 'USFS', 'FED', 'USFS', 'NF', 'OA', 900000, %s),"

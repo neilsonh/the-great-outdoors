@@ -172,6 +172,27 @@ WITH lost AS (
 INSERT INTO thing_fields (thing_id, field, source) SELECT id, 'location', '{OSM} (park of the same name)' FROM moved
 ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()
 """
+OUTLINE_FILLER = PARK_FILLER + "|sp|sb|sra|shp|national"
+OUTLINE_LIKENESS = 0.75
+OUTLINE_REACH_DEGREES = 0.5
+PARK_OUTLINES = f"""
+WITH named AS (
+    SELECT DISTINCT ON (t.id) t.id, t.geom, f.unit_nm, f.state_nm
+    FROM things t
+    JOIN src_padus.fee_pieces p ON ST_DWithin(p.geom, t.geom, {OUTLINE_REACH_DEGREES})
+    JOIN src_padus.fee f ON f.fid = p.fid
+    WHERE t.kind = '{AREA}' AND t.status = 'active'
+      AND name_likeness(t.name, f.unit_nm, %(filler)s) >= {OUTLINE_LIKENESS}
+    ORDER BY t.id, name_likeness(t.name, f.unit_nm, %(filler)s) DESC, p.geom <-> t.geom
+), outlined AS (
+    SELECT n.id, ST_Multi(ST_Union(g.geom)) AS shape
+    FROM named n
+    JOIN src_padus.fee g ON g.unit_nm = n.unit_nm AND g.state_nm = n.state_nm
+        AND ST_DWithin(g.geom, n.geom, {OUTLINE_REACH_DEGREES})
+    GROUP BY n.id
+)
+UPDATE things t SET shape = o.shape FROM outlined o WHERE t.id = o.id
+"""
 PARENT_GIVES_LOCATION = """
 WITH moved AS (
     UPDATE things c SET geom = p.geom FROM things p
@@ -183,7 +204,8 @@ ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at
 """
 VIEWS = f"""
 CREATE OR REPLACE VIEW recreation_areas AS
-SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'booking_system' AS booking_system, t.geom
+SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'booking_system' AS booking_system, t.geom,
+       t.shape
 FROM things t WHERE t.kind = '{AREA}';
 CREATE OR REPLACE VIEW campgrounds AS
 SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'state' AS state,
@@ -240,7 +262,15 @@ def place_the_unplaced(conn):
     inherited = 0
     for kinds in ((CAMPGROUND, PERMIT), (SITE, ZONE)):
         inherited += conn.execute(PARENT_GIVES_LOCATION, (list(kinds),)).rowcount
-    return {"placed_by_hand": by_hand, "placed_by_park_name": parks, "placed_by_parent": inherited}
+    outlined = 0
+    if conn.execute("SELECT to_regclass('src_padus.fee_pieces')").fetchone()[0]:
+        outlined = conn.execute(PARK_OUTLINES, {"filler": OUTLINE_FILLER}).rowcount
+    return {
+        "placed_by_hand": by_hand,
+        "placed_by_park_name": parks,
+        "placed_by_parent": inherited,
+        "parks_outlined": outlined,
+    }
 
 
 def build(conn, log=print, schema=db.SCHEMA_NAME):

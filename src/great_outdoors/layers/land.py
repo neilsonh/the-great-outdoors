@@ -18,6 +18,10 @@ PADUS = {
         ("proclamation", PADUS_GDB, "PADUS4_1Proclamation"),
     ],
 }
+STATES = {
+    "version": "Census TIGER/Line 2022",
+    "layers": [("states", "/vsizip//raw/census/tl_2022_us_state.zip", "tl_2022_us_state")],
+}
 PADUS_CUT = ("fee", "designation")
 PIECE_POINTS = 256
 
@@ -44,6 +48,8 @@ def ogr2ogr(schema, table, path, layer):
         "FID=fid",
         "-lco",
         "SPATIAL_INDEX=GIST",
+        "-lco",
+        "PRECISION=NO",
         "-t_srs",
         "EPSG:4326",
         "-nlt",
@@ -98,3 +104,7 @@ def load_padus(conn, log=print):
     rows = load_files(conn, "padus", PADUS)
     cut_into_pieces(conn, "src_padus", PADUS_CUT)
     return rows
+
+
+def load_states(conn, log=print):
+    return load_files(conn, "census", STATES)

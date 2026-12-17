@@ -197,6 +197,26 @@ class CampingRulesTests(unittest.TestCase):
         )
         self.assertEqual(self.source_of_location(name), "by hand")
 
+    def test_a_park_takes_the_outline_of_the_public_land_of_its_name(self):
+        self.facility(1, "Upper Pines")
+        self.conn.execute(
+            "CREATE SCHEMA src_padus;"
+            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float,"
+            " geom geometry(MultiPolygon, 4326));"
+            "CREATE TABLE src_padus.fee_pieces (fid int, geom geometry(Polygon, 4326));"
+        )
+        for fid, name in ((1, "Yosemite National Park"), (2, "Sierra National Forest")):
+            self.conn.execute(
+                "INSERT INTO src_padus.fee VALUES (%s, %s, 'CA', 100, ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
+                (fid, name, YOSEMITE[1], YOSEMITE[0]),
+            )
+        self.conn.execute("INSERT INTO src_padus.fee_pieces SELECT fid, (ST_Dump(geom)).geom FROM src_padus.fee")
+        self.assertEqual(self.build()["parks_outlined"], 1)
+        self.assertEqual(
+            self.conn.execute("SELECT GeometryType(shape), GeometryType(geom) FROM recreation_areas").fetchone(),
+            ("MULTIPOLYGON", "POINT"),
+        )
+
     def test_a_permit_has_one_point_and_its_zones_under_it(self):
         self.facility(1, "Half Dome Cables", kind="permit")
         self.unit(1, 1, "Day hike")
