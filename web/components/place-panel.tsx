@@ -4,6 +4,7 @@ import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
 import { KIND, colorOf } from "@/lib/kinds";
 import type { Night, Thing } from "@/lib/thing";
 
+const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs and lifts" };
 const DANGER = ["", "#4caf50", "#f5c518", "#f28c28", "#d93025", "#18181b"];
 
 function Nights({ nights }: { nights: Night[] }) {
@@ -112,7 +113,25 @@ export function PlacePanel({
         </dl>
       )}
 
-      {thing.inside.length > 0 && (
+      {thing.children.length > 0 && (
+        <section className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-medium">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
+          <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto pr-1">
+            {thing.children.map((c) => (
+              <li key={c.id}>
+                <button onClick={() => onOpen(c.id)} className="flex w-full items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-left text-sm hover:bg-line/50">
+                  <span className="min-w-0 truncate">{c.name ?? KIND[c.kind]?.label}</span>
+                  <span className="shrink-0 tabular-nums text-ink-faint">
+                    {c.count ? `${c.count.toLocaleString("en-US")} route${c.count === 1 ? "" : "s"}` : (c.detail ?? KIND[c.kind]?.label)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {thing.children.length === 0 && thing.inside.length > 0 && (
         <p className="mt-4 text-sm text-ink-muted">
           {thing.inside
             .map((i) => `${i.count.toLocaleString("en-US")} ${(KIND[i.kind]?.label ?? i.kind).toLowerCase()}${i.count === 1 ? "" : "s"}`)

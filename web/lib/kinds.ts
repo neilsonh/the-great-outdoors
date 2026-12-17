@@ -1,44 +1,104 @@
-export type Activity = "camping" | "trails" | "climbing" | "skiing" | "hot_springs";
+export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs";
 
-export const ACTIVITIES: { id: Activity; label: string; color: string }[] = [
-  { id: "camping", label: "Camping", color: "#2f6b4f" },
-  { id: "trails", label: "Trails", color: "#8a5a2b" },
-  { id: "climbing", label: "Climbing", color: "#b4532a" },
-  { id: "skiing", label: "Skiing", color: "#2c6aa8" },
-  { id: "hot_springs", label: "Hot springs", color: "#b7791f" },
+export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line"; label: string }[] }[] = [
+  {
+    id: "camping",
+    label: "Camping",
+    color: "#2f6b4f",
+    kinds: ["campground", "permit", "permit_zone", "campsite"],
+    legend: [
+      { mark: "dot", label: "Reservable" },
+      { mark: "ring", label: "Not reservable" },
+    ],
+  },
+  {
+    id: "hiking",
+    label: "Hiking",
+    color: "#8a5a2b",
+    kinds: ["trail", "trailhead"],
+    legend: [
+      { mark: "line", label: "Trail" },
+      { mark: "dot", label: "Trailhead" },
+    ],
+  },
+  {
+    id: "biking",
+    label: "Biking",
+    color: "#7a3fa0",
+    kinds: ["trail", "trailhead", "bike_park", "pump_track", "bmx_track"],
+    legend: [
+      { mark: "line", label: "Bike trail" },
+      { mark: "dot", label: "Bike park, trailhead" },
+    ],
+  },
+  {
+    id: "climbing",
+    label: "Climbing",
+    color: "#b4532a",
+    kinds: ["climbing_area", "crag", "climbing_route"],
+    legend: [{ mark: "dot", label: "Bigger dot, more routes" }],
+  },
+  {
+    id: "skiing",
+    label: "Skiing",
+    color: "#2c6aa8",
+    kinds: ["ski_area", "ski_run", "ski_lift"],
+    legend: [
+      { mark: "dot", label: "Ski area" },
+      { mark: "line", label: "Runs by difficulty" },
+    ],
+  },
+  {
+    id: "hot_springs",
+    label: "Hot springs",
+    color: "#b7791f",
+    kinds: ["hot_spring", "hot_spring_pool"],
+    legend: [{ mark: "dot", label: "Hot spring" }],
+  },
 ];
 
-export const KIND: Record<string, { label: string; activity: Activity; minZoom: number }> = {
-  recreation_area: { label: "Park", activity: "camping", minZoom: 5 },
-  permit: { label: "Permit", activity: "camping", minZoom: 7 },
-  campground: { label: "Campground", activity: "camping", minZoom: 8 },
-  permit_zone: { label: "Permit zone", activity: "camping", minZoom: 11 },
-  campsite: { label: "Campsite", activity: "camping", minZoom: 14 },
-  trailhead: { label: "Trailhead", activity: "trails", minZoom: 10 },
-  trail: { label: "Trail", activity: "trails", minZoom: 9 },
-  bike_park: { label: "Bike park", activity: "trails", minZoom: 9 },
-  pump_track: { label: "Pump track", activity: "trails", minZoom: 11 },
-  bmx_track: { label: "BMX track", activity: "trails", minZoom: 11 },
-  climbing_area: { label: "Climbing area", activity: "climbing", minZoom: 8 },
-  crag: { label: "Crag", activity: "climbing", minZoom: 10 },
-  climbing_route: { label: "Climbing route", activity: "climbing", minZoom: 14 },
-  ski_area: { label: "Ski area", activity: "skiing", minZoom: 6 },
-  ski_run: { label: "Ski run", activity: "skiing", minZoom: 11 },
-  ski_lift: { label: "Ski lift", activity: "skiing", minZoom: 11 },
-  hot_spring: { label: "Hot spring", activity: "hot_springs", minZoom: 7 },
-  hot_spring_pool: { label: "Hot spring pool", activity: "hot_springs", minZoom: 11 },
+export const PARK_COLOR = "#2f6b4f";
+
+export const KIND: Record<string, { label: string; minZoom: number }> = {
+  recreation_area: { label: "Park", minZoom: 5 },
+  permit: { label: "Permit", minZoom: 6 },
+  campground: { label: "Campground", minZoom: 6 },
+  permit_zone: { label: "Permit zone", minZoom: 11 },
+  campsite: { label: "Campsite", minZoom: 14 },
+  trailhead: { label: "Trailhead", minZoom: 10 },
+  trail: { label: "Trail", minZoom: 8 },
+  bike_park: { label: "Bike park", minZoom: 5 },
+  pump_track: { label: "Pump track", minZoom: 9 },
+  bmx_track: { label: "BMX track", minZoom: 9 },
+  climbing_area: { label: "Climbing area", minZoom: 5 },
+  crag: { label: "Crag", minZoom: 9 },
+  climbing_route: { label: "Climbing route", minZoom: 15 },
+  ski_area: { label: "Ski area", minZoom: 5 },
+  ski_run: { label: "Ski run", minZoom: 10 },
+  ski_lift: { label: "Ski lift", minZoom: 10 },
+  hot_spring: { label: "Hot spring", minZoom: 5 },
+  hot_spring_pool: { label: "Hot spring pool", minZoom: 11 },
 };
 
-export const POINT_KINDS = Object.keys(KIND).filter((k) => !["trail", "ski_run", "ski_lift"].includes(k));
 export const LINE_KINDS = ["trail", "ski_run", "ski_lift"];
-export const OUTLINE_KINDS = ["recreation_area", "ski_area"];
-export const BOOKABLE_ONLY_BELOW = 10;
 
-export function kindsAt(zoom: number, kinds: string[]) {
-  return kinds.filter((k) => zoom >= KIND[k].minZoom);
+export function modeOf(id: string | null): Mode {
+  return MODES.find((m) => m.id === id)?.id ?? "camping";
+}
+
+export function modeFor(kind: string, current: Mode): Mode {
+  const now = MODES.find((m) => m.id === current)!;
+  if (kind === "recreation_area" || now.kinds.includes(kind)) return current;
+  return MODES.find((m) => m.kinds.includes(kind))?.id ?? current;
+}
+
+export function kindsAt(zoom: number, mode: Mode, lines: boolean) {
+  return MODES.find((m) => m.id === mode)!.kinds.filter(
+    (k) => zoom >= KIND[k].minZoom && LINE_KINDS.includes(k) === lines,
+  );
 }
 
 export function colorOf(kind: string) {
-  const activity = KIND[kind]?.activity;
-  return ACTIVITIES.find((a) => a.id === activity)?.color ?? "#52525b";
+  if (kind === "recreation_area") return PARK_COLOR;
+  return MODES.find((m) => m.kinds.includes(kind) && !(m.id === "biking" && ["trail", "trailhead"].includes(kind)))?.color ?? "#52525b";
 }

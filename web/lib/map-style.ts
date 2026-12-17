@@ -1,8 +1,8 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { ACTIVITIES, KIND, type Activity } from "@/lib/kinds";
+import { MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; hidden: Activity[]; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; mode: Mode; parks: boolean; selected: string | null; origin: string };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
@@ -10,13 +10,6 @@ type Layer = Record<string, unknown>;
 const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
 const ITALIC = ["Noto Sans Italic"];
-
-const colorByKind = [
-  "match",
-  ["get", "kind"],
-  ...Object.entries(KIND).flatMap(([kind, k]) => [kind, ACTIVITIES.find((a) => a.id === k.activity)!.color]),
-  "#52525b",
-];
 
 function base(satellite: boolean): Layer[] {
   const ink = satellite ? "#ffffff" : "#33363a";
@@ -178,122 +171,105 @@ function base(satellite: boolean): Layer[] {
 
 function overlay(o: StyleOptions): Layer[] {
   const satellite = o.basemap === "satellite";
-  const hiddenKinds = Object.entries(KIND).filter(([, k]) => o.hidden.includes(k.activity)).map(([kind]) => kind);
-  const shown = ["!", ["in", ["get", "kind"], ["literal", hiddenKinds]]];
-  const and = (...parts: unknown[]) => ["all", shown, ...parts];
+  const mode = MODES.find((m) => m.id === o.mode)!;
+  const source = `things-${o.mode}`;
   const isSelected = ["==", ["get", "id"], o.selected ?? ""];
   const ink = satellite ? "#ffffff" : "#1f2225";
   const halo = satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)";
-  const run = ["match", ["get", "difficulty"], ["novice", "easy"], "#2f9a5f", "intermediate", "#2c6aa8", ["advanced", "expert", "extreme"], satellite ? "#f4f4f5" : "#1f2225", "#7a7f87"];
+  const dark = satellite ? "#f4f4f5" : "#1f2225";
+  const graded = ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], dark];
+  const lineColor = o.mode === "hiking" ? (satellite ? "#ffd9a8" : mode.color) : [...graded, satellite ? "#e9d5ff" : mode.color];
+  const area = ["match", ["get", "kind"], "ski_area", "#2c6aa8", PARK_COLOR];
+  const outlineFilter = o.parks ? true : ["==", ["get", "kind"], "ski_area"];
+  const hollow = ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]];
+  const small = ["in", ["get", "kind"], ["literal", ["campsite", "climbing_route", "permit_zone", "hot_spring_pool"]]];
+  const byCount = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["get", "count"], 0, 3.6, 50, 5.5, 500, 8.5, 3000, 12]];
+  const radius = o.mode === "climbing"
+    ? ["interpolate", ["linear"], ["zoom"], 5, byCount(0.75), 11, byCount(1), 15, ["case", small, 4.5, byCount(1.15)]]
+    : ["interpolate", ["linear"], ["zoom"], 5, 2.8, 10, ["case", small, 2.5, 4.8], 15, ["case", small, 4.5, 6.8]];
   return [
-    {
-      id: "outline-fill",
-      type: "fill",
-      source: "things",
-      "source-layer": "outlines",
-      filter: shown,
-      paint: { "fill-color": colorByKind, "fill-antialias": false, "fill-opacity": ["case", isSelected, 0.22, satellite ? 0.12 : 0.1] },
-    },
+    { id: "outline-fill", type: "fill", source, "source-layer": "outlines", filter: outlineFilter, paint: { "fill-color": area, "fill-antialias": false, "fill-opacity": ["case", isSelected, 0.2, satellite ? 0.1 : 0.08] } },
     {
       id: "outline-line",
       type: "line",
-      source: "things",
+      source,
       "source-layer": "outlines",
-      filter: shown,
-      paint: { "line-color": colorByKind, "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 1, 0.25], 9, ["case", isSelected, 1, 0.6]], "line-width": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 2.5, 0.5], 10, ["case", isSelected, 2.5, 1.3]] },
+      filter: outlineFilter,
+      paint: {
+        "line-color": area,
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 1, 0.25], 9, ["case", isSelected, 1, 0.55]],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 2.5, 0.5], 10, ["case", isSelected, 2.5, 1.2]],
+      },
     },
     {
       id: "line-casing",
       type: "line",
-      source: "things",
+      source,
       "source-layer": "lines",
-      filter: and(["!=", ["get", "kind"], "ski_lift"]),
+      filter: ["!=", ["get", "kind"], "ski_lift"],
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": satellite ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.9)", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2, 14, 4.5] },
+      paint: { "line-color": satellite ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.9)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.8, 14, 4.8] },
     },
     {
       id: "line",
       type: "line",
-      source: "things",
+      source,
       "source-layer": "lines",
-      filter: and(["!=", ["get", "kind"], "ski_lift"]),
+      filter: ["!=", ["get", "kind"], "ski_lift"],
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": ["match", ["get", "kind"], "ski_run", run, satellite ? "#ffd9a8" : "#8a5a2b"],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.9, 14, 2.4],
-      },
+      paint: { "line-color": lineColor, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 14, 2.6] },
     },
-    {
-      id: "lift",
-      type: "line",
-      source: "things",
-      "source-layer": "lines",
-      filter: and(["==", ["get", "kind"], "ski_lift"]),
-      paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.3, "line-dasharray": [1, 2.5] },
-    },
-    {
-      id: "line-selected",
-      type: "line",
-      source: "things",
-      "source-layer": "lines",
-      filter: isSelected,
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#ff5a36", "line-width": 4.5 },
-    },
-    {
-      id: "line-hit",
-      type: "line",
-      source: "things",
-      "source-layer": "lines",
-      filter: shown,
-      paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 },
-    },
+    { id: "lift", type: "line", source, "source-layer": "lines", filter: ["==", ["get", "kind"], "ski_lift"], paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.3, "line-dasharray": [1, 2.5] } },
+    { id: "line-selected", type: "line", source, "source-layer": "lines", filter: isSelected, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ff5a36", "line-width": 4.5 } },
+    { id: "line-hit", type: "line", source, "source-layer": "lines", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },
     {
       id: "line-name",
       type: "symbol",
-      source: "things",
+      source,
       "source-layer": "lines",
-      minzoom: 12,
-      filter: and(["has", "name"]),
-      layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 11, "symbol-spacing": 320 },
-      paint: { "text-color": satellite ? "#ffe9cf" : "#6b4420", "text-halo-color": halo, "text-halo-width": 1.4 },
+      minzoom: 11,
+      filter: ["has", "name"],
+      layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 11.5, "symbol-spacing": 320 },
+      paint: { "text-color": satellite ? "#ffffff" : "#3b3027", "text-halo-color": halo, "text-halo-width": 1.5 },
+    },
+    {
+      id: "park-name",
+      type: "symbol",
+      source,
+      "source-layer": "parks",
+      filter: o.parks,
+      layout: { "text-field": ["get", "name"], "text-font": ITALIC, "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 11, 13], "text-max-width": 8, "text-letter-spacing": 0.02 },
+      paint: { "text-color": satellite ? "#d9f2e2" : "#3f6b54", "text-halo-color": halo, "text-halo-width": 1.4, "text-opacity": 0.9 },
     },
     {
       id: "place-dot",
       type: "circle",
-      source: "things",
+      source,
       "source-layer": "places",
-      filter: shown,
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["match", ["get", "kind"], ["recreation_area", "ski_area"], 3.2, 2.4], 10, ["match", ["get", "kind"], ["campsite", "climbing_route"], 2.5, 4.6], 15, ["match", ["get", "kind"], ["campsite", "climbing_route"], 4.5, 6.5]],
-        "circle-color": ["case", ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]], "#ffffff", colorByKind],
-        "circle-stroke-color": ["case", ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]], colorByKind, "#ffffff"],
+        "circle-radius": radius,
+        "circle-color": ["case", hollow, "#ffffff", mode.color],
+        "circle-opacity": o.mode === "climbing" ? 0.88 : 1,
+        "circle-stroke-color": ["case", hollow, mode.color, "#ffffff"],
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 12, 1.6],
       },
     },
-    {
-      id: "place-selected",
-      type: "circle",
-      source: "things",
-      "source-layer": "places",
-      filter: isSelected,
-      paint: { "circle-radius": 10, "circle-color": "#ff5a36", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 },
-    },
+    { id: "place-selected", type: "circle", source, "source-layer": "places", filter: isSelected, paint: { "circle-radius": 10, "circle-color": "#ff5a36", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
     {
       id: "place-name",
       type: "symbol",
-      source: "things",
+      source,
       "source-layer": "places",
-      filter: and(["has", "name"]),
+      filter: ["has", "name"],
       layout: {
         "text-field": ["get", "name"],
-        "text-font": ["case", ["in", ["get", "kind"], ["literal", ["recreation_area", "ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
+        "text-font": ["case", ["in", ["get", "kind"], ["literal", ["ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
         "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
         "text-variable-anchor": ["top", "bottom", "left", "right"],
-        "text-radial-offset": 0.7,
+        "text-radial-offset": o.mode === "climbing" ? 0.95 : 0.7,
         "text-max-width": 8,
         "text-optional": true,
-        "symbol-sort-key": ["match", ["get", "kind"], "recreation_area", 0, "ski_area", 1, "permit", 2, "climbing_area", 3, "hot_spring", 4, "campground", 5, 9],
+        "symbol-sort-key": ["-", ["match", ["get", "kind"], ["ski_area", "permit", "climbing_area"], 0, ["campsite", "climbing_route"], 9, 5], ["/", ["get", "count"], 10000]],
       },
       paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
     },
@@ -310,7 +286,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       relief: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium", attribution: "Terrain: Mapzen, USGS" },
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
-      things: { type: "vector", tiles: [`${o.origin}/tiles/{z}/{x}/{y}`], minzoom: 4, maxzoom: 14 },
+      [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}`], minzoom: 4, maxzoom: 15 },
     },
     sky: {
       "sky-color": "#8fbde6",

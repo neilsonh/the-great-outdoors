@@ -3,7 +3,7 @@
 import maplibregl, { type Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PlacePanel } from "@/components/place-panel";
-import { ACTIVITIES, KIND, colorOf, type Activity } from "@/lib/kinds";
+import { KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
 import { CLICKABLE, mapStyle, type Basemap } from "@/lib/map-style";
 import type { Thing } from "@/lib/thing";
 
@@ -23,7 +23,8 @@ export function Explorer() {
   const styled = useRef(false);
   const [basemap, setBasemap] = useState<Basemap>("terrain");
   const [tilted, setTilted] = useState(false);
-  const [hidden, setHidden] = useState<Activity[]>([]);
+  const [mode, setMode] = useState<Mode>("camping");
+  const [parks, setParks] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [thing, setThing] = useState<Thing | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,9 +42,10 @@ export function Explorer() {
 
   useEffect(() => {
     const first = selectedFromUrl();
+    const firstMode = modeOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", hidden: [], selected: first, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", mode: firstMode, parks: true, selected: first, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -70,10 +72,15 @@ export function Explorer() {
     instance.on("error", (event) => {
       if (String(event.error?.message ?? "").includes("/tiles/")) setFailed(true);
     });
-    queueMicrotask(() => setSelected(first));
+    queueMicrotask(() => {
+      setSelected(first);
+      setMode(firstMode);
+    });
     return () => {
       styled.current = false;
+      const kept = window.location.hash;
       instance.remove();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${kept}`);
     };
   }, [open]);
 
@@ -82,8 +89,11 @@ export function Explorer() {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, hidden, selected, origin: window.location.origin }), { diff: true });
-  }, [basemap, hidden, selected]);
+    map.current?.setStyle(mapStyle({ basemap, mode, parks, selected, origin: window.location.origin }), { diff: true });
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", mode);
+    window.history.replaceState(null, "", url);
+  }, [basemap, mode, parks, selected]);
 
   useEffect(() => {
     const instance = map.current;
@@ -106,6 +116,7 @@ export function Explorer() {
         setThing(found);
         setLoading(false);
         if (!found) return;
+        setMode((current) => modeFor(found.kind, current));
         const instance = map.current!;
         const padding = { top: 80, bottom: 80, right: 80, left: window.innerWidth >= 768 ? 460 : 80 };
         if (found.bounds) {
@@ -133,6 +144,7 @@ export function Explorer() {
     };
   }, [query]);
 
+  const activeMode = MODES.find((m) => m.id === mode)!;
   const shownHits = query.trim().length < 3 ? [] : hits;
   const shownThing = selected && thing?.id === selected ? thing : null;
 
@@ -179,23 +191,42 @@ export function Explorer() {
               </ul>
             )}
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {ACTIVITIES.map((activity) => {
-              const on = !hidden.includes(activity.id);
-              return (
-                <button
-                  key={activity.id}
-                  aria-pressed={on}
-                  onClick={() => setHidden(on ? [...hidden, activity.id] : hidden.filter((a) => a !== activity.id))}
-                  className={`press flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] ${
-                    on ? "border-line bg-surface text-ink" : "border-transparent bg-line/40 text-ink-faint"
-                  }`}
-                >
-                  <span className="size-2 rounded-full" style={{ background: on ? activity.color : "transparent", boxShadow: on ? "none" : `inset 0 0 0 1.5px ${activity.color}` }} />
-                  {activity.label}
-                </button>
-              );
-            })}
+          <div role="tablist" aria-label="Activity" className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-line/50 p-1">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={mode === m.id}
+                onClick={() => setMode(m.id)}
+                className={`press flex h-8 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium ${
+                  mode === m.id ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <span className="size-2 rounded-full" style={{ background: m.color, opacity: mode === m.id ? 1 : 0.45 }} />
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-3 px-1.5">
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+              {activeMode.legend.map((item) => (
+                <li key={item.label} className="flex items-center gap-1.5">
+                  {item.mark === "line" ? (
+                    <span className="h-[3px] w-3.5 rounded-full" style={{ background: activeMode.color }} />
+                  ) : (
+                    <span
+                      className="size-2 rounded-full"
+                      style={item.mark === "ring" ? { boxShadow: `inset 0 0 0 1.5px ${activeMode.color}` } : { background: activeMode.color }}
+                    />
+                  )}
+                  {item.label}
+                </li>
+              ))}
+            </ul>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
+              <input type="checkbox" checked={parks} onChange={(event) => setParks(event.target.checked)} className="accent-[var(--color-accent)]" />
+              Parks
+            </label>
           </div>
         </div>
 

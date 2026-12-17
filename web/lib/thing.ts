@@ -20,6 +20,7 @@ export type Thing = {
   avalanche: { zone: string; center: string; danger: string | null; danger_level: number | null; day: string } | null;
   fire: { fire: string; acres: number | null } | null;
   inside: { kind: string; count: number }[];
+  children: { id: string; kind: string; name: string | null; detail: string | null; count: number | null }[];
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
 };
@@ -27,7 +28,16 @@ export type Thing = {
 const THING = `
 SELECT t.id, t.kind, t.name, ST_X(t.geom) AS lon, ST_Y(t.geom) AS lat, t.facts,
        CASE WHEN t.shape IS NOT NULL
-            THEN ARRAY[ST_XMin(t.shape), ST_YMin(t.shape), ST_XMax(t.shape), ST_YMax(t.shape)] END AS bounds,
+            THEN ARRAY[ST_XMin(t.shape), ST_YMin(t.shape), ST_XMax(t.shape), ST_YMax(t.shape)]
+            ELSE (
+              WITH RECURSIVE under AS (
+                SELECT c.id, c.geom FROM things c WHERE c.parent_id = t.id AND c.status = 'active'
+                UNION ALL
+                SELECT c.id, c.geom FROM things c JOIN under u ON c.parent_id = u.id WHERE c.status = 'active'
+              )
+              SELECT ARRAY[ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)]
+              FROM (SELECT ST_Extent(geom) AS e FROM under) x WHERE e IS NOT NULL
+            ) END AS bounds,
        CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('id', p.id, 'kind', p.kind, 'name', p.name) END AS parent,
        l.state, l.public_land, l.manager, l.access, l.protected_area
 FROM things t
@@ -41,6 +51,16 @@ const FIRE = "SELECT fire, acres FROM thing_wildfire WHERE thing_id = $1 LIMIT 1
 const INSIDE = `
 SELECT kind, COUNT(*)::int AS count FROM things WHERE parent_id = $1 AND status = 'active' GROUP BY kind ORDER BY 2 DESC
 `;
+const CHILDREN = `
+SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count,
+       COALESCE(c.facts->>'grade_yds', c.facts->>'grade_vscale', c.facts->>'grade_french', c.facts->>'difficulty',
+                c.facts->>'type', c.facts->>'lift_type') AS detail
+FROM things c
+WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind <> 'campsite'
+ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind),
+         (c.facts->>'routes')::int DESC NULLS LAST, (c.facts->>'stars')::numeric DESC NULLS LAST, c.name
+LIMIT 400
+`;
 const TRAILS = `
 SELECT t.id, t.name, (t.facts->>'length_m')::int AS length_m
 FROM trailhead_trails l JOIN things t ON t.id = l.trail_id
@@ -53,8 +73,8 @@ WHERE thing_id = $1 AND night >= current_date AND night < current_date + 28 ORDE
 
 export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
-  const [thing, snow, avalanche, fire, inside, trails, nights] = await Promise.all(
-    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS].map((sql) => db.query(sql, [id])),
+  const [thing, snow, avalanche, fire, inside, trails, nights, children] = await Promise.all(
+    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN].map((sql) => db.query(sql, [id])),
   );
   if (thing.rows.length === 0) return null;
   return {
@@ -65,5 +85,6 @@ export async function loadThing(id: string): Promise<Thing | null> {
     inside: inside.rows,
     trails: trails.rows,
     nights: nights.rows,
+    children: children.rows,
   };
 }
