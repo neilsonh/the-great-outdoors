@@ -1,5 +1,5 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
+import { HARD, MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
@@ -37,7 +37,7 @@ function shading(o: StyleOptions): Layer[] {
 function aboveGround(o: StyleOptions): Layer[] {
   const satellite = o.basemap === "satellite";
   const round = { "line-cap": "round", "line-join": "round" };
-  const vehicle = ["match", ["get", "vehicle"], ...Object.entries(VEHICLES).flatMap(([id, v]) => [id, id === "car" && satellite ? "#ffffff" : v.color]), "#71717a"];
+  const vehicle = ["match", ["get", "vehicle"], ...Object.entries(VEHICLES).flatMap(([id, v]) => [id, v.color]), "#71717a"];
   const roads = { type: "line", source: "roads", "source-layer": "roads", minzoom: 9, layout: round };
   return [
     ...(o.layers.includes("avalanche")
@@ -252,7 +252,7 @@ function overlay(o: StyleOptions): Layer[] {
   const isSelected = ["==", ["get", "id"], o.selected ?? ""];
   const ink = satellite ? "#ffffff" : "#1f2225";
   const halo = satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)";
-  const dark = satellite ? "#f4f4f5" : "#1f2225";
+  const dark = HARD[o.basemap];
   const graded = ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], dark];
   const lineColor = o.mode === "hiking" ? (satellite ? "#ffd9a8" : mode.color) : [...graded, satellite ? "#e9d5ff" : mode.color];
   const area = ["match", ["get", "kind"], "ski_area", "#2c6aa8", PARK_COLOR];

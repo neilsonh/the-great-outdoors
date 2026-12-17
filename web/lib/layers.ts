@@ -13,7 +13,7 @@ export const FIRE = "#d7261e";
 export const SNOW = ["#b9d7ea", "#6aaed6", "#2f7fbc", "#17457a"];
 export const SNOW_STEPS = [12, 36, 72];
 export const VEHICLES: Record<string, Swatch> = {
-  car: { color: "#334155", label: "Any car" },
+  car: { color: "#2563eb", label: "Any car" },
   high_clearance: { color: "#c2552d", label: "High clearance" },
   atv: { color: "#0e8a93", label: "ATV" },
   motorcycle: { color: "#b02a78", label: "Motorcycle" },

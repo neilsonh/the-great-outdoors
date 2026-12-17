@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
-import { KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
+import { HARD, KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
 import { LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
@@ -306,11 +306,11 @@ export function Explorer() {
           </div>
           <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 text-xs text-ink-muted md:mt-2.5">
             {activeMode.legend.map((item) => {
-              const color = item.color ?? activeMode.color;
+              const color = item.color === "hard" ? HARD[basemap] : (item.color ?? activeMode.color);
               return (
                 <li key={item.label} className="flex items-center gap-1.5">
                   {item.mark === "line" ? (
-                    <span className="h-[3px] w-3.5 rounded-full" style={{ background: color }} />
+                    <span className="h-[3px] w-3.5 rounded-full ring-1 ring-ink-faint/30" style={{ background: color }} />
                   ) : (
                     <span className="size-2 rounded-full" style={item.mark === "ring" ? { boxShadow: `inset 0 0 0 1.5px ${color}` } : { background: color }} />
                   )}

@@ -29,7 +29,7 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     legend: [
       { mark: "line", label: "Easy", color: "#2f9a5f" },
       { mark: "line", label: "Medium", color: "#2c6aa8" },
-      { mark: "line", label: "Hard", color: "var(--color-ink)" },
+      { mark: "line", label: "Hard", color: "hard" },
       { mark: "line", label: "Not rated" },
       { mark: "dot", label: "Bike park, trailhead" },
     ],
@@ -70,6 +70,7 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
   },
 ];
 
+export const HARD = { terrain: "#1f2225", satellite: "#f4f4f5" };
 export const PARK_COLOR = "#2f6b4f";
 
 export const KIND: Record<string, { label: string; minZoom: number }> = {
