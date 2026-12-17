@@ -143,6 +143,17 @@ class PermitZoneTests(unittest.TestCase):
         )
         self.assertEqual((requests, len(self.asked)), (1, 3))
 
+    def test_a_river_out_of_season_has_no_dates_but_other_errors_still_count(self):
+        def closed(*a):
+            raise IOError('recgov: HTTP 400 on x: {"error":"The season has not been opened for this location"}')
+
+        def broken(*a):
+            raise IOError("recgov: HTTP 400 on x: bad request")
+
+        self.assertEqual(self.read("permitwbe", closed)[0], [])
+        with self.assertRaises(IOError):
+            self.read("permitwbe", broken)
+
     def test_a_hunting_permit_has_no_calendar_to_ask_for(self):
         self.stop_after = 0
         self.assertEqual(self.read("permithunting", self.site)[0], [])

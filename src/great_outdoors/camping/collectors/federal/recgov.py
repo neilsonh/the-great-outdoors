@@ -41,6 +41,7 @@ PERMIT_SYSTEMS = {
 }
 BY_ZONE = "permititinerary"
 NO_CALENDAR = "permithunting"
+OFF_SEASON = "season has not been opened"
 ZONE_REUSE_SECONDS = 6 * 3600
 WATCHED_ZONE_REUSE_SECONDS = 30 * 60
 
@@ -393,7 +394,12 @@ def read_month(conn, provider, facility, month, today, fetcher):
         text, asked = read_zones(conn, facility, month, fetcher)
         return parse(BY_ZONE, text, month), text, text, asked
     url, body = request_for(facility["endpoint"], facility["ext_id"], month)
-    text = fetcher(conn, provider["id"], url, body)
+    try:
+        text = fetcher(conn, provider["id"], url, body)
+    except IOError as e:
+        if OFF_SEASON not in str(e):
+            raise
+        return [], "{}", "{}", 1
     return parse(facility["endpoint"], text, month), text, text, 1
 
 
