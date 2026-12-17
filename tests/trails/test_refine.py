@@ -58,6 +58,10 @@ class TrailRulesTests(unittest.TestCase):
         self.way(13, "Porcupine Rim", -109.59, -109.58)
         counts = self.build()
         self.assertEqual(counts["trail"], 2)
+        drawn = self.conn.execute(
+            "SELECT GeometryType(geom), ST_NumGeometries(shape) FROM trails WHERE name = 'Slickrock Trail'"
+        ).fetchone()
+        self.assertEqual(drawn, ("POINT", 2))
         row = self.conn.execute("SELECT use, mtb_scale, length_m FROM trails WHERE name = 'Slickrock Trail'").fetchone()
         self.assertEqual(row[:2], ("mountain biking", "3"))
         self.assertGreater(row[2], 1500)

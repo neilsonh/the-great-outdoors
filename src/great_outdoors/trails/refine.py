@@ -18,8 +18,8 @@ SAME_AS_ROUTE_LIKENESS = 0.9
 A_TRAIL = """name IS NOT NULL AND (kind IN ('path', 'footway', 'bridleway')
     OR (kind = 'track' AND COALESCE(mtb_scale, mtb_scale_imba, sac_scale) IS NOT NULL))"""
 ROUTES = f"""
-INSERT INTO stage (source, source_id, name, geom, facts, field_sources)
-SELECT '{ROUTE}', relation_id::text, name, ST_PointOnSurface(geom),
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
+SELECT '{ROUTE}', relation_id::text, name, ST_PointOnSurface(geom), geom,
        jsonb_strip_nulls(jsonb_build_object(
            'use', CASE WHEN route = 'mtb' THEN 'mountain biking' ELSE 'hiking' END, 'network', network,
            'mtb_scale', mtb_scale, 'mtb_scale_imba', mtb_scale_imba, 'website', tags->>'website',
@@ -57,8 +57,8 @@ WHERE NOT EXISTS (SELECT 1 FROM thing_sources o WHERE o.source = '{WAYS}' AND o.
 ORDER BY w.source_id, name_likeness(w.name, r.name) DESC, r.relation_id
 """
 WAYS_STAGE = f"""
-INSERT INTO stage (source, source_id, name, geom, facts, field_sources)
-SELECT '{WAYS}', w.source_id, w.name, ST_PointOnSurface(w.geom),
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
+SELECT '{WAYS}', w.source_id, w.name, ST_PointOnSurface(w.geom), w.geom,
        jsonb_strip_nulls(jsonb_build_object(
            'use', CASE WHEN w.mtb_scale IS NOT NULL OR w.mtb_scale_imba IS NOT NULL THEN 'mountain biking'
                        ELSE 'hiking' END,
@@ -111,7 +111,7 @@ CREATE OR REPLACE VIEW trails AS
 SELECT t.id, t.name, t.status, t.facts->>'use' AS use, t.facts->>'network' AS network,
        (t.facts->>'length_m')::integer AS length_m, t.facts->>'sac_scale' AS sac_scale,
        t.facts->>'mtb_scale' AS mtb_scale, t.facts->>'mtb_scale_imba' AS mtb_scale_imba,
-       t.facts->>'surface' AS surface, (t.facts->>'bicycle')::boolean AS bicycle, t.geom
+       t.facts->>'surface' AS surface, (t.facts->>'bicycle')::boolean AS bicycle, t.geom, t.shape
 FROM things t WHERE t.kind = '{TRAIL}';
 CREATE OR REPLACE VIEW trailheads AS
 SELECT t.id, t.name, t.status, t.facts->>'operator' AS operator, t.facts->>'fee' AS fee, t.geom

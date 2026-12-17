@@ -18,6 +18,7 @@ CREATE TEMP TABLE IF NOT EXISTS stage (
     source_id text NOT NULL,
     name text,
     geom geometry,
+    shape geometry,
     facts jsonb NOT NULL DEFAULT '{}',
     field_sources jsonb NOT NULL DEFAULT '{}',
     parent_source text,
@@ -114,6 +115,7 @@ def finish_build(conn, build_id, counts):
 
 def empty_stage(conn):
     conn.execute(STAGE)
+    conn.execute("ALTER TABLE stage ADD COLUMN IF NOT EXISTS shape geometry")
     conn.execute("TRUNCATE stage")
 
 
@@ -172,7 +174,7 @@ def apply(conn, kind, build_id):
     conn.execute(
         """
         UPDATE things t
-        SET name = s.name, geom = s.geom, facts = s.facts, parent_id = p.thing_id,
+        SET name = s.name, geom = s.geom, shape = s.shape, facts = s.facts, parent_id = p.thing_id,
             status = CASE WHEN t.status = 'gone' THEN 'active' ELSE t.status END,
             last_seen = now(), last_build_id = %(build)s
         FROM stage s

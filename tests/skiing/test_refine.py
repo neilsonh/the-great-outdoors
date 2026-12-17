@@ -70,6 +70,8 @@ class SkiingRulesTests(unittest.TestCase):
         rows = self.conn.execute("SELECT kind, parent_id FROM things WHERE kind <> 'ski_area' ORDER BY kind").fetchall()
         self.assertEqual(rows, [("ski_lift", "SK-0000001"), ("ski_run", "SK-0000001")])
         self.assertGreater(self.conn.execute("SELECT length_m FROM ski_runs").fetchone()[0], 1000)
+        shapes = self.conn.execute("SELECT kind, GeometryType(shape) FROM things ORDER BY kind").fetchall()
+        self.assertEqual(shapes, [("ski_area", None), ("ski_lift", "LINESTRING"), ("ski_run", "LINESTRING")])
 
     def test_any_osm_ski_area_within_500_m_is_the_same_place(self):
         self.area("a", "Alta Ski Area")

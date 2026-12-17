@@ -26,8 +26,8 @@ def sourced(*fields):
 
 
 AREAS = f"""
-INSERT INTO stage (source, source_id, name, geom, facts, field_sources)
-SELECT 'openskimap_area', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326),
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
+SELECT 'openskimap_area', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326), CASE WHEN ST_Dimension(geom) = 2 THEN ST_SetSRID(geom, 4326) END,
        jsonb_strip_nulls(jsonb_build_object(
            'state', state, 'operating', status, 'activities', to_jsonb(activities), 'website', website,
            'runs', runs, 'lifts', lifts, 'min_elevation_m', min_elevation_m, 'max_elevation_m', max_elevation_m)),
@@ -35,8 +35,8 @@ SELECT 'openskimap_area', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326),
 FROM src_openskimap.ski_areas
 """
 RUNS = f"""
-INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
-SELECT 'openskimap_run', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326),
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources, parent_source, parent_source_id)
+SELECT 'openskimap_run', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326), ST_SetSRID(geom, 4326),
        jsonb_strip_nulls(jsonb_build_object(
            'state', state, 'difficulty', difficulty, 'uses', to_jsonb(uses), 'grooming', grooming, 'lit', lit,
            'snowmaking', snowmaking, 'gladed', gladed, 'operating', status,
@@ -46,8 +46,8 @@ SELECT 'openskimap_run', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326),
 FROM src_openskimap.runs
 """
 LIFTS = f"""
-INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
-SELECT 'openskimap_lift', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326),
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources, parent_source, parent_source_id)
+SELECT 'openskimap_lift', id, name, ST_SetSRID(ST_PointOnSurface(geom), 4326), ST_SetSRID(geom, 4326),
        jsonb_strip_nulls(jsonb_build_object(
            'state', state, 'lift_type', lift_type, 'capacity', capacity, 'occupancy', occupancy,
            'operating', status, 'length_m', ROUND(ST_Length(geom::geography)))),
@@ -84,18 +84,18 @@ SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'operating'
        t.facts->'activities' AS activities, t.facts->>'website' AS website,
        (t.facts->>'runs')::integer AS runs, (t.facts->>'lifts')::integer AS lifts,
        (t.facts->>'min_elevation_m')::real AS min_elevation_m,
-       (t.facts->>'max_elevation_m')::real AS max_elevation_m, t.geom
+       (t.facts->>'max_elevation_m')::real AS max_elevation_m, t.geom, t.shape
 FROM things t WHERE t.kind = '{AREA}';
 CREATE OR REPLACE VIEW ski_runs AS
 SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'state' AS state, t.facts->>'difficulty' AS difficulty,
        t.facts->'uses' AS uses, t.facts->>'grooming' AS grooming, (t.facts->>'lit')::boolean AS lit,
        (t.facts->>'snowmaking')::boolean AS snowmaking, (t.facts->>'gladed')::boolean AS gladed,
-       (t.facts->>'length_m')::integer AS length_m, t.geom
+       (t.facts->>'length_m')::integer AS length_m, t.geom, t.shape
 FROM things t WHERE t.kind = '{RUN}';
 CREATE OR REPLACE VIEW ski_lifts AS
 SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'state' AS state, t.facts->>'lift_type' AS lift_type,
        (t.facts->>'capacity')::integer AS capacity, (t.facts->>'occupancy')::integer AS occupancy,
-       (t.facts->>'length_m')::integer AS length_m, t.geom
+       (t.facts->>'length_m')::integer AS length_m, t.geom, t.shape
 FROM things t WHERE t.kind = '{LIFT}';
 """
 
