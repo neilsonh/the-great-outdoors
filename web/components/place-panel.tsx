@@ -1,0 +1,193 @@
+"use client";
+
+import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
+import { KIND, colorOf } from "@/lib/kinds";
+import type { Night, Thing } from "@/lib/thing";
+
+const DANGER = ["", "#4caf50", "#f5c518", "#f28c28", "#d93025", "#18181b"];
+
+function Nights({ nights }: { nights: Night[] }) {
+  const open = nights.filter((n) => n.available > 0).length;
+  const most = Math.max(1, ...nights.map((n) => n.available + n.reserved));
+  return (
+    <section className="mt-5 border-t border-line pt-4">
+      <div className="flex items-baseline justify-between">
+        <h3 className="text-sm font-medium">Next {nights.length} nights</h3>
+        <p className="text-xs tabular-nums text-ink-faint">
+          {open === 0 ? "Nothing open" : `${open} with openings`}
+        </p>
+      </div>
+      <ol className="mt-3 flex h-12 items-end gap-[3px]" aria-label="Sites open each night">
+        {nights.map((n) => {
+          const closed = n.closed > 0 && n.available + n.reserved === 0;
+          const height = closed ? 12 : Math.max(12, Math.round(((n.available + n.reserved) / most) * 100));
+          const share = n.available + n.reserved === 0 ? 0 : n.available / (n.available + n.reserved);
+          return (
+            <li
+              key={n.night}
+              title={`${n.night}: ${closed ? "closed" : `${n.available} open, ${n.reserved} booked`}`}
+              className="flex-1 overflow-hidden rounded-[3px] bg-line"
+              style={{ height: `${height}%` }}
+            >
+              <div className="w-full bg-accent" style={{ height: `${share * 100}%` }} />
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-ink-faint">
+        <span>{nights[0].night.slice(5).replace("-", "/")}</span>
+        <span>{nights[nights.length - 1].night.slice(5).replace("-", "/")}</span>
+      </div>
+    </section>
+  );
+}
+
+export function PlacePanel({
+  thing,
+  loading,
+  onClose,
+  onOpen,
+}: {
+  thing: Thing | null;
+  loading: boolean;
+  onClose: () => void;
+  onOpen: (id: string) => void;
+}) {
+  if (!thing) {
+    return loading ? (
+      <div className="card panel rounded-2xl p-5" aria-busy="true">
+        <div className="h-3 w-20 animate-pulse rounded bg-line" />
+        <div className="mt-3 h-6 w-3/4 animate-pulse rounded bg-line" />
+        <div className="mt-5 h-3 w-full animate-pulse rounded bg-line" />
+        <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-line" />
+      </div>
+    ) : null;
+  }
+  const kind = KIND[thing.kind];
+  const rows = factRows(thing);
+  const url = link(thing);
+  const land = [thing.public_land, managerName(thing.manager)].filter(Boolean).join(" · ");
+  return (
+    <article key={thing.id} className="card panel max-h-full overflow-y-auto rounded-2xl p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+          <span className="size-2 rounded-full" style={{ background: colorOf(thing.kind) }} />
+          {kind?.label ?? thing.kind}
+          {thing.state && <span className="text-ink-faint">{thing.state}</span>}
+        </p>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="press -mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-full text-ink-faint hover:bg-line/60 hover:text-ink"
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
+        </button>
+      </div>
+      <h2 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight">
+        {thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`}
+      </h2>
+      {thing.parent && (
+        <button onClick={() => onOpen(thing.parent!.id)} className="mt-1 text-left text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline">
+          in {thing.parent.name ?? KIND[thing.parent.kind]?.label}
+        </button>
+      )}
+
+      {thing.fire && (
+        <p className="mt-4 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn">
+          Inside the {thing.fire.fire} fire perimeter
+          {thing.fire.acres ? `, ${Math.round(thing.fire.acres).toLocaleString("en-US")} acres` : ""}.
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {rows.map((r) => (
+            <div key={r.label} className="contents">
+              <dt className="text-ink-faint">{r.label}</dt>
+              <dd className="tabular-nums first-letter:uppercase">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {thing.inside.length > 0 && (
+        <p className="mt-4 text-sm text-ink-muted">
+          {thing.inside
+            .map((i) => `${i.count.toLocaleString("en-US")} ${(KIND[i.kind]?.label ?? i.kind).toLowerCase()}${i.count === 1 ? "" : "s"}`)
+            .join(", ")}
+        </p>
+      )}
+
+      {thing.nights.length > 0 && <Nights nights={thing.nights} />}
+
+      {thing.trails.length > 0 && (
+        <section className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-medium">Trails from here</h3>
+          <ul className="mt-2 space-y-1">
+            {thing.trails.map((t) => (
+              <li key={t.id}>
+                <button onClick={() => onOpen(t.id)} className="flex w-full items-baseline justify-between gap-3 text-left text-sm hover:text-accent">
+                  <span>{t.name}</span>
+                  {t.length_m ? <span className="shrink-0 tabular-nums text-ink-faint">{miles(t.length_m)}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(thing.snow || thing.avalanche) && (
+        <section className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-medium">Conditions</h3>
+          <dl className="mt-2 space-y-1.5 text-sm">
+            {thing.snow && (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-faint">Snow depth</dt>
+                <dd className="text-right tabular-nums">
+                  {Math.round(thing.snow.snow_depth_in)} in
+                  <span className="block text-xs text-ink-faint">
+                    {thing.snow.station_name}, {miles(thing.snow.station_meters)} away
+                  </span>
+                </dd>
+              </div>
+            )}
+            {thing.avalanche && (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-faint">Avalanche</dt>
+                <dd className="flex items-center gap-2 text-right first-letter:uppercase">
+                  {thing.avalanche.danger_level ? (
+                    <span className="size-2.5 rounded-full" style={{ background: DANGER[thing.avalanche.danger_level] }} />
+                  ) : null}
+                  {thing.avalanche.danger ?? "No rating"}
+                  <span className="text-xs text-ink-faint">{thing.avalanche.zone}</span>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
+
+      {(land || thing.protected_area) && (
+        <section className="mt-5 border-t border-line pt-4 text-sm">
+          <h3 className="font-medium">Land</h3>
+          {land && <p className="mt-2 text-ink-muted">{land}</p>}
+          {thing.protected_area && <p className="mt-1 text-ink-muted">{thing.protected_area}</p>}
+          {accessLabel(thing.access) && <p className="mt-1 text-ink-faint">{accessLabel(thing.access)}</p>}
+        </section>
+      )}
+
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="text-xs tabular-nums text-ink-faint">
+          {thing.lat.toFixed(4)}, {thing.lon.toFixed(4)}
+        </p>
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer" className="press rounded-full bg-ink px-4 py-2 text-sm font-medium text-bg">
+            {thing.facts.booking_system ? "Book" : "Website"}
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}

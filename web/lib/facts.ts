@@ -1,0 +1,96 @@
+import type { Thing } from "@/lib/thing";
+
+const MANAGERS: Record<string, string> = {
+  USFS: "US Forest Service",
+  NPS: "National Park Service",
+  BLM: "Bureau of Land Management",
+  FWS: "US Fish & Wildlife Service",
+  USACE: "Army Corps of Engineers",
+  USBR: "Bureau of Reclamation",
+  SPR: "State parks",
+  SDNR: "State natural resources",
+  SFW: "State fish & wildlife",
+  SLB: "State land board",
+  CNTY: "County",
+  CITY: "City",
+  NGO: "Non-profit",
+  TRIB: "Tribal",
+  DOD: "Department of Defense",
+};
+const ACCESS: Record<string, string> = { OA: "Open to the public", RA: "Restricted access", XA: "Closed to the public" };
+
+export function miles(meters: number) {
+  const value = meters / 1609.344;
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} mi`;
+}
+
+export function feet(meters: number) {
+  return `${Math.round(meters * 3.28084).toLocaleString("en-US")} ft`;
+}
+
+function text(value: unknown) {
+  return typeof value === "string" || typeof value === "number" ? String(value) : null;
+}
+
+export function managerName(code: string | null) {
+  return code ? (MANAGERS[code] ?? code) : null;
+}
+
+export function accessLabel(code: string | null) {
+  return code ? (ACCESS[code] ?? null) : null;
+}
+
+export function factRows(thing: Thing): { label: string; value: string }[] {
+  const f = thing.facts;
+  const rows: [string, string | null][] = [];
+  const number = (key: string) => (typeof f[key] === "number" ? (f[key] as number) : null);
+  if (thing.kind === "trail") {
+    rows.push(["Length", number("length_m") ? miles(number("length_m")!) : null]);
+    rows.push(["Use", text(f.use)]);
+    rows.push(["Surface", text(f.surface)]);
+    rows.push(["Bike difficulty", text(f.mtb_scale_imba) ?? text(f.mtb_scale)]);
+    rows.push(["Hiking difficulty", text(f.sac_scale)?.replaceAll("_", " ") ?? null]);
+  }
+  if (thing.kind === "climbing_route") {
+    rows.push(["Grade", text(f.grade_yds) ?? text(f.grade_vscale) ?? text(f.grade_french)]);
+    rows.push(["Type", Array.isArray(f.types) ? f.types.join(", ") : text(f.types)]);
+    rows.push(["Length", number("length_ft") ? `${number("length_ft")} ft` : null]);
+    rows.push(["Stars", number("stars") ? `${number("stars")!.toFixed(1)} of 4 (${number("votes") ?? 0} votes)` : null]);
+    rows.push(["Safety", text(f.safety)]);
+    rows.push(["First ascent", text(f.first_ascent)]);
+  }
+  if (thing.kind === "crag" || thing.kind === "climbing_area") rows.push(["Routes", text(f.routes)]);
+  if (thing.kind === "ski_area") {
+    rows.push(["Runs", number("runs") ? text(f.runs) : null]);
+    rows.push(["Lifts", number("lifts") ? text(f.lifts) : null]);
+    const [low, high] = [number("min_elevation_m"), number("max_elevation_m")];
+    rows.push(["Elevation", low && high ? `${feet(low)} to ${feet(high)}` : null]);
+    rows.push(["Vertical", low && high ? feet(high - low) : null]);
+  }
+  if (thing.kind === "ski_run") {
+    rows.push(["Difficulty", text(f.difficulty)]);
+    rows.push(["Length", number("length_m") ? miles(number("length_m")!) : null]);
+    rows.push(["Grooming", text(f.grooming)]);
+  }
+  if (thing.kind === "ski_lift") {
+    rows.push(["Type", text(f.lift_type)?.replaceAll("_", " ") ?? null]);
+    rows.push(["Length", number("length_m") ? miles(number("length_m")!) : null]);
+  }
+  if (thing.kind === "hot_spring") rows.push(["Temperature", number("temp_f") ? `${Math.round(number("temp_f")!)}°F` : text(f.heat)]);
+  if (thing.kind === "campground") {
+    rows.push(["Sites", text(f.sites)]);
+    rows.push(["Booking", f.booking_system ? "Reservable online" : "Not reservable online"]);
+    rows.push(["Fee", text(f.fee)]);
+  }
+  if (thing.kind === "campsite") {
+    rows.push(["Type", text(f.type)]);
+    rows.push(["Loop", text(f.loop)]);
+  }
+  rows.push(["Operator", text(f.operator)]);
+  return rows.filter((r): r is [string, string] => r[1] !== null).map(([label, value]) => ({ label, value }));
+}
+
+export function link(thing: Thing) {
+  const url = thing.facts.url ?? thing.facts.website;
+  return typeof url === "string" && /^https?:\/\//.test(url) ? url : null;
+}

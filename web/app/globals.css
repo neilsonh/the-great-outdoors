@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-ink: #18181b;
+  --color-ink-muted: #52525b;
+  --color-ink-faint: #71717a;
+  --color-line: #e4e4e7;
+  --color-accent: #2f6b4f;
+  --color-warn: #c2410c;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111113;
+    --color-surface: #1a1a1d;
+    --color-ink: #f2f2f3;
+    --color-ink-muted: #b4b4bb;
+    --color-ink-faint: #8e8e96;
+    --color-line: #2c2c31;
+    --color-accent: #6fbf97;
+    --color-warn: #fb923c;
+  }
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  color-scheme: light dark;
+}
+
+.card {
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 12px 32px -12px rgb(0 0 0 / 0.22);
+}
+
+.press {
+  transition: transform 150ms var(--ease-out);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+.panel {
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .panel {
+    transition: none;
+  }
+}
+
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 10px;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 8px 24px -10px rgb(0 0 0 / 0.25) !important;
+}

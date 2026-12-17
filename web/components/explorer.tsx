@@ -1,0 +1,235 @@
+"use client";
+
+import maplibregl, { type Map as MapLibre } from "maplibre-gl";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PlacePanel } from "@/components/place-panel";
+import { ACTIVITIES, KIND, colorOf, type Activity } from "@/lib/kinds";
+import { CLICKABLE, mapStyle, type Basemap } from "@/lib/map-style";
+import type { Thing } from "@/lib/thing";
+
+type Hit = { id: string; kind: string; name: string; lon: number; lat: number; state: string | null };
+
+const START = { center: [-111.2, 39.6] as [number, number], zoom: 5.6 };
+const SEARCH_DELAY_MS = 180;
+
+function selectedFromUrl() {
+  const id = new URLSearchParams(window.location.search).get("place");
+  return id && /^[A-Z]{2}-\d{7}$/.test(id) ? id : null;
+}
+
+export function Explorer() {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<MapLibre | null>(null);
+  const styled = useRef(false);
+  const [basemap, setBasemap] = useState<Basemap>("terrain");
+  const [tilted, setTilted] = useState(false);
+  const [hidden, setHidden] = useState<Activity[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [thing, setThing] = useState<Thing | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [failed, setFailed] = useState(false);
+
+  const open = useCallback((id: string | null) => {
+    setSelected(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("place", id);
+    else url.searchParams.delete("place");
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  useEffect(() => {
+    const first = selectedFromUrl();
+    const instance = new maplibregl.Map({
+      container: container.current!,
+      style: mapStyle({ basemap: "terrain", hidden: [], selected: first, origin: window.location.origin }),
+      ...START,
+      minZoom: 3,
+      maxZoom: 17,
+      maxPitch: 70,
+      hash: "map",
+      attributionControl: { compact: true },
+    });
+    map.current = instance;
+    instance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    instance.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "bottom-right");
+    instance.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-left");
+    instance.on("click", (event) => {
+      const box: [maplibregl.PointLike, maplibregl.PointLike] = [
+        [event.point.x - 5, event.point.y - 5],
+        [event.point.x + 5, event.point.y + 5],
+      ];
+      const found = CLICKABLE.flatMap((layer) => instance.queryRenderedFeatures(box, { layers: [layer] }))[0];
+      open(typeof found?.properties?.id === "string" ? found.properties.id : null);
+    });
+    for (const layer of CLICKABLE.slice(0, 2)) {
+      instance.on("mouseenter", layer, () => (instance.getCanvas().style.cursor = "pointer"));
+      instance.on("mouseleave", layer, () => (instance.getCanvas().style.cursor = ""));
+    }
+    instance.on("error", (event) => {
+      if (String(event.error?.message ?? "").includes("/tiles/")) setFailed(true);
+    });
+    queueMicrotask(() => setSelected(first));
+    return () => {
+      styled.current = false;
+      instance.remove();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!styled.current) {
+      styled.current = true;
+      return;
+    }
+    map.current?.setStyle(mapStyle({ basemap, hidden, selected, origin: window.location.origin }), { diff: true });
+  }, [basemap, hidden, selected]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const apply = () => {
+      instance.setTerrain(tilted ? { source: "terrain", exaggeration: 1.35 } : null);
+      instance.easeTo({ pitch: tilted ? 58 : 0, duration: 700 });
+    };
+    if (instance.isStyleLoaded()) apply();
+    else instance.once("idle", apply);
+  }, [tilted]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const stop = new AbortController();
+    queueMicrotask(() => setLoading(true));
+    fetch(`/api/thing/${selected}`, { signal: stop.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((found: Thing | null) => {
+        setThing(found);
+        setLoading(false);
+        if (!found) return;
+        const instance = map.current!;
+        const padding = { top: 80, bottom: 80, right: 80, left: window.innerWidth >= 768 ? 460 : 80 };
+        if (found.bounds) {
+          instance.fitBounds([found.bounds[0], found.bounds[1], found.bounds[2], found.bounds[3]], { padding, maxZoom: 14, duration: 900 });
+        } else if (!instance.getBounds().contains([found.lon, found.lat]) || instance.getZoom() < KIND[found.kind].minZoom) {
+          instance.flyTo({ center: [found.lon, found.lat], zoom: Math.max(instance.getZoom(), KIND[found.kind].minZoom + 1.5, 11), padding, duration: 1100 });
+        }
+      })
+      .catch(() => {});
+    return () => stop.abort();
+  }, [selected]);
+
+  useEffect(() => {
+    if (query.trim().length < 3) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { signal: stop.signal })
+        .then((response) => (response.ok ? response.json() : []))
+        .then(setHits)
+        .catch(() => {});
+    }, SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [query]);
+
+  const shownHits = query.trim().length < 3 ? [] : hits;
+  const shownThing = selected && thing?.id === selected ? thing : null;
+
+  return (
+    <main className="relative h-full w-full">
+      <div className="absolute inset-0">
+        <div ref={container} className="h-full w-full" />
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-3 top-3 bottom-10 flex flex-col gap-3 md:left-4 md:top-4 md:w-[380px]">
+        <div className="card pointer-events-auto rounded-2xl p-3">
+          <div className="flex items-center gap-3 px-1.5">
+            <h1 className="text-[15px] font-semibold tracking-tight">The Great Outdoors</h1>
+          </div>
+          <div className="relative mt-2.5">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search parks, trails, crags"
+              aria-label="Search places"
+              className="h-10 w-full rounded-xl border border-line bg-bg/70 px-3.5 text-sm text-ink placeholder:text-ink-faint focus:border-ink-faint focus:outline-none"
+            />
+            {shownHits.length > 0 && (
+              <ul className="mt-2 max-h-72 overflow-y-auto">
+                {shownHits.map((hit) => (
+                  <li key={hit.id}>
+                    <button
+                      onClick={() => {
+                        setQuery("");
+                        open(hit.id);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-line/50"
+                    >
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(hit.kind) }} />
+                      <span className="min-w-0 flex-1 truncate">{hit.name}</span>
+                      <span className="shrink-0 text-xs text-ink-faint">
+                        {KIND[hit.kind]?.label}
+                        {hit.state ? `, ${hit.state}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {ACTIVITIES.map((activity) => {
+              const on = !hidden.includes(activity.id);
+              return (
+                <button
+                  key={activity.id}
+                  aria-pressed={on}
+                  onClick={() => setHidden(on ? [...hidden, activity.id] : hidden.filter((a) => a !== activity.id))}
+                  className={`press flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] ${
+                    on ? "border-line bg-surface text-ink" : "border-transparent bg-line/40 text-ink-faint"
+                  }`}
+                >
+                  <span className="size-2 rounded-full" style={{ background: on ? activity.color : "transparent", boxShadow: on ? "none" : `inset 0 0 0 1.5px ${activity.color}` }} />
+                  {activity.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="pointer-events-auto mt-auto min-h-0 md:mt-0">
+          <PlacePanel thing={shownThing} loading={Boolean(selected) && loading} onClose={() => open(null)} onOpen={open} />
+        </div>
+      </div>
+
+      <div className="card absolute right-3 top-3 hidden items-center gap-1 rounded-full p-1 md:right-4 md:top-4 md:flex">
+        {(["terrain", "satellite"] as Basemap[]).map((mode) => (
+          <button
+            key={mode}
+            aria-pressed={basemap === mode}
+            onClick={() => setBasemap(mode)}
+            className={`press h-8 rounded-full px-3.5 text-[13px] font-medium ${basemap === mode ? "bg-ink text-bg" : "text-ink-muted hover:text-ink"}`}
+          >
+            {mode === "terrain" ? "Terrain" : "Satellite"}
+          </button>
+        ))}
+        <span className="mx-0.5 h-4 w-px bg-line" />
+        <button
+          aria-pressed={tilted}
+          onClick={() => setTilted(!tilted)}
+          className={`press h-8 rounded-full px-3.5 text-[13px] font-medium ${tilted ? "bg-ink text-bg" : "text-ink-muted hover:text-ink"}`}
+        >
+          3D
+        </button>
+      </div>
+
+      {failed && (
+        <p className="card absolute bottom-12 left-1/2 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-ink-muted">
+          Can&apos;t reach the database. Start it with <code className="text-ink">docker compose up -d</code>.
+        </p>
+      )}
+    </main>
+  );
+}

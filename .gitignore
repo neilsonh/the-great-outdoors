@@ -9,3 +9,7 @@ dist/
 .DS_Store
 .env
 .ruff_cache/
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
