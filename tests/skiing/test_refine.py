@@ -73,6 +73,30 @@ class SkiingRulesTests(unittest.TestCase):
         shapes = self.conn.execute("SELECT kind, GeometryType(shape) FROM things ORDER BY kind").fetchall()
         self.assertEqual(shapes, [("ski_area", None), ("ski_lift", "LINESTRING"), ("ski_run", "LINESTRING")])
 
+    def test_a_resort_has_a_chairlift_and_several_downhill_runs(self):
+        for id, lift, runs, use in (
+            ("resort", "chair_lift", 5, "downhill"),
+            ("tow", "rope_tow", 9, "downhill"),
+            ("few", "chair_lift", 2, "downhill"),
+            ("nordic", "chair_lift", 9, "nordic"),
+        ):
+            self.area(id, id, where=(ALTA[0] + len(id), ALTA[1]))
+            self.conn.execute(
+                "INSERT INTO src_openskimap.lifts (id, lift_type, ski_area_id, geom)"
+                " VALUES (%s, %s, %s, 'SRID=4326;LINESTRING(-111.64 40.58, -111.63 40.59)')",
+                (id, lift, id),
+            )
+            for n in range(runs):
+                self.conn.execute(
+                    "INSERT INTO src_openskimap.runs (id, uses, ski_area_id, geom)"
+                    " VALUES (%s, %s, %s, 'SRID=4326;LINESTRING(-111.64 40.59, -111.63 40.58)')",
+                    (f"{id}{n}", [use], id),
+                )
+        for _ in range(2):
+            self.assertEqual(self.build()["resorts"], 1)
+            rows = self.conn.execute("SELECT name FROM things WHERE facts ? 'resort'").fetchall()
+            self.assertEqual(rows, [("resort",)])
+
     def test_any_osm_ski_area_within_500_m_is_the_same_place(self):
         self.area("a", "Alta Ski Area")
         self.osm(1, "Alta", 300)

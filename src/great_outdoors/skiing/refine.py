@@ -78,6 +78,16 @@ CLOSED_WITH_ITS_AREA = """
 UPDATE things c SET status = 'closed' FROM things a
 WHERE c.parent_id = a.id AND a.status = 'closed' AND c.kind = ANY(%s) AND c.status = 'active'
 """
+RESORT_LIFTS = ("chair_lift", "gondola", "cable_car", "mixed_lift")
+RESORT_RUNS = 5
+MARK_RESORTS = f"""
+UPDATE things a SET facts = facts || '{{"resort": true}}'
+WHERE a.kind = '{AREA}' AND a.status = 'active' AND a.name IS NOT NULL
+  AND EXISTS (SELECT 1 FROM things l WHERE l.parent_id = a.id AND l.kind = '{LIFT}' AND l.status = 'active'
+              AND l.facts->>'lift_type' = ANY(%s))
+  AND %s <= (SELECT count(*) FROM things r WHERE r.parent_id = a.id AND r.kind = '{RUN}' AND r.status = 'active'
+             AND r.facts->'uses' ? 'downhill')
+"""
 VIEWS = f"""
 CREATE OR REPLACE VIEW ski_areas AS
 SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'operating' AS operating,
@@ -120,6 +130,7 @@ def build(conn, log=print):
     counts["gone"] = things.retire(conn, (AREA, RUN, LIFT), build_id)
     conn.execute(MARK_CLOSED, (list(NO_LONGER_RUNNING), [AREA, RUN, LIFT], build_id))
     conn.execute(CLOSED_WITH_ITS_AREA, ([RUN, LIFT],))
+    counts["resorts"] = conn.execute(MARK_RESORTS, (list(RESORT_LIFTS), RESORT_RUNS)).rowcount
     conn.execute(VIEWS)
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(
