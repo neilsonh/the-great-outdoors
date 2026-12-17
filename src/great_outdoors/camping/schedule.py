@@ -12,7 +12,7 @@ WATCH_MIN_SECONDS = 60
 
 JITTER = 0.15
 INTERVALS = {"weekly": 168, "empty": 336, "retry": 6, "day_use": 720}
-SLOW_SYSTEMS = {"reserveamerica": {"weekly": 336}}
+SLOW_SYSTEMS = {"reserveamerica": {"weekly": 336}, "inntopia": {"weekly": 336}}
 
 
 def months(today, ahead=12):
