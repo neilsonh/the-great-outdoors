@@ -283,6 +283,11 @@ def match_nearby(conn, kinds, reach_m, sure_m, sure_likeness, maybe_likeness, un
             "unnamed": unnamed_by_distance,
         },
     ).fetchall()
+    conn.execute(
+        "DELETE FROM possible_matches m USING thing_sources x"
+        " WHERE x.source = m.source AND x.source_id = m.source_id AND x.matched_by <> %s",
+        (OWN_RECORD,),
+    )
     maybe = conn.execute(
         """
         INSERT INTO possible_matches (source, source_id, thing_id, meters, name_likeness)

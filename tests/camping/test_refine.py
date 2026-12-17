@@ -114,6 +114,7 @@ class CampingRulesTests(unittest.TestCase):
         self.facility(1, "Lake Fork Campground")
         self.osm(1, "Lake Fork Campground", 900)
         self.assertEqual(self.build()["osm_same_name"], 1)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 0)
 
     def test_a_differently_named_neighbour_is_its_own_campground(self):
         self.facility(1, "Upper Pines")
