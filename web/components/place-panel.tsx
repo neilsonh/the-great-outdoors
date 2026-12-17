@@ -2,7 +2,9 @@
 
 import { CloseButton } from "@/components/close-button";
 import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
-import { KIND, colorOf } from "@/lib/kinds";
+import { badgeOf } from "@/lib/badges";
+import { MARK_OF, discUrl } from "@/lib/marks";
+import { KIND, MODES, colorOf, type Mode } from "@/lib/kinds";
 import { DANGER } from "@/lib/layers";
 import type { Night, Thing } from "@/lib/thing";
 
@@ -44,14 +46,36 @@ function Nights({ nights }: { nights: Night[] }) {
   );
 }
 
+const INSIDE: Record<Mode, [string, string]> = {
+  camping: ["campground", "campgrounds"],
+  hiking: ["hiking trail", "hiking trails"],
+  biking: ["bike trail", "bike trails"],
+  climbing: ["climbing spot", "climbing spots"],
+  skiing: ["ski run", "ski runs"],
+  hot_springs: ["hot spring", "hot springs"],
+  permits: ["permit", "permits"],
+};
+
+function insideLabel(mode: Mode, count: number) {
+  return `${count.toLocaleString("en-US")} ${INSIDE[mode][count === 1 ? 0 : 1]}`;
+}
+
 export function PlacePanel({
   thing,
   loading,
+  area,
+  counts,
+  mode,
+  onMode,
   onClose,
   onOpen,
 }: {
   thing: Thing | null;
   loading: boolean;
+  area: { id: string; name: string | null } | null;
+  counts: Partial<Record<Mode, number>> | null;
+  mode: Mode;
+  onMode: (mode: Mode) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -66,23 +90,46 @@ export function PlacePanel({
     ) : null;
   }
   const kind = KIND[thing.kind];
-  const rows = factRows(thing);
+  const rows = factRows(thing).filter(({ label }) => label !== "Runs" || !counts?.skiing);
   const url = link(thing);
+  const badge = badgeOf(thing);
   const land = [thing.public_land, managerName(thing.manager)].filter(Boolean).join(" · ");
   return (
     <article key={thing.id} className="card panel max-h-full overflow-y-auto rounded-2xl p-5">
+      {area && (
+        <button onClick={() => onOpen(area.id)} className="press mb-3 flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink">
+          <span aria-hidden>←</span> Back to {area.name ?? "the area"}
+        </button>
+      )}
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
-          <span className="size-2 rounded-full" style={{ background: colorOf(thing.kind) }} />
+          {!badge && (MARK_OF[thing.kind] ? <span aria-hidden className="size-5 bg-contain" style={{ backgroundImage: `url("${discUrl(MARK_OF[thing.kind], colorOf(thing.kind))}")` }} /> : <span className="size-2 rounded-full" style={{ background: colorOf(thing.kind) }} />)}
           {kind?.label ?? thing.kind}
           {thing.state && <span className="text-ink-faint">{thing.state}</span>}
         </p>
         <CloseButton onClose={onClose} />
       </div>
-      <h2 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight">
-        {thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`}
-      </h2>
-      {thing.parent && (
+      <div className={badge ? "mt-1 flex items-center gap-3" : "mt-1.5"}>
+        {badge && <span aria-hidden className="size-14 shrink-0 bg-contain bg-no-repeat" style={{ backgroundImage: `url("${badge}")` }} />}
+        <h2 className="text-xl font-semibold leading-snug tracking-tight">{thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`}</h2>
+      </div>
+      {counts && Object.keys(counts).length > 0 && (
+        <ul aria-label="What is inside" className="mt-3.5 flex flex-wrap gap-1.5">
+          {MODES.filter((m) => counts[m.id]).map((m) => (
+            <li key={m.id}>
+              <button
+                aria-pressed={mode === m.id}
+                onClick={() => onMode(m.id)}
+                className={`press flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] ${mode === m.id ? "border-ink bg-ink text-bg" : "border-line text-ink-muted hover:text-ink"}`}
+              >
+                <span className="size-2 rounded-full" style={{ background: m.color }} />
+                {insideLabel(m.id, counts[m.id]!)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {thing.parent && !area && (
         <button onClick={() => onOpen(thing.parent!.id)} className="mt-1 text-left text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline">
           in {thing.parent.name ?? KIND[thing.parent.kind]?.label}
         </button>

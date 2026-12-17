@@ -2,7 +2,7 @@ import { DESIGNATIONS, OWNERS, ownerOf, type Land } from "./land.ts";
 import { accessLabel, managerName } from "./facts.ts";
 import { PARK_COLOR } from "./kinds.ts";
 
-export type LayerId = "land" | "parks" | "roads" | "fires" | "avalanche" | "snow";
+export type LayerId = "land" | "parks" | "ski" | "roads" | "fires" | "avalanche" | "snow";
 export type Swatch = { color: string; label: string };
 export type Section = { key: string; kicker: string; color: string; title: string; rows: [string, string][]; url?: string; opens?: string };
 export type Spot = { sections: Section[]; landId: number | null; roadId: number | null };
@@ -21,7 +21,8 @@ export const VEHICLES: Record<string, Swatch> = {
 
 export const LAYERS: { id: LayerId; label: string; legend: Swatch[]; minZoom?: number }[] = [
   { id: "land", label: "Public land", legend: OWNERS },
-  { id: "parks", label: "Park boundaries", legend: [] },
+  { id: "parks", label: "Parks and forests", legend: [] },
+  { id: "ski", label: "Ski areas", legend: [] },
   { id: "roads", label: "Forest roads", legend: Object.values(VEHICLES), minZoom: 9 },
   { id: "fires", label: "Wildfires", legend: [] },
   {

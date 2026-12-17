@@ -7,8 +7,7 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     color: "#2f6b4f",
     kinds: ["campground", "campsite"],
     legend: [
-      { mark: "dot", label: "Reservable" },
-      { mark: "ring", label: "Not reservable" },
+      { mark: "dot", label: "Campground" },
     ],
   },
   {
@@ -47,8 +46,9 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     color: "#2c6aa8",
     kinds: ["ski_area", "ski_run", "ski_lift"],
     legend: [
-      { mark: "dot", label: "Ski area" },
-      { mark: "line", label: "Runs by difficulty" },
+      { mark: "line", label: "Easy", color: "#2f9a5f" },
+      { mark: "line", label: "Medium", color: "#2c6aa8" },
+      { mark: "line", label: "Hard", color: "hard" },
     ],
   },
   {

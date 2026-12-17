@@ -1,3 +1,4 @@
+import { STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 
 export type Night = { night: string; available: number; reserved: number; walk_up: number; closed: number };
@@ -6,6 +7,7 @@ export type Thing = {
   id: string;
   kind: string;
   name: string | null;
+  logo: string | null;
   lon: number;
   lat: number;
   bounds: [number, number, number, number] | null;
@@ -26,9 +28,19 @@ export type Thing = {
 };
 
 const THING = `
-SELECT t.id, t.kind, t.name, ST_X(t.geom) AS lon, ST_Y(t.geom) AS lat, t.facts,
+SELECT t.id, t.kind, t.name, ${STATE_LOGO} AS logo, ST_X(t.geom) AS lon, ST_Y(t.geom) AS lat, t.facts,
        CASE WHEN t.shape IS NOT NULL
-            THEN ARRAY[ST_XMin(t.shape), ST_YMin(t.shape), ST_XMax(t.shape), ST_YMax(t.shape)]
+            THEN (
+              SELECT ARRAY[ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)]
+              FROM (
+                SELECT ST_Extent(g) AS e FROM (
+                  SELECT t.shape AS g
+                  UNION ALL
+                  SELECT c.geom FROM things c
+                  WHERE c.parent_id = t.id AND c.kind = 'campground' AND c.status = 'active' AND ST_DWithin(c.geom, t.shape, 0.3)
+                ) around
+              ) x
+            )
             ELSE (
               WITH RECURSIVE under AS (
                 SELECT c.id, c.geom FROM things c WHERE c.parent_id = t.id AND c.status = 'active'

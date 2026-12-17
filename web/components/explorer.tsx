@@ -5,16 +5,43 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
+import { imageOf } from "@/lib/badges";
+import { MARK_OF, discOf, discUrl } from "@/lib/marks";
+import { addTent, growTents } from "@/lib/tent";
+import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
 import { HARD, KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
-import { LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
+import { CHOSEN, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
 import type { Thing } from "@/lib/thing";
 
 type Hit = { id: string; kind: string; name: string; lon: number; lat: number; state: string | null };
 
 const START = { center: [-111.2, 39.6] as [number, number], zoom: 5.6 };
 const SEARCH_DELAY_MS = 180;
+const MOST_FAN_ROOM = 110;
+
+
+function drawBadge(instance: MapLibre, id: string) {
+  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : imageOf(id);
+  const size = shown * 2;
+  const image = new Image(size, size);
+  image.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const pen = canvas.getContext("2d")!;
+    pen.drawImage(image, 0, 0, size, size);
+    if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
+  };
+  image.src = url;
+}
+
+function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number) {
+  const wide = window.innerWidth >= 768;
+  const more = Math.min(room, MOST_FAN_ROOM);
+  const padding = wide ? { top: 80 + more, bottom: 80 + more, right: 80 + more, left: 460 + more } : { top: 170, bottom: Math.round(window.innerHeight * 0.45), right: 30, left: 30 };
+  instance.fitBounds([bounds[0], bounds[1], bounds[2], bounds[3]], { padding, maxZoom: 14, duration: 900 });
+}
 
 function withLand(sections: Section[], land: Section) {
   const park = sections.find((s) => s.key === "park");
@@ -39,6 +66,10 @@ export function Explorer() {
   const [layers, setLayers] = useState<LayerId[]>(() => layersFrom(null));
   const [menu, setMenu] = useState(false);
   const [zoom, setZoom] = useState(START.zoom);
+  const [area, setArea] = useState<{ id: string; name: string | null } | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const inside = useRef<{ area: string | null; ids: Set<string> }>({ area: null, ids: new Set() });
+  const framed = useRef<{ id: string; bounds: NonNullable<Thing["bounds"]> } | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const asking = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -52,6 +83,7 @@ export function Explorer() {
     asking.current?.abort();
     setSpot(null);
     if (id) setMenu(false);
+    else setArea(null);
     setSelected(id);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("place", id);
@@ -82,7 +114,7 @@ export function Explorer() {
     const firstMode = modeOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", mode: firstMode, layers: firstLayers, landSelected: null, roadSelected: null, selected: first, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", mode: firstMode, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -94,6 +126,13 @@ export function Explorer() {
     instance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     instance.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "bottom-right");
     instance.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-left");
+    const drawing = new Set<string>();
+    instance.on("styleimagemissing", ({ id }) => {
+      if (id.startsWith("tent|")) return addTent(instance, id.split("|")[1]);
+      if (!/^(badge|art|mark)\|/.test(id) || drawing.has(id)) return;
+      drawing.add(id);
+      drawBadge(instance, id);
+    });
     instance.on("click", (event) => {
       const box: [maplibregl.PointLike, maplibregl.PointLike] = [
         [event.point.x - 5, event.point.y - 5],
@@ -123,6 +162,7 @@ export function Explorer() {
     });
     instance.on("zoomend", () => setZoom(instance.getZoom()));
     instance.once("load", () => {
+      for (const color of [colorOf("campground"), CHOSEN]) addTent(instance, color);
       if (window.innerWidth < 768) container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     });
     for (const layer of [...THINGS, ...SPOTS]) {
@@ -148,19 +188,36 @@ export function Explorer() {
 
   const landSelected = spot?.landId ?? null;
   const roadSelected = spot?.roadId ?? null;
+  const shownFocus = focus && focus.id === area?.id ? focus : null;
   useEffect(() => {
     if (!styled.current) {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, mode, layers, landSelected, roadSelected, selected, origin: window.location.origin }), { diff: true });
+    map.current?.setStyle(mapStyle({ basemap, mode, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
     const url = new URL(window.location.href);
     url.searchParams.set("mode", mode);
     const shown = layersParam(layers);
     if (shown) url.searchParams.set("layers", shown);
     else url.searchParams.delete("layers");
     window.history.replaceState(null, "", url);
-  }, [basemap, mode, layers, landSelected, roadSelected, selected]);
+  }, [basemap, mode, layers, landSelected, roadSelected, shownFocus, selected]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (instance && shownFocus) growTents(instance, colorOf("campground"));
+  }, [shownFocus, mode]);
+
+  useEffect(() => {
+    if (!shownFocus || framed.current?.id !== shownFocus.id || !thing || thing.id !== shownFocus.id) return;
+    const room = fanRoom(shownFocus.things.features);
+    if (room) frameArea(map.current!, framed.current.bounds, room);
+  }, [shownFocus, thing]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (instance && selected?.startsWith("CG-")) growTents(instance, CHOSEN);
+  }, [selected]);
 
   useEffect(() => {
     const instance = map.current;
@@ -185,10 +242,15 @@ export function Explorer() {
         if (!found) return;
         setMode((current) => modeFor(found.kind, current));
         const instance = map.current!;
+        const within = inside.current.area !== null && (found.parent?.id === inside.current.area || inside.current.ids.has(found.id));
+        if (AREA_KINDS.includes(found.kind)) setArea({ id: found.id, name: found.name });
+        else if (!within) setArea(null);
+        if (within && instance.getBounds().contains([found.lon, found.lat])) return;
         const wide = window.innerWidth >= 768;
         const padding = wide ? { top: 80, bottom: 80, right: 80, left: 460 } : { top: 170, bottom: Math.round(window.innerHeight * 0.45), right: 30, left: 30 };
         if (found.bounds) {
-          instance.fitBounds([found.bounds[0], found.bounds[1], found.bounds[2], found.bounds[3]], { padding, maxZoom: 14, duration: 900 });
+          framed.current = { id: found.id, bounds: found.bounds };
+          frameArea(instance, found.bounds, 0);
         } else if (!instance.getBounds().contains([found.lon, found.lat]) || instance.getZoom() < KIND[found.kind].minZoom) {
           instance.flyTo({ center: [found.lon, found.lat], zoom: Math.max(instance.getZoom(), KIND[found.kind].minZoom + 1.5, 11), padding, duration: 1100 });
         }
@@ -196,6 +258,21 @@ export function Explorer() {
       .catch(() => {});
     return () => stop.abort();
   }, [selected]);
+
+  const areaId = area?.id ?? null;
+  useEffect(() => {
+    inside.current = { area: areaId, ids: new Set() };
+    if (!areaId) return;
+    const stop = new AbortController();
+    fetch(`/api/focus/${areaId}?mode=${mode}`, { signal: stop.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((found: Focus | null) => {
+        setFocus(found);
+        inside.current = { area: areaId, ids: new Set(found?.things.features.map((f) => String(f.properties?.id))) };
+      })
+      .catch(() => {});
+    return () => stop.abort();
+  }, [areaId, mode]);
 
   useEffect(() => {
     if (query.trim().length < 3) return;
@@ -311,8 +388,10 @@ export function Explorer() {
                 <li key={item.label} className="flex items-center gap-1.5">
                   {item.mark === "line" ? (
                     <span className="h-[3px] w-3.5 rounded-full ring-1 ring-ink-faint/30" style={{ background: color }} />
+                  ) : mode === "camping" ? (
+                    <span className="size-2.5 rounded-full ring-1 ring-white" style={{ background: color }} />
                   ) : (
-                    <span className="size-2 rounded-full" style={item.mark === "ring" ? { boxShadow: `inset 0 0 0 1.5px ${color}` } : { background: color }} />
+                    <span aria-hidden className="size-4 bg-contain" style={{ backgroundImage: `url("${discUrl(MARK_OF[activeMode.kinds.find((k) => MARK_OF[k])!], color, item.mark === "ring")}")` }} />
                   )}
                   {item.label}
                 </li>
@@ -327,7 +406,16 @@ export function Explorer() {
           ) : spot && !selected ? (
             <SpotPanel spot={spot} onClose={() => open(null)} onOpen={open} />
           ) : (
-            <PlacePanel thing={shownThing} loading={Boolean(selected) && loading} onClose={() => open(null)} onOpen={open} />
+            <PlacePanel
+              thing={shownThing}
+              loading={Boolean(selected) && loading}
+              area={area && area.id !== selected ? area : null}
+              counts={shownFocus && shownFocus.id === selected ? shownFocus.counts : null}
+              mode={mode}
+              onMode={setMode}
+              onClose={() => open(area && area.id !== selected ? area.id : null)}
+              onOpen={open}
+            />
           )}
         </div>
       </div>

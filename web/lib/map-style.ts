@@ -1,14 +1,19 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { BADGE_IMAGE, FRAMES, logoOr, type Frame } from "@/lib/badges";
+import { fanned, type Focus } from "@/lib/focus";
 import { HARD, MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
+import { DISC_SIZE, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/marks";
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
 type Layer = Record<string, unknown>;
+const PARK_DOTS_ZOOM = 12;
+export const CHOSEN = "#ff5a36";
 const FEEDS = { fires: "Fires: NIFC", avalanche: "Avalanche.org", snow: "Snow: NRCS SNOTEL" };
 const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
@@ -245,6 +250,101 @@ function base(o: StyleOptions): Layer[] {
   ];
 }
 
+function colorOfLine(o: StyleOptions) {
+  const satellite = o.basemap === "satellite";
+  const color = MODES.find((m) => m.id === o.mode)!.color;
+  if (o.mode === "hiking") return satellite ? "#ffd9a8" : color;
+  return ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], HARD[o.basemap], satellite ? "#e9d5ff" : color];
+}
+
+function framesShown(o: StyleOptions): Frame[] {
+  return [...(o.layers.includes("parks") ? (["national", "state", "forest", "other"] as Frame[]) : []), ...(o.layers.includes("ski") || o.mode === "skiing" ? (["ski", "snow"] as Frame[]) : [])];
+}
+
+const AREA_COLOR = ["match", ["get", "frame"], ...Object.entries(FRAMES).flatMap(([id, f]) => [id, f.color]), PARK_COLOR];
+const inFrames = (o: StyleOptions) => ["in", ["get", "frame"], ["literal", framesShown(o)]];
+
+function outlines(o: StyleOptions): Layer[] {
+  const shown = { source: "areas", "source-layer": "outlines", filter: inFrames(o) };
+  return [
+    { ...shown, id: "outline-fill", type: "fill", paint: { "fill-color": AREA_COLOR, "fill-antialias": false, "fill-opacity": o.basemap === "satellite" ? 0.1 : 0.08 } },
+    {
+      ...shown,
+      id: "outline-line",
+      type: "line",
+      paint: { "line-color": AREA_COLOR, "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.35, 9, 0.7], "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 10, 1.4] },
+    },
+  ];
+}
+
+function badges(o: StyleOptions): Layer[] {
+  const satellite = o.basemap === "satellite";
+  const below = (scale: number) => ["match", ["get", "frame"], ...Object.entries(FRAMES).flatMap(([id, f]) => [id, ["literal", [0, (f.size * scale) / 24 + 0.2]]]), ["literal", [0, 1.2]]];
+  const zoomed = (scale: number) => ["case", ["==", ["get", "id"], o.focus?.id ?? ""], scale * 1.3, scale];
+  return [
+    {
+      id: "badge",
+      type: "symbol",
+      source: "areas",
+      "source-layer": "badges",
+      filter: o.focus?.things.features.length ? ["all", inFrames(o), ["!=", ["get", "id"], o.focus.id]] : inFrames(o),
+      layout: {
+        "icon-image": BADGE_IMAGE,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 4, zoomed(0.6), 7, zoomed(0.8), 10, zoomed(1)],
+        "icon-padding": 3,
+        "text-field": ["coalesce", ["get", "name"], ""],
+        "text-font": ["case", ["==", ["get", "frame"], "national"], ["literal", BOLD], ["literal", REGULAR]],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 11, 12.5],
+        "text-anchor": "top",
+        "text-offset": ["interpolate", ["linear"], ["zoom"], 4, below(0.6), 7, below(0.8), 10, below(1)],
+        "text-max-width": 8,
+        "text-optional": true,
+        "symbol-sort-key": ["get", "rank"],
+      },
+      paint: { "text-color": satellite ? "#ffffff" : "#2a2d31", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)", "text-halo-width": 1.5 },
+    },
+  ];
+}
+
+const focusMarkZoom = (mode: Mode) => (mode === "camping" ? 4 : 9);
+
+function focusMarkSize(mode: Mode) {
+  const [far, close] = mode === "camping" ? [28, 34] : [20, 26];
+  return ["interpolate", ["linear"], ["zoom"], 9, far / DISC_SIZE, 13, close / DISC_SIZE];
+}
+
+function spotlight(o: StyleOptions): Layer[] {
+  if (!o.focus) return [];
+  const satellite = o.basemap === "satellite";
+  const color = MODES.find((m) => m.id === o.mode)!.color;
+  const round = { "line-cap": "round", "line-join": "round" };
+  const line = { type: "line", source: "focus-things", filter: ["==", ["geometry-type"], "LineString"], layout: round };
+  const run = { ...line, filter: ["all", line.filter, ["!=", ["get", "kind"], "ski_lift"]] };
+  const point = { source: "focus-things", filter: ["==", ["geometry-type"], "Point"] };
+  const near = focusMarkZoom(o.mode);
+  const plain = ["any", ["<", ["zoom"], near], ["!", HAS_MARK]];
+  const isSelected = ["==", ["get", "id"], o.selected ?? ""];
+  return [
+    ...(o.focus.mask
+      ? [
+          { id: "focus-mask", type: "fill", source: "focus-mask", paint: { "fill-color": satellite ? "#000000" : "#1d2420", "fill-opacity": satellite ? 0.5 : 0.36, "fill-antialias": false } },
+          { id: "focus-edge-casing", type: "line", source: "focus-area", layout: round, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.8, 9, 3, 11, 5.5], "line-opacity": 0.9 } },
+          { id: "focus-edge", type: "line", source: "focus-area", layout: round, paint: { "line-color": o.focus.id.startsWith("SK") ? FRAMES.ski.color : PARK_COLOR, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.9, 9, 1.5, 11, 2.6] } },
+        ]
+      : []),
+    { ...run, id: "focus-line-casing", paint: { "line-color": satellite ? "rgba(0,0,0,0.6)" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 2.6, 12, 5.5, 15, 8] } },
+    { ...run, id: "focus-line", paint: { "line-color": colorOfLine(o), "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.3, 12, 3, 15, 5] } },
+    { ...line, id: "focus-lift", filter: ["all", line.filter, ["==", ["get", "kind"], "ski_lift"]], layout: {}, paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.8, "line-dasharray": [1.5, 2] } },
+    { ...line, id: "focus-line-selected", filter: ["==", ["get", "id"], o.selected ?? ""], paint: { "line-color": "#ff5a36", "line-width": 6 } },
+    { ...line, id: "focus-line-hit", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },
+    { ...run, id: "focus-line-name", type: "symbol", minzoom: 12, layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 12 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
+    { ...point, id: "focus-mark", type: "symbol", minzoom: near, filter: ["all", point.filter, HAS_MARK], layout: { "icon-image": o.mode === "camping" ? ["case", isSelected, `tent|${CHOSEN}`, `tent|${color}`] : ["case", isSelected, discImage(CHOSEN, false), discImage(color, false)], "icon-size": focusMarkSize(o.mode), "icon-offset": fanned(o.focus.things.features, (x, y) => [x, y]), "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", isSelected, 1, 0] } },
+    { ...point, id: "focus-point", type: "circle", filter: ["all", point.filter, plain], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 4.5, 11, 7.5], "circle-color": color, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } },
+    { ...point, id: "focus-point-selected", type: "circle", filter: ["all", point.filter, plain, isSelected], paint: { "circle-radius": 10, "circle-color": "#ff5a36", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
+    { ...point, id: "focus-point-name", type: "symbol", minzoom: Math.min(near, 8), layout: { "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 11.5, "text-anchor": "top", "text-offset": fanned(o.focus.things.features, (x, y) => [x / 11.5, (y + 19) / 11.5]), "text-max-width": 8 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
+  ];
+}
+
 function overlay(o: StyleOptions): Layer[] {
   const satellite = o.basemap === "satellite";
   const mode = MODES.find((m) => m.id === o.mode)!;
@@ -252,33 +352,24 @@ function overlay(o: StyleOptions): Layer[] {
   const isSelected = ["==", ["get", "id"], o.selected ?? ""];
   const ink = satellite ? "#ffffff" : "#1f2225";
   const halo = satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)";
-  const dark = HARD[o.basemap];
-  const graded = ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], dark];
-  const lineColor = o.mode === "hiking" ? (satellite ? "#ffd9a8" : mode.color) : [...graded, satellite ? "#e9d5ff" : mode.color];
-  const area = ["match", ["get", "kind"], "ski_area", "#2c6aa8", PARK_COLOR];
-  const parks = o.layers.includes("parks");
-  const outlineFilter = parks ? true : ["==", ["get", "kind"], "ski_area"];
-  const hollow = ["any", ["==", ["get", "hunting"], true], ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]]];
+  const lineColor = colorOfLine(o);
+  const hollow = ["==", ["get", "hunting"], true];
+  const inPark = ["==", ["get", "in_park"], true];
+  const asTents = ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]];
+  const notInBadge = ["all", ["!", asTents], o.layers.includes("parks") ? ["any", ["!", inPark], [">=", ["zoom"], PARK_DOTS_ZOOM]] : true];
   const small = ["in", ["get", "kind"], ["literal", ["campsite", "climbing_route", "permit_zone", "hot_spring_pool"]]];
   const byCount = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["get", "count"], 0, 3.6, 50, 5.5, 500, 8.5, 3000, 12]];
-  const radius = o.mode === "climbing"
-    ? ["interpolate", ["linear"], ["zoom"], 5, byCount(0.75), 11, byCount(1), 15, ["case", small, 4.5, byCount(1.15)]]
-    : ["interpolate", ["linear"], ["zoom"], 5, o.mode === "permits" ? 4.4 : 2.8, 10, ["case", small, 2.5, 4.8], 15, ["case", small, 4.5, 6.8]];
+  const near = MARK_ZOOM[o.mode];
+  const sized = (least: number, scale: number) => ["case", small, 4, o.mode === "climbing" ? ["max", least, byCount(scale)] : least];
+  const steps = (scale = 1) => [...(near > 5 ? [5, o.mode === "climbing" ? byCount(0.75 * scale) : 2.8 * scale, near - 0.5, o.mode === "climbing" ? byCount(0.9 * scale) : 4.6 * scale] : []), near, ["*", scale, sized(10.5, 1)], 15, ["*", scale, sized(13, 1.15)]];
+  const camping = o.mode === "camping";
+  const radius = ["interpolate", ["linear"], ["zoom"], ...(camping ? [5, 2.6, 9, 4.6, 12, 6.5, 15, 8] : steps())];
+  const marked = camping ? ["has", "logo"] : HAS_MARK;
+  const isCampground = ["==", ["get", "kind"], "campground"];
+  const picked = ["all", isSelected, ["!", ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]]]];
   return [
     ...aboveGround(o),
-    { id: "outline-fill", type: "fill", source, "source-layer": "outlines", filter: outlineFilter, paint: { "fill-color": area, "fill-antialias": false, "fill-opacity": ["case", isSelected, 0.2, satellite ? 0.1 : 0.08] } },
-    {
-      id: "outline-line",
-      type: "line",
-      source,
-      "source-layer": "outlines",
-      filter: outlineFilter,
-      paint: {
-        "line-color": area,
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 1, 0.25], 9, ["case", isSelected, 1, 0.55]],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 6, ["case", isSelected, 2.5, 0.5], 10, ["case", isSelected, 2.5, 1.2]],
-      },
-    },
+    ...outlines(o),
     {
       id: "line-casing",
       type: "line",
@@ -307,17 +398,8 @@ function overlay(o: StyleOptions): Layer[] {
       "source-layer": "lines",
       minzoom: 11,
       filter: ["has", "name"],
-      layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 11.5, "symbol-spacing": 320 },
+      layout: { visibility: o.focus ? "none" : "visible", "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 11.5, "symbol-spacing": 320 },
       paint: { "text-color": satellite ? "#ffffff" : "#3b3027", "text-halo-color": halo, "text-halo-width": 1.5 },
-    },
-    {
-      id: "park-name",
-      type: "symbol",
-      source,
-      "source-layer": "parks",
-      filter: parks,
-      layout: { "text-field": ["get", "name"], "text-font": ITALIC, "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 11, 13], "text-max-width": 8, "text-letter-spacing": 0.02 },
-      paint: { "text-color": satellite ? "#d9f2e2" : "#3f6b54", "text-halo-color": halo, "text-halo-width": 1.4, "text-opacity": 0.9 },
     },
     ...snow(o),
     {
@@ -325,6 +407,7 @@ function overlay(o: StyleOptions): Layer[] {
       type: "circle",
       source,
       "source-layer": "places",
+      filter: ["all", notInBadge, ["any", ["<", ["zoom"], near], ["!", marked]]],
       paint: {
         "circle-radius": radius,
         "circle-color": ["case", hollow, "#ffffff", mode.color],
@@ -333,25 +416,36 @@ function overlay(o: StyleOptions): Layer[] {
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 12, 1.6],
       },
     },
-    { id: "place-selected", type: "circle", source, "source-layer": "places", filter: isSelected, paint: { "circle-radius": 10, "circle-color": "#ff5a36", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
+    {
+      id: "place-mark",
+      type: "symbol",
+      source,
+      "source-layer": "places",
+      minzoom: near,
+      filter: ["all", marked, notInBadge],
+      layout: { "icon-image": logoOr(discImage(mode.color, hollow)), "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)], "icon-allow-overlap": true, "icon-ignore-placement": true },
+    },
+    { id: "place-selected", type: "circle", source, "source-layer": "places", filter: ["all", picked, ["!", isCampground]], paint: { "circle-radius": 10, "circle-color": CHOSEN, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
     {
       id: "place-name",
       type: "symbol",
       source,
       "source-layer": "places",
-      filter: ["has", "name"],
+      filter: ["all", ["has", "name"], notInBadge],
       layout: {
+        visibility: o.focus ? "none" : "visible",
         "text-field": ["get", "name"],
         "text-font": ["case", ["in", ["get", "kind"], ["literal", ["ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
         "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
         "text-variable-anchor": ["top", "bottom", "left", "right"],
-        "text-radial-offset": o.mode === "climbing" ? 0.95 : 0.7,
+        "text-radial-offset": ["step", ["zoom"], 0.7, near, camping ? 0.85 : 1.2],
         "text-max-width": 8,
         "text-optional": true,
         "symbol-sort-key": ["-", ["match", ["get", "kind"], ["ski_area", "permit", "climbing_area"], 0, ["campsite", "climbing_route"], 9, 5], ["/", ["get", "count"], 10000]],
       },
       paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
     },
+    { id: "place-picked", type: "symbol", source, "source-layer": "places", filter: ["all", picked, isCampground], layout: { "icon-image": `tent|${CHOSEN}`, "icon-size": focusMarkSize("camping"), "icon-allow-overlap": true, "icon-ignore-placement": true } },
   ];
 }
 
@@ -365,6 +459,9 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
       [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}`], minzoom: 4, maxzoom: 15 },
+      areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}`], minzoom: 4, maxzoom: 14 },
+      ...(o.focus && { "focus-things": { type: "geojson", data: o.focus.things } }),
+      ...(o.focus?.mask && o.focus.area && { "focus-mask": { type: "geojson", data: o.focus.mask }, "focus-area": { type: "geojson", data: o.focus.area } }),
       ...(o.layers.includes("land") && {
         land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
       }),
@@ -385,11 +482,11 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: [...base(o), ...overlay(o)] as unknown as LayerSpecification[],
+    layers: [...base(o), ...overlay(o), ...badges(o), ...spotlight(o)] as unknown as LayerSpecification[],
   };
 }
 
 export const LAND_LAYER = "public-land";
-export const THINGS = ["place-dot", "line-hit"];
+export const THINGS = ["focus-mark", "focus-point", "place-picked", "badge", "place-mark", "place-dot", "focus-line-hit", "line-hit"];
 export const OUTLINES = ["outline-fill"];
 export const SPOTS = ["snow", "roads-hit", "fires"];
