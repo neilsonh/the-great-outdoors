@@ -96,8 +96,7 @@ export function modeOf(id: string | null): Mode {
   return MODES.find((m) => m.id === id)?.id ?? "camping";
 }
 
-export function modeFor(kind: string, current: Mode, needsPermit = false): Mode {
-  if (needsPermit && current === "permits") return current;
+export function modeFor(kind: string, current: Mode): Mode {
   const now = MODES.find((m) => m.id === current)!;
   if (kind === "recreation_area" || now.kinds.includes(kind)) return current;
   return MODES.find((m) => m.kinds.includes(kind))?.id ?? current;

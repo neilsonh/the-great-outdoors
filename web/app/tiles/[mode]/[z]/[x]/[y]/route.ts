@@ -12,7 +12,7 @@ WITH env AS (
          ST_AsMVTGeom(ST_Transform(t.geom, 3857), env.e, 4096, 256) AS geom
   FROM things t, env
   WHERE t.status = 'active' AND t.geom && env.b
-    AND (t.kind = ANY($4) OR ($9 = 'permits' AND t.kind = 'campground' AND t.facts ? 'permit'))
+    AND t.kind = ANY($4)
     AND (t.kind <> 'campground' OR $1 >= 9 OR t.facts ? 'booking_system')
     AND (t.kind <> 'climbing_area' OR COALESCE((t.facts->>'routes')::int, 0) >= $7)
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)

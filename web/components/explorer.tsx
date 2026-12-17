@@ -116,7 +116,7 @@ export function Explorer() {
         setThing(found);
         setLoading(false);
         if (!found) return;
-        setMode((current) => modeFor(found.kind, current, "permit" in found.facts));
+        setMode((current) => modeFor(found.kind, current));
         const instance = map.current!;
         const padding = { top: 80, bottom: 80, right: 80, left: window.innerWidth >= 768 ? 460 : 80 };
         if (found.bounds) {

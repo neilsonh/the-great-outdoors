@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from great_outdoors.camping import lists
 from great_outdoors.core.db import SCHEMA_NAME
 from great_outdoors.core.fetch import pause_key
 from great_outdoors.core.health import DOWN, IDLE, OK, WARN, Check, ago, hours_since, paused, spaced, tidy, utc
@@ -74,7 +75,7 @@ def checks(conn, now, schema=SCHEMA_NAME):
     return [
         judge(p, plans.get(p["id"], {}), runs.get(p["id"], []), pauses.get(pause_key(p["id"])), now)
         for p in rows(PROVIDERS)
-    ]
+    ] + [lists.check(rows, GROUP, now)]
 
 
 def judge(provider, plan, runs, pause, now):

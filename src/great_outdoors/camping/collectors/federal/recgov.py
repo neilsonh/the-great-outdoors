@@ -3,7 +3,9 @@ import csv
 import io
 import json
 import zipfile
+from collections import Counter
 
+from great_outdoors.core import net
 from great_outdoors.core.config import DATA
 from great_outdoors.core.db import is_watched, now, upsert_facility, upsert_place, upsert_provider
 from great_outdoors.core.fetch import DELAY as PACE
@@ -41,6 +43,8 @@ PERMIT_SYSTEMS = {
 }
 BY_ZONE = "permititinerary"
 NO_CALENDAR = "permithunting"
+OTHER_PERMIT_GROUPS = {"early_access_permit_ids", "fake_permit_ids", "lottery_permit_ids", "vehicle_permit_ids"}
+OTHER_TYPES = {"Activity Pass", "Ticket Facility", "Timed Entry", "Tree Permit", "Venue Reservations"}
 OFF_SEASON = "season has not been opened"
 ZONE_REUSE_SECONDS = 6 * 3600
 WATCHED_ZONE_REUSE_SECONDS = 30 * 60
@@ -243,6 +247,7 @@ RIDB_KINDS = {
     "Campground": ("campground", "camp"),
     "Permit": ("permit", "permit"),
 }
+RIDB_ZIP = DATA / "ridb" / "RIDBFullExport_V1_CSV.zip"
 ADDRESS_RANK = {"Physical": 0, "Default": 1, "Mailing": 2}
 
 
@@ -259,17 +264,40 @@ def best_states(records, id_field, state_field="AddressStateCode", type_field=No
     return {k: v[1] for k, v in best.items()}
 
 
+def note_unknown(conn, what, found):
+    conn.execute("DELETE FROM unknown_types WHERE provider_id = ? AND label LIKE ?", (API, f"{what}: %"))
+    conn.executemany(
+        "INSERT INTO unknown_types (provider_id, label, places) VALUES (?, ?, ?)",
+        [(API, f"{what}: {label}", places) for label, places in found.items()],
+    )
+
+
+def download_list(path=RIDB_ZIP, download=net.download):
+    part = download(RIDB_FULL_EXPORT, path)
+    with zipfile.ZipFile(part) as zf:
+        zf.getinfo("Facilities_API_v1.csv")
+    part.replace(path)
+
+
 def load_ridb(conn, zip_path=None, endpoints=None):
-    zip_path = zip_path or DATA / "ridb" / "RIDBFullExport_V1_CSV.zip"
+    zip_path = zip_path or RIDB_ZIP
     upsert_provider(conn, API, "Recreation.gov", "recgov", BASE, BASE)
     endpoints = endpoints if endpoints is not None else permit_endpoints(conn)
     with zipfile.ZipFile(zip_path) as zf:
+        bookable = [r for r in rows(zf, "Facilities_API_v1.csv") if r["Reservable"] == "true"]
+        note_unknown(
+            conn,
+            "type",
+            Counter(
+                r["FacilityTypeDescription"]
+                for r in bookable
+                if r["FacilityTypeDescription"] not in OTHER_TYPES | set(RIDB_KINDS)
+            ),
+        )
         facilities = [
             r
-            for r in rows(zf, "Facilities_API_v1.csv")
-            if r["Reservable"] == "true"
-            and r["FacilityTypeDescription"] in RIDB_KINDS
-            and not r["FacilityName"].startswith(("(OLD)", "Archived"))
+            for r in bookable
+            if r["FacilityTypeDescription"] in RIDB_KINDS and not r["FacilityName"].startswith(("(OLD)", "Archived"))
         ]
         wanted = {r["FacilityID"] for r in facilities}
         fac_state = best_states(
@@ -340,15 +368,14 @@ def load_ridb(conn, zip_path=None, endpoints=None):
     conn.execute(
         "UPDATE facilities SET active = 0 WHERE provider_id = ? AND kind NOT IN ('campground', 'permit')", (API,)
     )
-    conn.execute(
-        "UPDATE facilities SET tier = 'broad' WHERE provider_id = ? AND kind = 'permit' AND tier = 'off'", (API,)
-    )
     conn.commit()
     return {"facilities": len(fac_ids), "places": len(place_ids), "units": len(units)}
 
 
 def permit_endpoints(conn, fetcher=fetch):
     systems = json.loads(fetcher(conn, API, PERMIT_MAPPING))["payload"]
+    new = set(systems) - set(PERMIT_SYSTEMS) - OTHER_PERMIT_GROUPS
+    note_unknown(conn, "permit group", {group: len(systems[group]) for group in new})
     return {str(ext): endpoint for key, endpoint in PERMIT_SYSTEMS.items() for ext in systems[key]}
 
 

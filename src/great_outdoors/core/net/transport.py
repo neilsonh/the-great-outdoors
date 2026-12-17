@@ -1,7 +1,10 @@
 import atexit
+import shutil
 import threading
 import time
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
+from urllib.request import urlopen
 
 from great_outdoors.core import config
 from great_outdoors.core.net.challenge import cloudflare_challenge
@@ -129,6 +132,17 @@ def request(url, body=None, headers=None, timeout=60, browser=False, wait_idle=F
         raise
     except Exception as e:
         return 0, str(e).encode("utf-8")
+
+
+def download(url, path, timeout=60):
+    part = Path(path).with_suffix(".part")
+    part.parent.mkdir(parents=True, exist_ok=True)
+    with urlopen(url, timeout=timeout) as reply, open(part, "wb") as out:
+        shutil.copyfileobj(reply, out, 1 << 20)
+        expected = reply.headers.get("Content-Length")
+    if expected and part.stat().st_size != int(expected):
+        raise IOError(f"{url}: got {part.stat().st_size} of {expected} bytes")
+    return part
 
 
 def browse(url, action, profile="default", timeout=60):

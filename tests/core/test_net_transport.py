@@ -1,7 +1,9 @@
+import tempfile
 import threading
 import unittest
 import unittest.mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 from great_outdoors.core.net import transport
 from great_outdoors.core.net.challenge import cloudflare_challenge
@@ -22,6 +24,31 @@ class FakeBrowser:
     def fetch(self, url, **kw):
         self.calls.append(kw)
         return FakePage(self.pages.pop(0))
+
+
+class DownloadTests(unittest.TestCase):
+    def serve(self, length):
+        class Page(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", str(length))
+                self.end_headers()
+                self.wfile.write(b"12345")
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        self.addCleanup(server.server_close)
+        return f"http://127.0.0.1:{server.server_port}/list.zip"
+
+    def test_a_whole_file_is_saved_beside_the_real_one_and_a_short_one_is_refused(self):
+        path = Path(tempfile.mkdtemp()) / "list.zip"
+        self.assertEqual(transport.download(self.serve(5), path).read_bytes(), b"12345")
+        self.assertFalse(path.exists())
+        with self.assertRaises(IOError):
+            transport.download(self.serve(9), path)
 
 
 class TransportTests(unittest.TestCase):

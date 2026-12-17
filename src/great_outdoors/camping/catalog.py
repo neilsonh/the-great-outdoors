@@ -2,8 +2,9 @@ from itertools import groupby
 from pathlib import Path
 
 from great_outdoors.camping import states
+from great_outdoors.camping.collectors.federal.recgov import NO_CALENDAR
 from great_outdoors.camping.collectors.state import usedirect
-from great_outdoors.camping.scope import PERMIT_NAME, PERMIT_PARKS
+from great_outdoors.camping.scope import LISTED_AS
 from great_outdoors.core.names import STATES
 
 STATE_NAMES = {code: name.title() for name, code in STATES.items()}
@@ -18,7 +19,8 @@ def park_rows(conn):
     return conn.execute(
         "SELECT f.state, f.provider_id, pr.name AS provider, pr.booking_url, p.name AS park, f.name, f.url"
         " FROM facilities f JOIN providers pr ON pr.id = f.provider_id LEFT JOIN places p ON p.id = f.place_id"
-        " WHERE f.provider_id != 'recgov' AND f.active = 1 AND f.kind = 'campground'"
+        " WHERE f.provider_id != 'recgov' AND f.active = 1 AND f.tier != 'off'"
+        f" AND {LISTED_AS} = 'campground'"
         " AND COALESCE(f.overnight, 1) = 1 AND f.state IS NOT NULL"
         " ORDER BY f.state NULLS FIRST, pr.name, p.name NULLS FIRST, f.name"
     ).fetchall()
@@ -53,17 +55,17 @@ def write(conn, folder):
 
 
 REPO = Path(__file__).resolve().parents[3]
+PARKS = REPO / "parks"
 PERMITS_PAGE = REPO / "docs" / "permits.md"
 
 
 def permit_rows(conn):
     return conn.execute(
-        "SELECT f.provider_id = 'recgov' AS federal, f.state, p.name AS park, f.name, f.url"
+        "SELECT f.provider_id = 'recgov' AS federal, f.endpoint = ? AS hunting, f.state, p.name AS park, f.name, f.url"
         " FROM facilities f LEFT JOIN places p ON p.id = f.place_id"
-        " WHERE f.active = 1 AND f.tier != 'off'"
-        " AND (f.kind = 'permit' OR f.name ~* ? OR p.provider_id || ':' || p.ext_id = ANY(?))"
+        f" WHERE f.active = 1 AND f.tier != 'off' AND {LISTED_AS} = 'permit'"
         " ORDER BY f.state NULLS LAST, p.name NULLS FIRST, f.name",
-        (PERMIT_NAME, list(PERMIT_PARKS)),
+        (NO_CALENDAR,),
     ).fetchall()
 
 
@@ -71,15 +73,21 @@ def permit_link(row):
     return f"[{row['name']}]({row['url']})" if row["url"] else row["name"]
 
 
+def permit_table(rows):
+    lines = ["| State | Permit |", "|---|---|"]
+    return lines + [f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {permit_link(r)} |" for r in rows]
+
+
 def permits_page(rows):
-    federal = [r for r in rows if r["federal"]]
+    hunting = [r for r in rows if r["hunting"]]
+    federal = [r for r in rows if r["federal"] and not r["hunting"]]
     state = [r for r in rows if not r["federal"]]
-    lines = ["# Permits", "", "## Federal permits", "", "| State | Permit |", "|---|---|"]
-    lines += [f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {permit_link(r)} |" for r in federal]
+    lines = ["# Permits", "", "## Federal permits", "", *permit_table(federal)]
     lines += ["", "## State permits", "", "| State | Park | Permit |", "|---|---|---|"]
     lines += [
         f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {r['park'] or ''} | {permit_link(r)} |" for r in state
     ]
+    lines += ["", "## Hunting permits", "", *permit_table(hunting)]
     return "\n".join(lines) + "\n"
 
 

@@ -54,6 +54,7 @@ class PermitPageTests(unittest.TestCase):
         upsert_facility(self.conn, "recgov", "3", "permit", "permit", "Retired Permit", state="UT", url="r3")
         self.conn.execute("UPDATE facilities SET active = 0 WHERE ext_id = '3'")
         upsert_facility(self.conn, "recgov", "9", "campground", "camp", "Watchman", state="UT", url="r9")
+        upsert_facility(self.conn, "recgov", "5", "permit", "permithunting", "Goose Hunt", state="NM", url="r5")
         upsert_facility(self.conn, "recgov", "4", "permit", "permit", "Test Permit 1", url="r4", tier="off")
         upsert_facility(
             self.conn, "recgov", "8", "campground", "camp", "Haleakala (Cabin Permits)", state="HI", url="r8"
@@ -74,7 +75,10 @@ class PermitPageTests(unittest.TestCase):
     def test_federal_and_state_permits_are_listed_with_their_state(self):
         path = Path(tempfile.mkdtemp()) / "permits.md"
         self.assertEqual(catalog.write_permits_page(self.conn, path), 5)
-        federal, state = path.read_text().split("## State permits")
+        federal, rest = path.read_text().split("## State permits")
+        state, hunting = rest.split("## Hunting permits")
+        self.assertIn("| New Mexico | [Goose Hunt](r5) |", hunting)
+        self.assertNotIn("Goose Hunt", federal)
         self.assertIn("| California | [Mount Whitney](r1) |", federal)
         self.assertIn("| Utah | [Desolation Gray Canyons](r2) |", federal)
         self.assertIn("| Hawaii | [Haleakala (Cabin Permits)](r8) |", federal)
@@ -82,9 +86,16 @@ class PermitPageTests(unittest.TestCase):
         self.assertNotIn("Test Permit", federal)
         self.assertNotIn("Watchman", federal)
         self.assertIn("| Alaska | Wood-Tikchik State Park | [Chikuminuk Camping Permit](a102) |", state)
-        self.assertIn("| Hawaii | Napali Coast State Wilderness Park | [Kalalau](h9) |", state)
-        self.assertNotIn("Polihale", state)
+        self.assertNotIn("Kalalau", state)
         self.assertNotIn("Public Use Cabin", state)
+
+    def test_a_place_is_on_the_permits_page_or_a_park_page_never_both(self):
+        folder = Path(tempfile.mkdtemp())
+        catalog.write(self.conn, folder)
+        alaska = (folder / "alaska.md").read_text()
+        self.assertIn("Public Use Cabin", alaska)
+        self.assertNotIn("Chikuminuk", alaska)
+        self.assertIn("Kalalau", (folder / "hawaii.md").read_text())
 
 
 if __name__ == "__main__":

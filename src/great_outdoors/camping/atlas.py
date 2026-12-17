@@ -4,6 +4,7 @@ from pathlib import Path
 
 from great_outdoors.camping import popularity
 from great_outdoors.camping.catalog import STATE_NAMES, title
+from great_outdoors.camping.scope import LISTED_AS
 
 PAGE = ("index.html", "map.css", "map.js")
 TYPES = {
@@ -11,8 +12,8 @@ TYPES = {
     "permit": {"one": "Permit", "many": "Permits"},
 }
 
-ROWS = """
-    SELECT f.id, f.provider_id, pr.name AS provider, pr.booking_url, f.name, f.kind, f.state, f.url, f.sites,
+ROWS = f"""
+    SELECT f.id, f.provider_id, pr.name AS provider, pr.booking_url, f.name, {LISTED_AS} AS kind, f.state, f.url, f.sites,
            f.overnight, pl.name AS place, COALESCE(f.lat, pl.lat) AS lat, COALESCE(f.lon, pl.lon) AS lon,
            f.lat IS NULL AS approx,
            p.available, p.reserved, p.booked_pct, p.weekend_booked_pct, p.weekend_available, p.weekend_reserved,

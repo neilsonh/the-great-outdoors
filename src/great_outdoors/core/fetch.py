@@ -51,6 +51,15 @@ def group_lock(source, folder=None):
     return f
 
 
+def wait_for_group(source, seconds, folder=None, every=2):
+    until = time.monotonic() + seconds
+    while True:
+        lock = group_lock(source, folder)
+        if lock or time.monotonic() >= until:
+            return lock
+        time.sleep(every)
+
+
 def pause_key(source, watch=False):
     return group(source) + (":watch" if watch else "")
 

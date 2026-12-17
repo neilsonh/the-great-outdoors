@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import tempfile
 import unittest
 import unittest.mock
 import zipfile
@@ -101,7 +102,7 @@ class RecgovParseTests(unittest.TestCase):
             "water_permit_ids": ["621744"],
             "hunting_permit_ids": ["5121212"],
         }
-        got = recgov.permit_endpoints(None, lambda *a: json.dumps({"payload": lists}))
+        got = recgov.permit_endpoints(connect(":memory:"), lambda *a: json.dumps({"payload": lists}))
         self.assertEqual(got, {"621744": "permitwbe", "5121212": "permithunting"})
 
     def test_request_urls_encode_colons(self):
@@ -153,6 +154,29 @@ class PermitZoneTests(unittest.TestCase):
         self.assertEqual(self.read("permitwbe", closed)[0], [])
         with self.assertRaises(IOError):
             self.read("permitwbe", broken)
+
+    def test_a_permit_group_we_have_never_seen_is_written_down(self):
+        conn = connect(":memory:")
+        systems = {key: [] for key in recgov.PERMIT_SYSTEMS} | {
+            "drone_permit_ids": ["1", "2"],
+            "lottery_permit_ids": [],
+        }
+        recgov.permit_endpoints(conn, lambda *a: json.dumps({"payload": systems}))
+        rows = conn.execute("SELECT label, places FROM unknown_types").fetchall()
+        self.assertEqual([tuple(r) for r in rows], [("permit group: drone_permit_ids", 2)])
+
+    def test_a_broken_download_leaves_the_last_good_list(self):
+        path = Path(tempfile.mkdtemp()) / "list.zip"
+        path.write_bytes(b"last good")
+
+        def half(url, to):
+            part = to.with_suffix(".part")
+            part.write_bytes(b"half a file")
+            return part
+
+        with self.assertRaises(zipfile.BadZipFile):
+            recgov.download_list(path, half)
+        self.assertEqual(path.read_bytes(), b"last good")
 
     def test_a_hunting_permit_has_no_calendar_to_ask_for(self):
         self.stop_after = 0

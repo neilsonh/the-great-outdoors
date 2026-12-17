@@ -225,7 +225,7 @@ class CampingRulesTests(unittest.TestCase):
         self.assertEqual(permit, ("PM-0000001", "ST_Point"))
         self.assertEqual(self.conn.execute("SELECT parent_id FROM permit_zones").fetchone()[0], "PM-0000001")
 
-    def test_places_that_need_a_permit_say_so_and_retired_permits_are_left_out(self):
+    def test_the_booking_site_decides_what_is_a_permit(self):
         self.facility(1, "Half Dome Cables", kind="permit")
         self.facility(2, "Refuge Deer Hunt", kind="permit")
         self.facility(3, "Retired Permit", kind="permit")
@@ -235,16 +235,41 @@ class CampingRulesTests(unittest.TestCase):
         self.bookings.execute("UPDATE facilities SET active = 0 WHERE id = 3")
         self.build()
         rows = self.conn.execute(
-            "SELECT name, facts ? 'permit', facts ? 'hunting' FROM things WHERE kind IN ('permit', 'campground')"
+            "SELECT name, kind, facts ? 'hunting' FROM things WHERE kind IN ('permit', 'campground')"
         ).fetchall()
         self.assertEqual(
             sorted(rows),
             [
-                ("Backcountry Camping Permits", True, False),
-                ("Half Dome Cables", True, False),
-                ("Refuge Deer Hunt", True, True),
-                ("Upper Pines", False, False),
+                ("Backcountry Camping Permits", "permit", False),
+                ("Half Dome Cables", "permit", False),
+                ("Refuge Deer Hunt", "permit", True),
+                ("Upper Pines", "campground", False),
             ],
+        )
+
+    def test_a_campground_the_site_relabels_as_a_permit_gets_a_permit_id(self):
+        self.facility(1, "Cabins")
+        self.unit(1, 1, "Holua")
+        self.build()
+        self.bookings.execute("UPDATE facilities SET name = 'Cabin Permits' WHERE id = 1")
+        self.assertEqual(self.build()["relabelled"], 2)
+        rows = self.conn.execute(
+            "SELECT id, status, replaced_by, parent_id FROM things WHERE id LIKE 'CG%' OR id LIKE 'P%' ORDER BY id"
+        ).fetchall()
+        self.assertEqual(rows[0][:3], ("CG-0000001", "gone", "PM-0000001"))
+        self.assertEqual(rows[1][:3], ("PM-0000001", "active", None))
+        self.assertEqual((rows[2][0], rows[2][1], rows[2][3]), ("PZ-0000001", "active", "PM-0000001"))
+        self.assertEqual(self.build()["relabelled"], 0)
+
+    def test_a_hand_match_follows_a_relabelled_place(self):
+        self.facility(1, "Pine Camp")
+        self.build()
+        self.osm(7, "Pine Camp", 10)
+        self.bookings.execute("UPDATE facilities SET name = 'Pine Camp Permits' WHERE id = 1")
+        self.build()
+        things.apply_hand_matches(self.conn, [{"source": "osm", "source_id": "W7", "same_as": "CG-0000001"}])
+        self.assertEqual(
+            self.conn.execute("SELECT thing_id FROM thing_sources WHERE source_id = 'W7'").fetchone()[0], "PM-0000001"
         )
 
     def test_booking_nights_hang_under_the_campground_id(self):

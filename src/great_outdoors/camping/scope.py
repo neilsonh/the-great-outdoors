@@ -5,8 +5,8 @@ NOT_CAMPING = re.compile(
     r"|field trips?|birthday|tours?|tickets?|community (room|center|building)|rental halls?|day passe?s?)\b",
     re.I,
 )
-PERMIT_NAME = r"\mpermits?\M"
-PERMIT_PARKS = ("usedirect:HawaiiStateParks:9",)
+PERMIT_NAME = r"\m(permit|permits)\M"
+LISTED_AS = f"CASE WHEN f.kind = 'permit' OR f.name ~* '{PERMIT_NAME}' THEN 'permit' ELSE f.kind END"
 OVERNIGHT = re.compile(r"\b(overnight|camp\w*|cabins?|yurts?|lean-?tos?|cottages?|lodg\w*)\b", re.I)
 
 

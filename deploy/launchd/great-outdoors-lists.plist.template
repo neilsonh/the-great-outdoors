@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>great-outdoors.lists</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{REPO}}/.venv/bin/great-outdoors</string>
+        <string>inventory</string>
+        <string>all</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>GREAT_OUTDOORS_DATA</key>
+        <string>{{DATA}}</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key>
+        <integer>0</integer>
+        <key>Hour</key>
+        <integer>0</integer>
+        <key>Minute</key>
+        <integer>19</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>{{DATA}}/logs/lists.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{DATA}}/logs/lists.log</string>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>LowPriorityIO</key>
+    <true/>
+</dict>
+</plist>

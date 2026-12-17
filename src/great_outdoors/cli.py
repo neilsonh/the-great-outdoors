@@ -19,7 +19,7 @@ from great_outdoors.camping.schedule import ensure_plan
 from great_outdoors.core import health
 from great_outdoors.core.config import DATA
 from great_outdoors.core.db import ago, connect, now, prune_past
-from great_outdoors.core.fetch import group, group_lock, paused_until
+from great_outdoors.core.fetch import group, paused_until, wait_for_group
 
 OWN_TICK = (recgov.API, brandt.API, reserveamerica.API, aspira.API, inntopia.API)
 
@@ -50,7 +50,7 @@ def main(argv=None):
     sub.add_parser("status", help="what was collected and what is failing")
     sub.add_parser("health", help="rebuild the status page: every source, green, amber or red")
     pk = sub.add_parser("parks", help="write one page per state listing its state parks")
-    pk.add_argument("--out", default="parks")
+    pk.add_argument("--out")
     mp = sub.add_parser("map", help="write a map of every campground and permit, as one page")
     mp.add_argument("--out", default=str(DATA / "map"))
     d = sub.add_parser("db", help="the Postgres/PostGIS database: migrate, status, backup, check-restore, restore")
@@ -152,11 +152,7 @@ def dispatch(args):
         log(f"history: {history.load(conn, args.zip)}")
         return 0
     if args.cmd == "parks":
-        from great_outdoors.camping import catalog
-
-        log(f"parks pages: {catalog.write(conn, args.out)}")
-        catalog.write_camping_page()
-        log(f"permits page: {catalog.write_permits_page(conn)}")
+        write_pages(conn, args.out)
         return 0
     if args.cmd == "map":
         from great_outdoors.camping import atlas
@@ -261,12 +257,29 @@ def after_tick(today):
         conn.close()
 
 
+def write_pages(conn, folder=None):
+    from great_outdoors.camping import catalog
+
+    log(f"parks pages: {catalog.write(conn, folder or catalog.PARKS)}")
+    catalog.write_camping_page()
+    log(f"permits page: {catalog.write_permits_page(conn)}")
+
+
+LIST_WAIT_SECONDS = 3600
+
+
 def inventory(conn, which, only=None):
     only = [o.strip() for o in only.split(",")] if only else None
     for name, site in COLLECTORS.items():
         if which not in (name, "all"):
             continue
-        lock = group_lock(name)
+        if name == recgov.API:
+            try:
+                recgov.download_list()
+            except Exception as e:
+                log(f"recgov list not downloaded: {type(e).__name__}: {e}")
+                continue
+        lock = wait_for_group(name, LIST_WAIT_SECONDS)
         if not lock:
             log(f"{name} inventory skipped: a tick is using the site")
             continue
@@ -279,9 +292,11 @@ def inventory(conn, which, only=None):
             log(f"{name} inventory failed: {type(e).__name__}: {e}")
         finally:
             lock.close()
-    from great_outdoors.camping import places
+    from great_outdoors.camping import lists, places
 
     log(f"states, test entries and coordinates: {places.fill_missing_states(conn)}")
+    lists.count(conn)
+    write_pages(conn)
     checks.report(conn, log)
     return 0
 

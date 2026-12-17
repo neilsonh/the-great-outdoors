@@ -1,5 +1,5 @@
 from great_outdoors.camping.collectors.federal.recgov import NO_CALENDAR
-from great_outdoors.camping.scope import PERMIT_NAME, PERMIT_PARKS
+from great_outdoors.camping.scope import LISTED_AS
 from great_outdoors.core import db, things
 
 BUILD = "camping"
@@ -36,11 +36,7 @@ PARK_TIE = 0.05
 PARK_SAME_PLACE_M = 5000
 OSM_TAGS = ("fee", "access", "website", "operator", "backcountry", "capacity", "reservation")
 BOOKABLE = "COALESCE({0}.tier, '') <> 'off'"
-PERMIT_PARK_LIST = ", ".join(f"'{park}'" for park in PERMIT_PARKS)
-NEEDS_A_PERMIT = (
-    f"f.kind = 'permit' OR f.name ~* '{PERMIT_NAME}' OR p.provider_id || ':' || p.ext_id IN ({PERMIT_PARK_LIST})"
-)
-RETIRED_PERMIT = "(f.kind = 'permit' AND f.active = 0)"
+RETIRED_PERMIT = f"({LISTED_AS} = 'permit' AND f.active = 0)"
 REAL = "{0}.lat IS NOT NULL AND {0}.lon IS NOT NULL AND abs({0}.lat) > 1"
 POINT = "CASE WHEN " + REAL + " THEN ST_SetSRID(ST_MakePoint({0}.lon, {0}.lat), 4326) END"
 AREAS = f"""
@@ -60,7 +56,6 @@ SELECT 'booking', f.provider_id || ':' || f.ext_id, f.name,
        jsonb_strip_nulls(jsonb_build_object(
            'state', f.state, 'booking_system', r.name, 'url', f.url, 'sites', f.sites,
            'overnight', f.overnight = 1, 'watched', f.active = 1 AND COALESCE(f.endpoint, '') <> '{NO_CALENDAR}',
-           'permit', CASE WHEN {NEEDS_A_PERMIT} THEN true END,
            'hunting', CASE WHEN f.endpoint = '{NO_CALENDAR}' THEN true END)),
        jsonb_strip_nulls(jsonb_build_object(
            'name', f.provider_id, 'state', CASE WHEN f.state IS NOT NULL THEN f.provider_id END,
@@ -77,7 +72,7 @@ LEFT JOIN (
     SELECT u.facility_id, ST_Centroid(ST_Collect(ST_SetSRID(ST_MakePoint(u.lon, u.lat), 4326))) AS geom
     FROM {S}.units u WHERE {REAL.format("u")} GROUP BY u.facility_id
 ) u ON u.facility_id = f.id
-WHERE f.kind = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
+WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
 """
 UNITS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
@@ -90,13 +85,13 @@ SELECT 'booking_unit', f.provider_id || ':' || f.ext_id || ':' || u.ext_id, u.na
            'loop', CASE WHEN u.loop IS NOT NULL THEN f.provider_id END,
            'type', CASE WHEN u.unit_type IS NOT NULL THEN f.provider_id END,
            'location', CASE WHEN {REAL.format("u")} THEN f.provider_id
-                            WHEN t.geom IS NOT NULL THEN f.provider_id || ' (its ' || f.kind || ')' END)),
+                            WHEN t.geom IS NOT NULL THEN f.provider_id || ' (its ' || {LISTED_AS} || ')' END)),
        'booking', f.provider_id || ':' || f.ext_id
 FROM {S}.units u
 JOIN {S}.facilities f ON f.id = u.facility_id
 LEFT JOIN thing_sources x ON x.source = 'booking' AND x.source_id = f.provider_id || ':' || f.ext_id
 LEFT JOIN things t ON t.id = x.thing_id
-WHERE f.kind = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
+WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
 """
 NOT_OPEN_TO_ALL = ("private", "no", "members")
 A_BUSINESS_OR_CAMP = (
@@ -290,20 +285,24 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
         things.register_kind(conn, *kind)
     build_id = things.start_build(conn, BUILD)
     counts = {}
+    relabelled = 0
     things.empty_stage(conn)
     run(AREAS)
     counts[f"{AREA}s_added"] = things.apply(conn, AREA, build_id)
     for booking_kind, (place, _) in PLACE_KINDS.items():
         things.empty_stage(conn)
         run(PLACES, (booking_kind,))
+        relabelled += things.change_kind(conn, place, build_id)
         counts[f"{place}s_added"] = things.apply(conn, place, build_id)
     counts |= osm_campgrounds(conn, build_id)
     things.apply_hand_locations(conn, [kind for kind, _, _, _ in KINDS])
     for booking_kind, (_, unit) in PLACE_KINDS.items():
         things.empty_stage(conn)
         run(UNITS, (booking_kind,))
+        relabelled += things.change_kind(conn, unit, build_id)
         counts[f"{unit}s_added"] = things.apply(conn, unit, build_id)
     counts |= place_the_unplaced(conn)
+    counts["relabelled"] = relabelled
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     run(VIEWS)
     for kind, _, _, _ in KINDS:

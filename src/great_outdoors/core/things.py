@@ -62,6 +62,9 @@ def apply_hand_matches(conn, rows=None):
             [(r["source"], r["source_id"], r["same_as"] or None) for r in rows],
         )
     conn.execute(
+        "UPDATE hand h SET thing_id = t.replaced_by FROM things t WHERE t.id = h.thing_id AND t.replaced_by IS NOT NULL"
+    )
+    conn.execute(
         """
         UPDATE things old SET replaced_by = h.thing_id
         FROM hand h
@@ -89,7 +92,7 @@ def apply_hand_locations(conn, kinds, rows=None):
     for r in rows:
         moved = conn.execute(
             "UPDATE things SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326)"
-            " WHERE id = %s AND kind = ANY(%s) RETURNING id",
+            " WHERE id = (SELECT COALESCE(replaced_by, id) FROM things WHERE id = %s) AND kind = ANY(%s) RETURNING id",
             (float(r["lon"]), float(r["lat"]), r["thing_id"], list(kinds)),
         ).fetchall()
         for (thing_id,) in moved:
@@ -154,6 +157,48 @@ def mint(conn, kind, build_id):
         {"prefix": prefix, "base": last - new, "digits": ID_DIGITS, "kind": kind, "build": build_id, "own": OWN_RECORD},
     )
     return new
+
+
+def change_kind(conn, kind, build_id):
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS changing (old_id text, new_id text)")
+    conn.execute("TRUNCATE changing")
+    found = conn.execute(
+        """
+        INSERT INTO changing (old_id)
+        SELECT DISTINCT t.id
+        FROM stage s
+        JOIN thing_sources x ON x.source = s.source AND x.source_id = s.source_id AND x.matched_by = %s
+        JOIN things t ON t.id = x.thing_id
+        WHERE t.kind <> %s
+        """,
+        (OWN_RECORD, kind),
+    ).rowcount
+    if not found:
+        return 0
+    last, prefix = conn.execute(
+        "UPDATE kinds SET last_number = last_number + %s WHERE kind = %s RETURNING last_number, prefix", (found, kind)
+    ).fetchone()
+    conn.execute(
+        """
+        UPDATE changing c SET new_id = %s || '-' || lpad((%s + n.row)::text, %s, '0')
+        FROM (SELECT old_id, row_number() OVER (ORDER BY old_id) AS row FROM changing) n WHERE n.old_id = c.old_id
+        """,
+        (prefix, last - found, ID_DIGITS),
+    )
+    conn.execute(
+        "INSERT INTO things (id, kind, last_build_id) SELECT new_id, %s, %s FROM changing ORDER BY new_id",
+        (kind, build_id),
+    )
+    conn.execute(
+        "INSERT INTO thing_changes (build_id, thing_id, change, detail) SELECT %s, new_id, 'added', old_id FROM changing",
+        (build_id,),
+    )
+    conn.execute("UPDATE thing_sources x SET thing_id = c.new_id FROM changing c WHERE x.thing_id = c.old_id")
+    conn.execute("DELETE FROM possible_matches m USING changing c WHERE m.thing_id = c.old_id")
+    conn.execute(
+        "UPDATE things t SET replaced_by = c.new_id FROM changing c WHERE t.id = c.old_id OR t.replaced_by = c.old_id"
+    )
+    return found
 
 
 def apply(conn, kind, build_id):

@@ -146,6 +146,12 @@ CREATE TABLE IF NOT EXISTS night_counts (
     checked_at TEXT NOT NULL,
     PRIMARY KEY (facility_id, night)
 );
+CREATE TABLE IF NOT EXISTS unknown_types (
+    provider_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    places INTEGER NOT NULL,
+    PRIMARY KEY (provider_id, label)
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS replies (
     url TEXT NOT NULL,
@@ -154,12 +160,19 @@ CREATE TABLE IF NOT EXISTS replies (
     text TEXT NOT NULL,
     PRIMARY KEY (url, body)
 );
+CREATE TABLE IF NOT EXISTS list_counts (
+    provider_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    counted_at TEXT NOT NULL,
+    places INTEGER NOT NULL,
+    PRIMARY KEY (provider_id, kind, counted_at)
+);
 """
 
 
 CABIN = re.compile(r"cabin|yurt|cottage|lodge|tipi|teepee", re.I)
 ADDED_COLUMNS = {
-    "facilities": ("sites INTEGER", "overnight INTEGER", "failing_since TEXT"),
+    "facilities": ("sites INTEGER", "overnight INTEGER", "failing_since TEXT", "listed_at TEXT"),
     "units": ("quantity INTEGER",),
     "watches": ("days TEXT",),
     "night_counts": ("cabins_available INTEGER NOT NULL DEFAULT 0", "cabins_reserved INTEGER NOT NULL DEFAULT 0"),
@@ -341,7 +354,7 @@ def scratch_schema(raw, path):
 
 
 def create_tables(raw, temporary=False):
-    if raw.execute("SELECT to_regclass('replies')").fetchone()[0]:
+    if raw.execute("SELECT to_regclass('list_counts')").fetchone()[0]:
         return
     with raw.transaction():
         raw.execute(SCHEMA.replace("CREATE TABLE", "CREATE TEMP TABLE") if temporary else SCHEMA)
@@ -398,14 +411,14 @@ def upsert_facility(
     conn, provider_id, ext_id, kind, endpoint, name, place_id=None, state=None, lat=None, lon=None, url=None, tier=None
 ):
     conn.execute(
-        "INSERT INTO facilities (provider_id, ext_id, place_id, kind, endpoint, name, state, lat, lon, url, tier)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'broad'))"
+        "INSERT INTO facilities (provider_id, ext_id, place_id, kind, endpoint, name, state, lat, lon, url, tier,"
+        " listed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'broad'), ?)"
         " ON CONFLICT(provider_id, ext_id) DO UPDATE SET place_id=COALESCE(excluded.place_id, facilities.place_id),"
         " kind=excluded.kind, endpoint=excluded.endpoint, name=excluded.name,"
         " state=COALESCE(excluded.state, facilities.state), lat=COALESCE(excluded.lat, facilities.lat),"
         " lon=COALESCE(excluded.lon, facilities.lon), url=COALESCE(excluded.url, facilities.url),"
-        " tier=COALESCE(?, facilities.tier)",
-        (provider_id, str(ext_id), place_id, kind, endpoint, name, state, lat, lon, url, tier, tier),
+        " tier=COALESCE(?, facilities.tier), listed_at=excluded.listed_at",
+        (provider_id, str(ext_id), place_id, kind, endpoint, name, state, lat, lon, url, tier, now(), tier),
     )
     return conn.execute(
         "SELECT id FROM facilities WHERE provider_id=? AND ext_id=?", (provider_id, str(ext_id))
