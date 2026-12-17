@@ -1,8 +1,11 @@
+import contextlib
+import io
+import threading
 import unittest
 
 from great_outdoors.camping.collectors import COLLECTORS, for_provider
 from great_outdoors.camping.collectors.state import reserveamerica, usedirect
-from great_outdoors.cli import lanes
+from great_outdoors.cli import lanes, stop_if_stuck
 
 
 class CollectorContractTests(unittest.TestCase):
@@ -59,6 +62,20 @@ class LaneTests(unittest.TestCase):
         state = [pids for pids, _ in lanes(self.PROVIDERS, "stateparks")]
         self.assertEqual(state, [["usedirect:A", "usedirect:B"]])
         self.assertEqual([pids for pids, _ in lanes(self.PROVIDERS, "aspira")], [["colorado"]])
+
+
+class StuckRunTests(unittest.TestCase):
+    def test_a_run_far_past_its_time_is_stopped_and_says_so(self):
+        stopped, out = threading.Event(), io.StringIO()
+        with contextlib.redirect_stdout(out):
+            stop_if_stuck("tick", 0, grace=0, stop=lambda code: stopped.set())
+            self.assertTrue(stopped.wait(5))
+        self.assertIn("tick stopped: still running 0 minutes after its 0 seconds were up", out.getvalue())
+
+    def test_a_run_inside_its_time_is_left_alone(self):
+        timer = stop_if_stuck("tick", 200, stop=self.fail)
+        self.assertTrue(timer.daemon)
+        timer.cancel()
 
 
 if __name__ == "__main__":

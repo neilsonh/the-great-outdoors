@@ -1,7 +1,9 @@
 import argparse
 import fcntl
+import os
 import signal
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -70,6 +72,8 @@ def main(argv=None):
         help="for osm: a Geofabrik file in RAW_DIR/osm, default us-latest.osm.pbf; for openbeta: a file in RAW_DIR/openbeta",
     )
     args = ap.parse_args(argv)
+    if getattr(args, "seconds", None):
+        stop_if_stuck(args.cmd, args.seconds)
     try:
         return dispatch(args)
     finally:
@@ -180,6 +184,20 @@ def lanes(providers, sources="all"):
         if runs_in(group(pid), sources):
             by_site.setdefault(group(pid), []).append(pid)
     return [(pids, COLLECTORS[site].DELAY) for site, pids in by_site.items()]
+
+
+STUCK_AFTER_SECONDS = 1800
+
+
+def stop_if_stuck(name, seconds, grace=STUCK_AFTER_SECONDS, stop=os._exit):
+    def give_up():
+        log(f"{name} stopped: still running {grace // 60} minutes after its {seconds} seconds were up")
+        stop(1)
+
+    timer = threading.Timer(seconds + grace, give_up)
+    timer.daemon = True
+    timer.start()
+    return timer
 
 
 def stop_on_term(signum, frame):
