@@ -21,7 +21,10 @@ src/great_outdoors/
   trails/         refine.py: trails, trailheads and bike places for hiking and mountain biking
 tests/            the same folders: tests/climbing/ tests climbing/
 docs/             one page per activity, plus data-model.md, shared-layers.md and running.md
+web/              the map website, reads Postgres
 ```
+
+The map background loads in the browser from OpenFreeMap (roads, water, labels), Mapzen terrain tiles on AWS (relief and 3D) and USGS (satellite imagery).
 
 Every activity folder has the same shape:
 
