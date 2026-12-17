@@ -1,8 +1,9 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
+import { OWNERS } from "@/lib/land";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; mode: Mode; parks: boolean; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; mode: Mode; parks: boolean; land: boolean; landSelected: number | null; selected: string | null; origin: string };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
@@ -11,13 +12,33 @@ const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
 const ITALIC = ["Noto Sans Italic"];
 
-function base(satellite: boolean): Layer[] {
+function publicLand(o: StyleOptions): Layer[] {
+  if (!o.land) return [];
+  const shade = o.basemap === "satellite" ? 0.4 : 0.34;
+  return [
+    {
+      id: LAND_LAYER,
+      type: "fill",
+      source: "land",
+      "source-layer": "land",
+      paint: {
+        "fill-color": ["match", ["get", "owner"], ...OWNERS.flatMap((w) => [w.id, w.color]), "#5f6b7a"],
+        "fill-opacity": ["case", ["==", ["id"], o.landSelected ?? -1], shade + 0.16, shade],
+        "fill-antialias": false,
+      },
+    },
+  ];
+}
+
+function base(o: StyleOptions): Layer[] {
+  const satellite = o.basemap === "satellite";
   const ink = satellite ? "#ffffff" : "#33363a";
   const halo = satellite ? "rgba(0,0,0,0.75)" : "rgba(255,255,255,0.9)";
   const land: Layer[] = satellite
     ? [
         { id: "imagery", type: "raster", source: "imagery", paint: { "raster-saturation": -0.1, "raster-contrast": 0.05 } },
         { id: "relief", type: "hillshade", source: "relief", paint: { "hillshade-exaggeration": 0.25, "hillshade-shadow-color": "#000000" } },
+        ...publicLand(o),
       ]
     : [
         { id: "land", type: "background", paint: { "background-color": "#e9ebdc" } },
@@ -43,6 +64,7 @@ function base(satellite: boolean): Layer[] {
             "hillshade-accent-color": "#6b6654",
           },
         },
+        ...publicLand(o),
         { id: "water", type: "fill", source: "base", "source-layer": "water", paint: { "fill-color": "#a8cbdd" } },
         {
           id: "waterway",
@@ -277,7 +299,6 @@ function overlay(o: StyleOptions): Layer[] {
 }
 
 export function mapStyle(o: StyleOptions): StyleSpecification {
-  const satellite = o.basemap === "satellite";
   return {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -287,6 +308,9 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
       [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}`], minzoom: 4, maxzoom: 15 },
+      ...(o.land && {
+        land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
+      }),
     },
     sky: {
       "sky-color": "#8fbde6",
@@ -296,8 +320,9 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: [...base(satellite), ...overlay(o)] as unknown as LayerSpecification[],
+    layers: [...base(o), ...overlay(o)] as unknown as LayerSpecification[],
   };
 }
 
+export const LAND_LAYER = "public-land";
 export const CLICKABLE = ["place-dot", "line-hit", "outline-fill"];

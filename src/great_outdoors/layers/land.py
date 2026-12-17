@@ -24,6 +24,12 @@ STATES = {
 }
 PADUS_CUT = ("fee", "designation")
 PIECE_POINTS = 256
+AGENCIES = {"BLM": "blm", "USFS": "usfs", "NPS": "nps", "FWS": "fws"}
+KINDS_OF_OWNER = {"FED": "federal", "STAT": "state", "TERR": "state", "LOC": "local", "DIST": "local"}
+OPEN_OCEAN = "state_nm = 'UNKF' OR unit_nm ~* 'marine national monument'"
+NAMELESS = "^(unknown.*|private lands?|park|n/?a|none)$"
+OLDER_COPY = "mang_name = 'FWS' AND agg_src LIKE 'FWS_PADUS%' AND agg_src < newest"
+OVERVIEWS = ((5, 0.01, 1000), (7, 0.0025, 100), (9, 0.0007, 10))
 
 
 def ogr2ogr(schema, table, path, layer):
@@ -100,9 +106,48 @@ def cut_into_pieces(conn, schema, tables):
     conn.commit()
 
 
+def cases(column, choices):
+    return " ".join(f"WHEN {column} = '{code}' THEN '{owner}'" for code, owner in choices.items())
+
+
+def draw_public_land(conn, schema="src_padus"):
+    conn.execute(f"DROP TABLE IF EXISTS {schema}.land, {schema}.land_overview")
+    conn.execute(
+        f"""
+        CREATE TABLE {schema}.land AS
+        SELECT * FROM (
+            SELECT fid, CASE {cases("mang_name", AGENCIES)} {cases("mang_type", KINDS_OF_OWNER)}
+                        WHEN mang_type IN ('UNK', 'JNT') THEN CASE {cases("own_type", KINDS_OF_OWNER)} END END AS owner,
+                   CASE WHEN unit_nm !~* '{NAMELESS}' THEN unit_nm END AS name,
+                   CASE WHEN mang_name = 'UNK' THEN own_name ELSE mang_name END AS manager,
+                   pub_access AS access, gis_acres AS acres
+            FROM (SELECT *, max(agg_src) FILTER (WHERE agg_src LIKE 'FWS_PADUS%') OVER (PARTITION BY unit_nm) AS newest
+                  FROM {schema}.fee) f
+            WHERE ({OPEN_OCEAN}) IS NOT TRUE AND ({OLDER_COPY}) IS NOT TRUE
+        ) l WHERE owner IS NOT NULL
+        """
+    )
+    conn.execute(f"ALTER TABLE {schema}.land ADD PRIMARY KEY (fid)")
+    conn.execute(f"CREATE TABLE {schema}.land_overview (fid integer, level smallint, geom geometry(Polygon, 4326))")
+    for level, tolerance, acres in OVERVIEWS:
+        conn.execute(
+            f"""
+            INSERT INTO {schema}.land_overview
+            SELECT fid, {level}, (ST_Dump(ST_Subdivide(ST_CollectionExtract(
+                ST_MakeValid(ST_Simplify(f.geom, {tolerance})), 3), {PIECE_POINTS}))).geom
+            FROM {schema}.fee f JOIN {schema}.land l USING (fid) WHERE l.acres >= {acres}
+            """
+        )
+        conn.execute(
+            f"CREATE INDEX land_overview_{level} ON {schema}.land_overview USING gist (geom) WHERE level = {level}"
+        )
+    conn.commit()
+
+
 def load_padus(conn, log=print):
     rows = load_files(conn, "padus", PADUS)
     cut_into_pieces(conn, "src_padus", PADUS_CUT)
+    draw_public_land(conn)
     return rows
 
 

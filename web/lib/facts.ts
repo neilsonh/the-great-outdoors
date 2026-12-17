@@ -16,6 +16,22 @@ const MANAGERS: Record<string, string> = {
   NGO: "Non-profit",
   TRIB: "Tribal",
   DOD: "Department of Defense",
+  DOE: "Department of Energy",
+  TVA: "Tennessee Valley Authority",
+  ARS: "Agricultural Research Service",
+  NRCS: "Natural Resources Conservation Service",
+  OTHF: "Federal agency",
+  SDC: "State conservation department",
+  SDOL: "State land department",
+  OTHS: "State agency",
+  REG: "Regional agency",
+  RWD: "Regional water district",
+  UNKL: "Local government",
+  JNT: "Several agencies",
+  FED: "Federal government",
+  STAT: "State government",
+  LOC: "Local government",
+  DIST: "Special district",
 };
 const ACCESS: Record<string, string> = { OA: "Open to the public", RA: "Restricted access", XA: "Closed to the public" };
 
