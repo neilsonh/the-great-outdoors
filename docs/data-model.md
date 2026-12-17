@@ -99,7 +99,7 @@ The collectors write straight into the `src_campsites` schema, and `great-outdoo
 
 ## Trails
 
-`great-outdoors refine trails` builds trails, trailheads and bike places from OpenStreetMap; the rules are on the [trails page](trails.md).
+`great-outdoors refine trails` builds trails, trailheads and bike places from OpenStreetMap; the rules are on the [trails page](trails.md). A trailhead is linked to every trail whose line reaches it, within a metre, in `trailhead_trails`. A trail that only passes nearby is not linked.
 
 ## Adding to it
 
