@@ -111,7 +111,7 @@ WITH best AS (
     FROM thing_sources x
     JOIN things t ON t.id = x.thing_id AND t.kind = '{CAMPGROUND}'
     JOIN src_osm.places o ON o.kind = 'camp_site' AND {OSM_ID} = x.source_id
-    WHERE x.source = '{OSM}' AND x.matched_by = %s
+    WHERE x.source = '{OSM}' AND x.matched_by = ANY(%s)
     ORDER BY x.thing_id, x.confidence DESC
 ), moved AS (
     UPDATE things t SET geom = best.geom FROM best WHERE t.id = best.thing_id RETURNING t.id
@@ -208,17 +208,18 @@ def osm_campgrounds(conn, build_id):
     conn.execute(OSM_ONLY, (things.OWN_RECORD,))
     added = things.apply(conn, CAMPGROUND, build_id)
     things.add_names(conn, OSM)
-    conn.execute(OSM_GIVES_LOCATION, (things.NAME_AND_DISTANCE,))
+    conn.execute(OSM_GIVES_LOCATION, ([things.NAME_AND_DISTANCE, things.BY_HAND],))
     return {"osm_close": close, "osm_same_name": same_name, "osm_possible": maybe, "osm_campgrounds_added": added}
 
 
 def place_the_unplaced(conn):
+    by_hand = things.apply_hand_locations(conn, [kind for kind, _, _, _ in KINDS])
     conn.execute(OSM_PARKS)
     parks = conn.execute(PARK_GIVES_LOCATION, ()).rowcount
     inherited = 0
     for kinds in ((CAMPGROUND, PERMIT), (SITE, ZONE)):
         inherited += conn.execute(PARENT_GIVES_LOCATION, (list(kinds),)).rowcount
-    return {"placed_by_park_name": parks, "placed_by_parent": inherited}
+    return {"placed_by_hand": by_hand, "placed_by_park_name": parks, "placed_by_parent": inherited}
 
 
 def build(conn, log=print, schema=db.SCHEMA_NAME):

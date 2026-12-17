@@ -1,10 +1,11 @@
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from great_outdoors.camping import refine
-from great_outdoors.core import db, pg
+from great_outdoors.core import db, pg, things
 from tests.core.test_pg import URL
 
 OSM_PLACES = """
@@ -121,6 +122,49 @@ class CampingRulesTests(unittest.TestCase):
         counts = self.build()
         self.assertEqual((counts["osm_campgrounds_added"], counts["campground"]), (2, 3))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 1)
+
+    def test_a_neighbour_matched_by_hand_joins_the_campground_and_stays_joined(self):
+        self.facility(1, "Upper Pines")
+        self.osm(1, "Lower Pines Campground", 200)
+        self.build()
+        mine, theirs = [
+            self.conn.execute("SELECT id FROM campgrounds WHERE name = %s", (name,)).fetchone()[0]
+            for name in ("Upper Pines", "Lower Pines Campground")
+        ]
+        match = [{"source": "osm", "source_id": "W1", "same_as": mine}]
+        with unittest.mock.patch.object(things, "rows_of", lambda path: match if path == things.HAND_MATCHES else []):
+            self.build()
+            counts = self.build()
+        self.assertEqual(counts["campground"], 1)
+        self.assertEqual(
+            self.conn.execute("SELECT status, replaced_by FROM things WHERE id = %s", (theirs,)).fetchone(),
+            ("gone", mine),
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT thing_id, matched_by FROM thing_sources WHERE source = 'osm'").fetchone(),
+            (mine, "by hand"),
+        )
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 0)
+
+    def test_a_neighbour_judged_different_by_hand_leaves_the_list_and_stays_separate(self):
+        self.facility(1, "Upper Pines")
+        self.osm(1, "Lower Pines Campground", 200)
+        self.build()
+        apart = [{"source": "osm", "source_id": "W1", "same_as": ""}]
+        with unittest.mock.patch.object(things, "rows_of", lambda path: apart if path == things.HAND_MATCHES else []):
+            counts = self.build()
+        self.assertEqual(counts["campground"], 2)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 0)
+
+    def test_a_park_placed_by_hand_gets_that_point(self):
+        self.park_without_a_point("Lost Lake")
+        self.build()
+        park = self.conn.execute("SELECT id FROM recreation_areas WHERE name = 'Lost Lake'").fetchone()[0]
+        spot = [{"thing_id": park, "lon": "-120.5", "lat": "38.5", "osm_id": ""}]
+        with unittest.mock.patch.object(things, "rows_of", lambda path: spot if path == things.HAND_LOCATIONS else []):
+            self.build()
+        self.assertEqual(self.source_of_location("Lost Lake"), "by hand")
+        self.assertEqual(self.source_of_location("001"), "its parent")
 
     def test_a_permit_has_one_point_and_its_zones_under_it(self):
         self.facility(1, "Half Dome Cables", kind="permit")

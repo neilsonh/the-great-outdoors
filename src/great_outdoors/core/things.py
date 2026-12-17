@@ -1,4 +1,6 @@
+import csv
 import json
+from pathlib import Path
 
 from great_outdoors.core.names import STATES
 
@@ -7,6 +9,9 @@ OWN_RECORD = "source record"
 SHARED_ID = "shared id"
 NAME_AND_DISTANCE = "name and distance"
 DISTANCE = "distance"
+BY_HAND = "by hand"
+HAND_MATCHES = Path(__file__).parent / "hand_matches.csv"
+HAND_LOCATIONS = Path(__file__).parent / "hand_locations.csv"
 STAGE = """
 CREATE TEMP TABLE IF NOT EXISTS stage (
     source text NOT NULL,
@@ -41,8 +46,64 @@ def register_kind(conn, kind, prefix, label, activities=()):
     )
 
 
+def rows_of(path):
+    with open(path, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def apply_hand_matches(conn, rows=None):
+    rows = rows_of(HAND_MATCHES) if rows is None else rows
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS hand (source text, source_id text, thing_id text)")
+    conn.execute("TRUNCATE hand")
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO hand VALUES (%s, %s, %s)",
+            [(r["source"], r["source_id"], r["same_as"] or None) for r in rows],
+        )
+    conn.execute(
+        """
+        UPDATE things old SET replaced_by = h.thing_id
+        FROM hand h
+        JOIN thing_sources x ON x.source = h.source AND x.source_id = h.source_id
+        JOIN things target ON target.id = h.thing_id
+        WHERE old.id = x.thing_id AND x.thing_id <> h.thing_id AND x.matched_by = %s
+        """,
+        (OWN_RECORD,),
+    )
+    joined = conn.execute(
+        """
+        UPDATE thing_sources x SET thing_id = h.thing_id, matched_by = %s, confidence = 1, matched_at = now()
+        FROM hand h JOIN things target ON target.id = h.thing_id
+        WHERE x.source = h.source AND x.source_id = h.source_id AND x.thing_id <> h.thing_id
+        """,
+        (BY_HAND,),
+    ).rowcount
+    conn.execute("DELETE FROM possible_matches m USING hand h WHERE m.source = h.source AND m.source_id = h.source_id")
+    return joined
+
+
+def apply_hand_locations(conn, kinds, rows=None):
+    rows = rows_of(HAND_LOCATIONS) if rows is None else rows
+    placed = 0
+    for r in rows:
+        moved = conn.execute(
+            "UPDATE things SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326)"
+            " WHERE id = %s AND geom IS NULL AND kind = ANY(%s) RETURNING id",
+            (float(r["lon"]), float(r["lat"]), r["thing_id"], list(kinds)),
+        ).fetchall()
+        for (thing_id,) in moved:
+            conn.execute(
+                "INSERT INTO thing_fields (thing_id, field, source) VALUES (%s, 'location', %s)"
+                " ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()",
+                (thing_id, BY_HAND),
+            )
+        placed += len(moved)
+    return placed
+
+
 def start_build(conn, name):
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('things'))")
+    apply_hand_matches(conn)
     return conn.execute("INSERT INTO builds (name) VALUES (%s) RETURNING id", (name,)).fetchone()[0]
 
 
