@@ -77,6 +77,7 @@ export function factRows(thing: Thing): { label: string; value: string }[] {
     rows.push(["Length", number("length_m") ? miles(number("length_m")!) : null]);
   }
   if (thing.kind === "hot_spring") rows.push(["Temperature", number("temp_f") ? `${Math.round(number("temp_f")!)}°F` : text(f.heat)]);
+  if (thing.kind === "permit" && f.hunting) rows.push(["Type", "Hunting"]);
   if (thing.kind === "campground") {
     rows.push(["Sites", text(f.sites)]);
     rows.push(["Booking", f.booking_system ? "Reservable online" : "Not reservable online"]);

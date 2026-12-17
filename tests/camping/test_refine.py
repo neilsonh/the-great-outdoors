@@ -225,6 +225,28 @@ class CampingRulesTests(unittest.TestCase):
         self.assertEqual(permit, ("PM-0000001", "ST_Point"))
         self.assertEqual(self.conn.execute("SELECT parent_id FROM permit_zones").fetchone()[0], "PM-0000001")
 
+    def test_places_that_need_a_permit_say_so_and_retired_permits_are_left_out(self):
+        self.facility(1, "Half Dome Cables", kind="permit")
+        self.facility(2, "Refuge Deer Hunt", kind="permit")
+        self.facility(3, "Retired Permit", kind="permit")
+        self.facility(4, "Backcountry Camping Permits")
+        self.facility(5, "Upper Pines")
+        self.bookings.execute("UPDATE facilities SET endpoint = 'permithunting' WHERE id = 2")
+        self.bookings.execute("UPDATE facilities SET active = 0 WHERE id = 3")
+        self.build()
+        rows = self.conn.execute(
+            "SELECT name, facts ? 'permit', facts ? 'hunting' FROM things WHERE kind IN ('permit', 'campground')"
+        ).fetchall()
+        self.assertEqual(
+            sorted(rows),
+            [
+                ("Backcountry Camping Permits", True, False),
+                ("Half Dome Cables", True, False),
+                ("Refuge Deer Hunt", True, True),
+                ("Upper Pines", False, False),
+            ],
+        )
+
     def test_booking_nights_hang_under_the_campground_id(self):
         self.facility(1, "Upper Pines")
         self.bookings.execute(

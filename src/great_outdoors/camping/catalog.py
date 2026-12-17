@@ -3,6 +3,7 @@ from pathlib import Path
 
 from great_outdoors.camping import states
 from great_outdoors.camping.collectors.state import usedirect
+from great_outdoors.camping.scope import PERMIT_NAME, PERMIT_PARKS
 from great_outdoors.core.names import STATES
 
 STATE_NAMES = {code: name.title() for name, code in STATES.items()}
@@ -53,8 +54,6 @@ def write(conn, folder):
 
 REPO = Path(__file__).resolve().parents[3]
 PERMITS_PAGE = REPO / "docs" / "permits.md"
-PERMIT_NAME = r"\mpermits?\M"
-PERMIT_PARKS = ("usedirect:HawaiiStateParks:9",)
 
 
 def permit_rows(conn):

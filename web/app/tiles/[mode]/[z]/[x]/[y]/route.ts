@@ -7,11 +7,12 @@ WITH env AS (
          ST_Transform(ST_TileEnvelope($1, $2, $3, margin => 0.06), 4326) AS b,
          360.0 / (4096 * 2 ^ $1) AS step
 ), places AS (
-  SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable,
+  SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, (t.facts ? 'hunting') AS hunting,
          COALESCE((t.facts->>'routes')::int, 0) AS count,
          ST_AsMVTGeom(ST_Transform(t.geom, 3857), env.e, 4096, 256) AS geom
   FROM things t, env
-  WHERE t.status = 'active' AND t.geom && env.b AND t.kind = ANY($4)
+  WHERE t.status = 'active' AND t.geom && env.b
+    AND (t.kind = ANY($4) OR ($9 = 'permits' AND t.kind = 'campground' AND t.facts ? 'permit'))
     AND (t.kind <> 'campground' OR $1 >= 9 OR t.facts ? 'booking_system')
     AND (t.kind <> 'climbing_area' OR COALESCE((t.facts->>'routes')::int, 0) >= $7)
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)

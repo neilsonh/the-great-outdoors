@@ -181,12 +181,12 @@ function overlay(o: StyleOptions): Layer[] {
   const lineColor = o.mode === "hiking" ? (satellite ? "#ffd9a8" : mode.color) : [...graded, satellite ? "#e9d5ff" : mode.color];
   const area = ["match", ["get", "kind"], "ski_area", "#2c6aa8", PARK_COLOR];
   const outlineFilter = o.parks ? true : ["==", ["get", "kind"], "ski_area"];
-  const hollow = ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]];
+  const hollow = ["any", ["==", ["get", "hunting"], true], ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]]];
   const small = ["in", ["get", "kind"], ["literal", ["campsite", "climbing_route", "permit_zone", "hot_spring_pool"]]];
   const byCount = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["get", "count"], 0, 3.6, 50, 5.5, 500, 8.5, 3000, 12]];
   const radius = o.mode === "climbing"
     ? ["interpolate", ["linear"], ["zoom"], 5, byCount(0.75), 11, byCount(1), 15, ["case", small, 4.5, byCount(1.15)]]
-    : ["interpolate", ["linear"], ["zoom"], 5, 2.8, 10, ["case", small, 2.5, 4.8], 15, ["case", small, 4.5, 6.8]];
+    : ["interpolate", ["linear"], ["zoom"], 5, o.mode === "permits" ? 4.4 : 2.8, 10, ["case", small, 2.5, 4.8], 15, ["case", small, 4.5, 6.8]];
   return [
     { id: "outline-fill", type: "fill", source, "source-layer": "outlines", filter: outlineFilter, paint: { "fill-color": area, "fill-antialias": false, "fill-opacity": ["case", isSelected, 0.2, satellite ? 0.1 : 0.08] } },
     {

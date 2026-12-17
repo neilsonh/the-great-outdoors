@@ -5,6 +5,8 @@ NOT_CAMPING = re.compile(
     r"|field trips?|birthday|tours?|tickets?|community (room|center|building)|rental halls?|day passe?s?)\b",
     re.I,
 )
+PERMIT_NAME = r"\mpermits?\M"
+PERMIT_PARKS = ("usedirect:HawaiiStateParks:9",)
 OVERNIGHT = re.compile(r"\b(overnight|camp\w*|cabins?|yurts?|lean-?tos?|cottages?|lodg\w*)\b", re.I)
 
 

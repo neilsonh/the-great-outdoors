@@ -116,7 +116,7 @@ export function Explorer() {
         setThing(found);
         setLoading(false);
         if (!found) return;
-        setMode((current) => modeFor(found.kind, current));
+        setMode((current) => modeFor(found.kind, current, "permit" in found.facts));
         const instance = map.current!;
         const padding = { top: 80, bottom: 80, right: 80, left: window.innerWidth >= 768 ? 460 : 80 };
         if (found.bounds) {
@@ -164,7 +164,7 @@ export function Explorer() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search parks, trails, crags"
+              placeholder="Search parks, trails, permits"
               aria-label="Search places"
               className="h-10 w-full rounded-xl border border-line bg-bg/70 px-3.5 text-sm text-ink placeholder:text-ink-faint focus:border-ink-faint focus:outline-none"
             />
@@ -191,14 +191,14 @@ export function Explorer() {
               </ul>
             )}
           </div>
-          <div role="tablist" aria-label="Activity" className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-line/50 p-1">
-            {MODES.map((m) => (
+          <div role="tablist" aria-label="Activity" className="mt-2.5 grid grid-cols-12 gap-1 rounded-xl bg-line/50 p-1">
+            {MODES.map((m, i) => (
               <button
                 key={m.id}
                 role="tab"
                 aria-selected={mode === m.id}
                 onClick={() => setMode(m.id)}
-                className={`press flex h-8 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium ${
+                className={`press ${i < 4 ? "col-span-3" : "col-span-4"} flex h-8 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium ${
                   mode === m.id ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
                 }`}
               >

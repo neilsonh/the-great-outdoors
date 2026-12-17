@@ -18,6 +18,9 @@ test("opening a place switches to a mode that shows it", () => {
   assert.equal(modeFor("crag", "camping"), "climbing");
   assert.equal(modeFor("trail", "biking"), "biking");
   assert.equal(modeFor("recreation_area", "skiing"), "skiing");
+  assert.equal(modeFor("permit", "camping"), "permits");
+  assert.equal(modeFor("campground", "permits", true), "permits");
+  assert.equal(modeFor("campground", "permits"), "camping");
 });
 
 test("a kind takes its mode's colour", () => {

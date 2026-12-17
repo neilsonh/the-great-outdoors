@@ -1,11 +1,11 @@
-export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs";
+export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
 export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line"; label: string }[] }[] = [
   {
     id: "camping",
     label: "Camping",
     color: "#2f6b4f",
-    kinds: ["campground", "permit", "permit_zone", "campsite"],
+    kinds: ["campground", "campsite"],
     legend: [
       { mark: "dot", label: "Reservable" },
       { mark: "ring", label: "Not reservable" },
@@ -55,13 +55,23 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     kinds: ["hot_spring", "hot_spring_pool"],
     legend: [{ mark: "dot", label: "Hot spring" }],
   },
+  {
+    id: "permits",
+    label: "Permits",
+    color: "#a8326b",
+    kinds: ["permit", "permit_zone"],
+    legend: [
+      { mark: "dot", label: "Permit" },
+      { mark: "ring", label: "Hunting permit" },
+    ],
+  },
 ];
 
 export const PARK_COLOR = "#2f6b4f";
 
 export const KIND: Record<string, { label: string; minZoom: number }> = {
   recreation_area: { label: "Park", minZoom: 5 },
-  permit: { label: "Permit", minZoom: 6 },
+  permit: { label: "Permit", minZoom: 4 },
   campground: { label: "Campground", minZoom: 6 },
   permit_zone: { label: "Permit zone", minZoom: 11 },
   campsite: { label: "Campsite", minZoom: 14 },
@@ -86,7 +96,8 @@ export function modeOf(id: string | null): Mode {
   return MODES.find((m) => m.id === id)?.id ?? "camping";
 }
 
-export function modeFor(kind: string, current: Mode): Mode {
+export function modeFor(kind: string, current: Mode, needsPermit = false): Mode {
+  if (needsPermit && current === "permits") return current;
   const now = MODES.find((m) => m.id === current)!;
   if (kind === "recreation_area" || now.kinds.includes(kind)) return current;
   return MODES.find((m) => m.kinds.includes(kind))?.id ?? current;
