@@ -390,6 +390,36 @@ class HardeningTests(unittest.TestCase):
         self.work(first)
         self.assertEqual(seen[0], "usedirect:Y")
 
+    def test_the_system_read_longest_ago_goes_next_even_when_another_is_more_overdue(self):
+        self.conn.execute("UPDATE fetch_plan SET next_due='2026-12-01T00:00:00Z' WHERE facility_id=?", (self.a,))
+        self.conn.execute("UPDATE fetch_plan SET next_due='2026-12-05T00:00:00Z' WHERE facility_id=?", (self.b,))
+        for facility, read in ((self.a, "2026-12-07T00:00:00Z"), (self.b, "2026-12-02T00:00:00Z")):
+            self.conn.execute("UPDATE fetch_plan SET last_fetched=? WHERE facility_id=?", (read, facility))
+        seen = []
+
+        def first(c, source, *a, **k):
+            seen.append(source)
+            raise fetch.Blocked("stop")
+
+        self.work(first)
+        self.assertEqual(seen[0], "usedirect:Y")
+
+    def test_turns_cut_off_halfway_still_read_every_month_exactly_once(self):
+        finished = []
+        for _ in range(6):
+            left = iter(range(3))
+
+            def three_requests(c, source, *a, left=left, **k):
+                if next(left, None) is None:
+                    raise net.OutOfTime("x")
+                return json.dumps({"Facility": {"Units": {}}})
+
+            self.work(three_requests)
+            rows = self.conn.execute("SELECT facility_id, month FROM fetch_plan WHERE last_fetched IS NOT NULL")
+            finished += sorted({tuple(r) for r in rows} - set(finished))
+        self.assertEqual([facility for facility, _ in finished], [self.a, self.b] * 3)
+        self.assertEqual(len(set(finished)), 6)
+
 
 class NightCountTests(unittest.TestCase):
     def setUp(self):

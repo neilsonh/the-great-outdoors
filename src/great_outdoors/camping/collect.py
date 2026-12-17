@@ -78,6 +78,15 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
     return results
 
 
+def last_read(conn, provider_id):
+    row = conn.execute(
+        "SELECT MAX(p.last_fetched) AS at FROM fetch_plan p JOIN facilities f ON f.id = p.facility_id"
+        " WHERE f.provider_id=?",
+        (provider_id,),
+    ).fetchone()
+    return row["at"] or ""
+
+
 def due_lanes(conn, lanes, active):
     tasks = []
     for pid in list(active):
@@ -88,7 +97,8 @@ def due_lanes(conn, lanes, active):
                 lanes[pid]["status"] = "paused"
             active.remove(pid)
             continue
-        order = (not task["watched"], task.get("next_due") or "", task["last_fetched"] or "", task["month"], pid)
+        turn = "" if task["watched"] else last_read(conn, pid)
+        order = (not task["watched"], turn, task.get("next_due") or "", task["last_fetched"] or "", task["month"], pid)
         tasks.append((order, pid, task))
     return [(pid, task) for _, pid, task in sorted(tasks, key=lambda t: t[0])]
 
