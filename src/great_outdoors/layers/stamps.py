@@ -42,6 +42,11 @@ JOIN LATERAL (
     SELECT * FROM src_avalanche.forecasts f WHERE f.zone_id = l.value->>'zone_id' ORDER BY day DESC LIMIT 1
 ) f ON true
 WHERE l.layer = '{AVALANCHE_ZONE}';
+CREATE OR REPLACE VIEW thing_wildfire AS
+SELECT t.id AS thing_id, p.id AS perimeter_id, p.name AS fire, p.category, p.acres, p.discovered_at, p.updated_at
+FROM src_wildfire.perimeters p
+JOIN things t ON ST_Contains(p.geom, t.geom)
+WHERE p.current AND t.status <> 'gone';
 """
 
 

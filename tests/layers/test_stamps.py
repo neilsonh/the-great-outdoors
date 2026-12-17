@@ -60,3 +60,18 @@ class StampsTests(unittest.TestCase):
         stamps.build(self.conn, lambda line: None)
         stamps.build(self.conn, lambda line: None)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM thing_layers").fetchone()[0], 2)
+
+    def burn(self, current):
+        self.conn.execute(
+            "INSERT INTO src_wildfire.perimeters (id, name, category, acres, attributes, current, geom)"
+            " VALUES ('f1', 'Alta Fire', 'Wildfire Daily Fire Perimeter', 1200, '{}', %s, %s)",
+            (current, ZONE),
+        )
+        stamps.build(self.conn, lambda line: None)
+        return self.conn.execute("SELECT thing_id, fire, acres FROM thing_wildfire").fetchall()
+
+    def test_a_thing_inside_a_current_fire_perimeter_shows_that_fire(self):
+        self.assertEqual(self.burn(current=True), [("SK-0000001", "Alta Fire", 1200)])
+
+    def test_a_fire_that_left_the_feed_no_longer_shows(self):
+        self.assertEqual(self.burn(current=False), [])
