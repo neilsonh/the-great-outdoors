@@ -182,6 +182,27 @@ class CampingRulesTests(unittest.TestCase):
         self.build()
         self.assertIsNone(self.conn.execute("SELECT geom FROM recreation_areas WHERE name = 'Lost Lake'").fetchone()[0])
 
+    def test_a_park_with_exactly_the_same_full_name_beats_a_far_away_look_alike(self):
+        self.park_without_a_point("Lost Lake State Park")
+        self.california()
+        self.osm_area(2, "park", "Lost Lake State Park", -120.0, 38.0)
+        self.osm_area(3, "park", "Lost Lake Park", -116.0, 34.0)
+        self.build()
+        lon = self.conn.execute(
+            "SELECT ST_X(geom) FROM recreation_areas WHERE name = 'Lost Lake State Park'"
+        ).fetchone()
+        self.assertAlmostEqual(lon[0], -119.95, places=2)
+
+    def test_two_far_apart_parks_with_exactly_the_same_full_name_place_neither(self):
+        self.park_without_a_point("Lost Lake State Park")
+        self.california()
+        self.osm_area(2, "park", "Lost Lake State Park", -120.0, 38.0)
+        self.osm_area(3, "park", "Lost Lake State Park", -116.0, 34.0)
+        self.build()
+        self.assertIsNone(
+            self.conn.execute("SELECT geom FROM recreation_areas WHERE name = 'Lost Lake State Park'").fetchone()[0]
+        )
+
     def test_a_listing_with_nothing_to_book_is_not_a_park(self):
         self.facility(1, "UPPER PINES")
         self.bookings.execute(

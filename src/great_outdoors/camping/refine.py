@@ -142,14 +142,16 @@ WITH lost AS (
       AND t.name IS NOT NULL AND t.facts ? 'state'
 ), ranked AS (
     SELECT l.id, p.source_id, p.geom, name_likeness(p.name, l.name, '{PARK_FILLER}') AS likeness,
-           row_number() OVER (PARTITION BY l.id ORDER BY name_likeness(p.name, l.name, '{PARK_FILLER}') DESC,
-                              p.source_id) AS place
+           lower(p.name) = lower(l.name) AS same_full_name,
+           row_number() OVER (PARTITION BY l.id ORDER BY lower(p.name) = lower(l.name) DESC,
+                              name_likeness(p.name, l.name, '{PARK_FILLER}') DESC, p.source_id) AS place
     FROM lost l JOIN osm_parks p ON p.state = l.state AND p.bare %% l.bare
 ), best AS (
     SELECT b.id, b.geom FROM ranked b
     WHERE b.place = 1 AND b.likeness >= {PARK_SURE} AND NOT EXISTS (
         SELECT 1 FROM ranked o
         WHERE o.id = b.id AND o.place > 1 AND o.likeness >= b.likeness - {PARK_TIE}
+          AND (o.same_full_name OR NOT b.same_full_name)
           AND NOT ST_DWithin(o.geom::geography, b.geom::geography, {PARK_SAME_PLACE_M}))
 ), moved AS (
     UPDATE things t SET geom = best.geom FROM best WHERE t.id = best.id RETURNING t.id
