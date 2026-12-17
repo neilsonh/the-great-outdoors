@@ -13,7 +13,6 @@
 | Arizona | [Fossil Creek Wild and Scenic River](https://www.recreation.gov/permits/4251919) |
 | Arizona | [Soldier Pass](https://www.recreation.gov/permits/4251901) |
 | Arizona | [Grand Canyon National Park Backcountry Permits](https://www.recreation.gov/permits/4675337) |
-| Arizona | [Havasu NWR Waterfowl Hunt - Pintail Slough Management Area](https://www.recreation.gov/permits/5292929) |
 | Arizona | [Coyote Buttes North Advanced Lottery (The Wave)](https://www.recreation.gov/permits/274309) |
 | Arizona | [Coyote Buttes North Daily Lottery (The Wave)](https://www.recreation.gov/permits/4251909) |
 | Arizona | [Coyote Buttes South Advanced Permit](https://www.recreation.gov/permits/16851) |
@@ -52,17 +51,8 @@
 | Florida | [Canaveral National Seashore Permits](https://www.recreation.gov/camping/campgrounds/251854) |
 | Florida | [Everglades Backcountry Wilderness Camping Permits](https://www.recreation.gov/permits/4675314) |
 | Florida | [Sweetwater Cabin](https://www.recreation.gov/permits/4251912) |
-| Georgia | [Allatoona Lake Project Hunting Permits](https://www.recreation.gov/permits/5161616) |
-| Georgia | [Bond Swamp National Wildlife Refuge Deer Hunt](https://www.recreation.gov/permits/5313131) |
-| Georgia | [Bond Swamp National Wildlife Refuge Turkey Hunt](https://www.recreation.gov/permits/5323232) |
-| Georgia | [Bond Swamp National Wildlife Refuge Waterfowl Hunt](https://www.recreation.gov/permits/5333333) |
 | Georgia | [Cumberland Island National Seashore Camping Permits](https://www.recreation.gov/camping/campgrounds/253730) |
-| Georgia | [Lake Sidney Lanier Project Hunting Permits](https://www.recreation.gov/permits/5212121) |
 | Georgia | [Okefenokee National Wildlife Refuge Overnight Camping Permit](https://www.recreation.gov/camping/campgrounds/250860) |
-| Georgia | [Okefenokee National Wildlife Refuge Suwannee Canal Hunt Permit](https://www.recreation.gov/permits/5373737) |
-| Georgia | [Piedmont National Wildlife Refuge Deer Hunt](https://www.recreation.gov/permits/5252525) |
-| Georgia | [Piedmont National Wildlife Refuge Turkey Hunt](https://www.recreation.gov/permits/5272727) |
-| Georgia | [Walter F. George Lake Hunting Permits](https://www.recreation.gov/permits/5232323) |
 | Hawaii | [Haleakalā National Park (Cabin Permits)](https://www.recreation.gov/camping/campgrounds/234783) |
 | Hawaii | [Haleakalā National Park (Wilderness Tent Permit)](https://www.recreation.gov/camping/campgrounds/10119505) |
 | Hawaii | [Hawaii Volcanoes National Park Backcountry Permits](https://www.recreation.gov/permits/4675341) |
@@ -70,9 +60,6 @@
 | Idaho | [Main Salmon River (Powerboat)](https://www.recreation.gov/permits/251576) |
 | Idaho | [Middle Fork Of The Salmon (4 Rivers)](https://www.recreation.gov/permits/234623) |
 | Idaho | [Salmon River (4 Rivers)](https://www.recreation.gov/permits/234622) |
-| Maryland | [Blackwater National Wildlife Refuge Deer Hunt Permits](https://www.recreation.gov/permits/5121212) |
-| Maryland | [Blackwater National Wildlife Refuge Turkey Hunt Lottery and Permits](https://www.recreation.gov/permits/5141414) |
-| Maryland | [Blackwater National Wildlife Refuge Waterfowl Hunt Permits](https://www.recreation.gov/permits/5151515) |
 | Maine | [Acadia Otter Cliffs Group Climbing Permit](https://www.recreation.gov/permits/4251902) |
 | Michigan | [Pere Marquette National Scenic River Watercraft Permits (Huron Manistee)](https://www.recreation.gov/permits/249987) |
 | Michigan | [Pine National Scenic River Watercraft Permits (Huron Manistee)](https://www.recreation.gov/permits/249990) |
@@ -81,15 +68,9 @@
 | Minnesota | [Boundary Waters Canoe Area Wilderness (Reservations)](https://www.recreation.gov/permits/233396) |
 | Minnesota | [Voyageurs National Park Camping Permits](https://www.recreation.gov/camping/campgrounds/249981) |
 | Minnesota | [Voyageurs National Park Houseboat Permits](https://www.recreation.gov/permits/251977) |
-| Mississippi | [Tennessee Tombigbee Waterway Hunting Permit](https://www.recreation.gov/permits/5242424) |
 | Montana | [Glacier National Park Wilderness Permits](https://www.recreation.gov/permits/4675321) |
 | North Carolina | [Linville Gorge Wilderness Overnight Permits - 3 Days in Advance](https://www.recreation.gov/permits/4675332) |
 | North Carolina | [Linville Gorge Wilderness Overnight Permits - Full Month in Advance](https://www.recreation.gov/permits/4675331) |
-| North Carolina | [Mattamuskeet National Wildlife Refuge Disabled Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5393939) |
-| North Carolina | [Mattamuskeet National Wildlife Refuge Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5383838) |
-| North Carolina | [Mattamuskeet National Wildlife Refuge Youth Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5404040) |
-| New Mexico | [Eastern Neck National Wildlife Refuge (NWR) Permits](https://www.recreation.gov/permits/5131313) |
-| New Mexico | [Las Vegas National Wildlife Refuge Goose Hunt Permits](https://www.recreation.gov/permits/5262626) |
 | New Mexico | [Rio Chama Wild and Scenic River Permits](https://www.recreation.gov/permits/621743) |
 | New York | [Fire Island National Seashore Permits](https://www.recreation.gov/permits/234768) |
 | Oklahoma | [Charon's Garden Wilderness Permits](https://www.recreation.gov/permits/4675313) |
@@ -103,17 +84,9 @@
 | Oregon | [Hells Canyon - Snake River (4 Rivers)](https://www.recreation.gov/permits/234625) |
 | Oregon | [Obsidian Limited Entry Area](https://www.recreation.gov/permits/234770) |
 | Oregon | [Pamelia Limited Entry Area](https://www.recreation.gov/permits/234769) |
-| South Carolina | [Carolina Sandhills National Wildlife Refuge Turkey Hunt Lottery](https://www.recreation.gov/permits/5222222) |
 | Tennessee | [Great Smoky Mountains Backcountry Permits](https://www.recreation.gov/permits/4675347) |
 | Tennessee | [Whiteoak Sink Group Hiking Permits](https://www.recreation.gov/permits/4251907) |
-| Texas | [Lake Georgetown Archery Deer Hunt Permits](https://www.recreation.gov/permits/5171717) |
-| Texas | [Belton Lake Archery Deer Hunt Permits](https://www.recreation.gov/permits/5202020) |
-| Texas | [Lake Georgetown Other Small Game Hunt Permits](https://www.recreation.gov/permits/5363636) |
-| Texas | [Lake Georgetown Waterfowl Hunt Permits](https://www.recreation.gov/permits/5353535) |
 | Texas | [Guadalupe Mountains National Park Wilderness Permits](https://www.recreation.gov/permits/4675328) |
-| Texas | [Somerville Lake Waterfowl Blind Permits](https://www.recreation.gov/permits/5282828) |
-| Texas | [Waco Lake Public Hunting Permit](https://www.recreation.gov/permits/5343434) |
-| Texas | [Whitney and Aquilla Lakes Public Hunting Permit](https://www.recreation.gov/permits/5303030) |
 | Utah | [Coyote Canyon Motorized Permits](https://www.recreation.gov/permits/4251905) |
 | Utah | [Arches National Park Canyoneering Permits](https://www.recreation.gov/permits/4251908) |
 | Utah | [Cedar Mesa Backpacking Permits](https://www.recreation.gov/permits/445861) |
@@ -164,5 +137,35 @@
 | Alaska | Wood-Tikchik State Park | [Slate Camping Permit](https://reservealaskastateparks.com/park/50/104) |
 | Alaska | Wood-Tikchik State Park | [Tikchik River Float/Camp Permit](https://reservealaskastateparks.com/park/50/105) |
 | Alaska | Wood-Tikchik State Park | [Upnuk Camping Permit](https://reservealaskastateparks.com/park/50/106) |
-| Hawaii | Napali Coast State Wilderness Park | [Kalalau](https://explore.ehawaii.gov/Web#!park/9/29) |
-| Hawaii | Napali Coast State Wilderness Park | [Milolii](https://explore.ehawaii.gov/Web#!park/9/31) |
+
+## Hunting permits
+
+| State | Permit |
+|---|---|
+| Arizona | [Havasu NWR Waterfowl Hunt - Pintail Slough Management Area](https://www.recreation.gov/permits/5292929) |
+| Georgia | [Allatoona Lake Project Hunting Permits](https://www.recreation.gov/permits/5161616) |
+| Georgia | [Bond Swamp National Wildlife Refuge Deer Hunt](https://www.recreation.gov/permits/5313131) |
+| Georgia | [Bond Swamp National Wildlife Refuge Turkey Hunt](https://www.recreation.gov/permits/5323232) |
+| Georgia | [Bond Swamp National Wildlife Refuge Waterfowl Hunt](https://www.recreation.gov/permits/5333333) |
+| Georgia | [Lake Sidney Lanier Project Hunting Permits](https://www.recreation.gov/permits/5212121) |
+| Georgia | [Okefenokee National Wildlife Refuge Suwannee Canal Hunt Permit](https://www.recreation.gov/permits/5373737) |
+| Georgia | [Piedmont National Wildlife Refuge Deer Hunt](https://www.recreation.gov/permits/5252525) |
+| Georgia | [Piedmont National Wildlife Refuge Turkey Hunt](https://www.recreation.gov/permits/5272727) |
+| Georgia | [Walter F. George Lake Hunting Permits](https://www.recreation.gov/permits/5232323) |
+| Maryland | [Blackwater National Wildlife Refuge Deer Hunt Permits](https://www.recreation.gov/permits/5121212) |
+| Maryland | [Blackwater National Wildlife Refuge Turkey Hunt Lottery and Permits](https://www.recreation.gov/permits/5141414) |
+| Maryland | [Blackwater National Wildlife Refuge Waterfowl Hunt Permits](https://www.recreation.gov/permits/5151515) |
+| Mississippi | [Tennessee Tombigbee Waterway Hunting Permit](https://www.recreation.gov/permits/5242424) |
+| North Carolina | [Mattamuskeet National Wildlife Refuge Disabled Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5393939) |
+| North Carolina | [Mattamuskeet National Wildlife Refuge Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5383838) |
+| North Carolina | [Mattamuskeet National Wildlife Refuge Youth Late Season Waterfowl Hunting Permits](https://www.recreation.gov/permits/5404040) |
+| New Mexico | [Eastern Neck National Wildlife Refuge (NWR) Permits](https://www.recreation.gov/permits/5131313) |
+| New Mexico | [Las Vegas National Wildlife Refuge Goose Hunt Permits](https://www.recreation.gov/permits/5262626) |
+| South Carolina | [Carolina Sandhills National Wildlife Refuge Turkey Hunt Lottery](https://www.recreation.gov/permits/5222222) |
+| Texas | [Lake Georgetown Archery Deer Hunt Permits](https://www.recreation.gov/permits/5171717) |
+| Texas | [Belton Lake Archery Deer Hunt Permits](https://www.recreation.gov/permits/5202020) |
+| Texas | [Lake Georgetown Other Small Game Hunt Permits](https://www.recreation.gov/permits/5363636) |
+| Texas | [Lake Georgetown Waterfowl Hunt Permits](https://www.recreation.gov/permits/5353535) |
+| Texas | [Somerville Lake Waterfowl Blind Permits](https://www.recreation.gov/permits/5282828) |
+| Texas | [Waco Lake Public Hunting Permit](https://www.recreation.gov/permits/5343434) |
+| Texas | [Whitney and Aquilla Lakes Public Hunting Permit](https://www.recreation.gov/permits/5303030) |

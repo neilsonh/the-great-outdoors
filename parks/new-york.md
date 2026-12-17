@@ -81,7 +81,6 @@
 | Lake Eaton Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=594) |
 | Lake Erie State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=368) |
 | Lake George Battleground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=122) |
-| Lake George Islands Day Use | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=10885) |
 | Lake Harris Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=593) |
 | Lakeside State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=280) |
 | Lake Taghkanic State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=404) |

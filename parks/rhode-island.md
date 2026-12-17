@@ -6,7 +6,6 @@
 |---|---|
 | Arcadia Backpack Area | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=254300) |
 | Burlingame State Campground | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=252711) |
-| Burlingame State Park Picnic Area | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=254200) |
 | Charlestown Breachway Campground | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=252741) |
 | East Beach Campground | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=252761) |
 | Fishermen's Memorial Campground | [book](https://rhodeislandstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=RI&parkId=252611) |

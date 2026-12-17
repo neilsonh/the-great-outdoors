@@ -14,7 +14,6 @@
 | Collier-Seminole State Park | [Loop A](https://www.reserve.floridastateparks.org/Web#!park/13/32), [Loop B](https://www.reserve.floridastateparks.org/Web#!park/13/33) |
 | Colt Creek State Park | [book](https://www.reserve.floridastateparks.org/Web#!park/14/34) |
 | Curry Hammock State Park | [Area Curry Hammock SP](https://www.reserve.floridastateparks.org/Web#!park/15/35) |
-| De Leon Springs State Park | [De Leon Day-Use Pedestrian/Bicycle Entry](https://www.reserve.floridastateparks.org/Web#!park/82/315), [De Leon Reopen Day-Use Vehicle Entry](https://www.reserve.floridastateparks.org/Web#!park/82/316) |
 | Dr. Julian G. Bruce St. George Island State Park | [Loop A](https://www.reserve.floridastateparks.org/Web#!park/16/37) |
 | Falling Waters State Park | [Area Falling Waters SP](https://www.reserve.floridastateparks.org/Web#!park/17/42) |
 | Fanning Springs State Park | [Area Fanning Springs SP](https://www.reserve.floridastateparks.org/Web#!park/18/44) |
@@ -33,11 +32,9 @@
 | Koreshan State Park | [Loop EAST](https://www.reserve.floridastateparks.org/Web#!park/35/90), [Loop MIDDLE](https://www.reserve.floridastateparks.org/Web#!park/35/91), [Loop NORTH](https://www.reserve.floridastateparks.org/Web#!park/35/92), [Loop WEST](https://www.reserve.floridastateparks.org/Web#!park/35/93) |
 | Lafayette Blue Springs State Park | [Cabin Loop](https://www.reserve.floridastateparks.org/Web#!park/36/94) |
 | Lake Griffin State Park | [Loop LG01](https://www.reserve.floridastateparks.org/Web#!park/37/97) |
-| Lake Jackson Mounds Archaeological State Park | [Pavilion](https://www.reserve.floridastateparks.org/Web#!park/153/290) |
 | Lake Kissimmee State Park | [Loop LK1](https://www.reserve.floridastateparks.org/Web#!park/38/99), [Loop LK2](https://www.reserve.floridastateparks.org/Web#!park/38/100) |
 | Lake Louisa State Park | [Loop A](https://www.reserve.floridastateparks.org/Web#!park/39/102), [Loop B](https://www.reserve.floridastateparks.org/Web#!park/39/103), [Loop C](https://www.reserve.floridastateparks.org/Web#!park/39/104), [Loop CA](https://www.reserve.floridastateparks.org/Web#!park/39/105) |
 | Lake Manatee State Park | [Loop 1](https://www.reserve.floridastateparks.org/Web#!park/40/107), [Loop 2](https://www.reserve.floridastateparks.org/Web#!park/40/108) |
-| Lake Talquin State Park | [Pavilion](https://www.reserve.floridastateparks.org/Web#!park/155/291) |
 | Little Manatee River State Park | [Loop LMR1](https://www.reserve.floridastateparks.org/Web#!park/41/110), [Loop LMRE](https://www.reserve.floridastateparks.org/Web#!park/41/111) |
 | Little Talbot Island State Park | [Area Talbot Island SP](https://www.reserve.floridastateparks.org/Web#!park/42/112) |
 | Long Key State Park | [Orb Trail](https://www.reserve.floridastateparks.org/Web#!park/43/114) |
@@ -66,5 +63,5 @@
 | Tomoka State Park | [Loop CG1](https://www.reserve.floridastateparks.org/Web#!park/72/198) |
 | Topsail Hill Preserve State Park | [Loop 100](https://www.reserve.floridastateparks.org/Web#!park/73/200), [Loop 101](https://www.reserve.floridastateparks.org/Web#!park/73/201), [Loop 102](https://www.reserve.floridastateparks.org/Web#!park/73/202), [Loop 103](https://www.reserve.floridastateparks.org/Web#!park/73/203), [Loop 104](https://www.reserve.floridastateparks.org/Web#!park/73/204), [Tent Loop](https://www.reserve.floridastateparks.org/Web#!park/73/205) |
 | Torreya State Park | [Area Torreya SP](https://www.reserve.floridastateparks.org/Web#!park/74/206), [Loop WRLO](https://www.reserve.floridastateparks.org/Web#!park/74/209) |
-| Wekiwa Springs State Park | [Wekiwa ADA Day-Use Vehicle Entry](https://www.reserve.floridastateparks.org/Web#!park/75/295), [Wekiwa Campground](https://www.reserve.floridastateparks.org/Web#!park/75/210), [Wekiwa Overflow Parking 2](https://www.reserve.floridastateparks.org/Web#!park/75/297), [Wekiwa Overflow Parking 3](https://www.reserve.floridastateparks.org/Web#!park/75/298), [Wekiwa Overflow Parking 4](https://www.reserve.floridastateparks.org/Web#!park/75/299), [Wekiwa Overflow Parking 5](https://www.reserve.floridastateparks.org/Web#!park/75/300), [Wekiwa Overflow Parking 6](https://www.reserve.floridastateparks.org/Web#!park/75/301), [Wekiwa Overflow Parking 7](https://www.reserve.floridastateparks.org/Web#!park/75/302), [Wekiwa Overflow Parking 8](https://www.reserve.floridastateparks.org/Web#!park/75/303) |
+| Wekiwa Springs State Park | [Wekiwa Campground](https://www.reserve.floridastateparks.org/Web#!park/75/210) |
 | William J. Rish Recreation Park | [Cabins](https://www.reserve.floridastateparks.org/Web#!park/170/221) |

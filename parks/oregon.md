@@ -40,6 +40,7 @@
 | Guy W. Talbot State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402257) |
 | Harris Beach State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=405331) |
 | Hat Rock State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=405401) |
+| Hilgard Junction State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=410702) |
 | Humbug Mountain State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402388) |
 | Illinois River Forks SP | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=412354) |
 | Jasper Point State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402450) |
@@ -58,6 +59,7 @@
 | Nehalem Falls Campground | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=412154) |
 | Northrup Creek Horse Camp | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=411502) |
 | Prineville Reservoir State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402461) |
+| Red Bridge | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=410703) |
 | Reehers Camp Horse Camp | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=412704) |
 | Rooster Rock State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402270) |
 | Santiam Horse Camp | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=411802) |
@@ -69,6 +71,7 @@
 | Sunset Bay State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402382) |
 | TouVelle State Recreation Site | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=410302) |
 | Tumalo State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402486) |
+| Ukiah-Dale | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=410653) |
 | Umpqua Lighthouse State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402343) |
 | Unity Lake State Recreation Site | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=405428) |
 | Valley of the Rogue State Park | [book](https://oregonstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OR&parkId=402363) |

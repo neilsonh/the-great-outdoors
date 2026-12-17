@@ -38,5 +38,4 @@
 | St. James Bay State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/47/98) |
 | Taku Harbor State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/48/99) |
 | Thumb Cove State Marine Park | [Public Use Cabin](https://reservealaskastateparks.com/park/18/100) |
-| Wood-Tikchik State Park | [Chikuminuk Camping Permit](https://reservealaskastateparks.com/park/50/102), [Nishlik Camping Permit](https://reservealaskastateparks.com/park/50/103), [Slate Camping Permit](https://reservealaskastateparks.com/park/50/104), [Tikchik River Float/Camp Permit](https://reservealaskastateparks.com/park/50/105), [Upnuk Camping Permit](https://reservealaskastateparks.com/park/50/106) |
 | Woody Island State Recreation Site | [Public Use Cabin](https://reservealaskastateparks.com/park/6/107) |

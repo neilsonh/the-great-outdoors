@@ -45,6 +45,7 @@
 | Kanawha State Forest Non-electric Campsites | [book](https://reservations.wvstateparks.com) |
 | Kumbrabow State Forest | [book](https://reservations.wvstateparks.com) |
 | Kumbrabow State Forest Non-electric Campsites | [book](https://reservations.wvstateparks.com) |
+| Little Beaver State Park Camping Cabin | [book](https://reservations.wvstateparks.com) |
 | Little Beaver State Park Electric Campsites | [book](https://reservations.wvstateparks.com) |
 | Little Beaver State Park Non-electric Campsites | [book](https://reservations.wvstateparks.com) |
 | Lost River Primitive Outpost Cabin | [book](https://reservations.wvstateparks.com) |
@@ -58,6 +59,7 @@
 | Panther State Forest Electric Campsites | [book](https://reservations.wvstateparks.com) |
 | Pipestem Resort State Park | [book](https://reservations.wvstateparks.com) |
 | Pipestem State Park Electric Campsites | [book](https://reservations.wvstateparks.com) |
+| Seneca State Forest | [book](https://reservations.wvstateparks.com) |
 | Seneca State Forest Non-electric Campsites | [book](https://reservations.wvstateparks.com) |
 | Summersville Lake SP Full Hookup Campsites | [book](https://reservations.wvstateparks.com) |
 | Summersville Lake State Park Primitive Sites | [book](https://reservations.wvstateparks.com) |

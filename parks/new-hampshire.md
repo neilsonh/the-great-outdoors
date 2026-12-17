@@ -14,7 +14,6 @@
 | Greenfield State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270027) |
 | Hampton Beach State Park (South) | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270029) |
 | Jericho Mountain State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270950) |
-| Kingston State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270043) |
 | Lafayette Place Campground | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270044) |
 | Lake Francis State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270045) |
 | Milan Hill State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270047) |
@@ -26,7 +25,5 @@
 | Pillsbury State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270065) |
 | Sunapee State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270075) |
 | Umbagog Lake State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270082) |
-| Wadleigh State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270083) |
 | Wellington State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270091) |
 | White Lake State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270097) |
-| Winslow State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270099) |

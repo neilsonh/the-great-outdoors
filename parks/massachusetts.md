@@ -4,10 +4,8 @@
 
 | Park | Campgrounds |
 |---|---|
-| Ashland State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35451) |
 | Beartown State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32602) |
 | Boston Harbor Islands SP | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32603) |
-| Chicopee State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35201) |
 | Clarksburg State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32604) |
 | DAR State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32605) |
 | Douglas State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=34901) |
@@ -16,9 +14,7 @@
 | Freetown State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35651) |
 | Granville State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32607) |
 | Great Brook Farm State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35101) |
-| Hopkinton State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=34250) |
 | Horseneck Beach State Reservation | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32609) |
-| Houghton's Pond Recreation Area | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35051) |
 | Lake Dennison Recreation Area | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32610) |
 | Loraine Campground at Harold Parker State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32608) |
 | Massasoit State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32611) |
@@ -33,8 +29,6 @@
 | Pearl Hill State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32617) |
 | Pittsfield State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32618) |
 | Quinsigamond State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=34500) |
-| Robinson State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35251) |
-| Rutland State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35351) |
 | Salisbury Beach State Reservation | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32619) |
 | Savoy Mountain State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32622) |
 | Scusset Beach State Reservation | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32620) |
@@ -45,7 +39,6 @@
 | Webb Memorial State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=34952) |
 | Wellfleet Hollow State Campground | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35501) |
 | Wells State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32625) |
-| Wendell State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=35801) |
 | Willard Brook State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32626) |
 | Windsor State Forest | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32627) |
 | Wompatuck State Park | [book](https://massdcrcamping.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=MA&parkId=32628) |

@@ -4,6 +4,7 @@
 
 | Park | Campgrounds |
 |---|---|
+| Antelope Island State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343031) |
 | Bear Lake State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343061) |
 | Camp Floyd Stagecoach Inn Group | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343121) |
 | Coral Pink Sand Dunes State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=345131) |
@@ -30,6 +31,8 @@
 | Red Fleet State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=342741) |
 | Rockport State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=342751) |
 | Sand Hollow State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=345761) |
+| Scofield State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=344771) |
+| Snow Canyon State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=345781) |
 | Steinaker State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=342811) |
 | Utah Lake State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343871) |
 | Utahraptor State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=351951) |

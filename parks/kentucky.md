@@ -12,7 +12,6 @@
 | Columbus Belmont State Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91805) |
 | Cumberland Falls State Resort Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91904) |
 | Dale Hollow Lake State Resort Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91916) |
-| E.P. Tom Sawyer State Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=93600) |
 | Fort Boonesborough State Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91810) |
 | General Burnside State Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91811) |
 | General Butler State Resort Park | [book](https://kentuckystateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=KY&parkId=91905) |
