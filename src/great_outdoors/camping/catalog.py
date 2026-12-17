@@ -2,7 +2,7 @@ from itertools import groupby
 from pathlib import Path
 
 from great_outdoors.camping import states
-from great_outdoors.camping.collectors.federal.recgov import NO_CALENDAR
+from great_outdoors.camping.collectors.federal.recgov import HUNTING, VEHICLE
 from great_outdoors.camping.collectors.state import usedirect
 from great_outdoors.camping.scope import LISTED_AS
 from great_outdoors.core.names import STATES
@@ -61,11 +61,10 @@ PERMITS_PAGE = REPO / "docs" / "permits.md"
 
 def permit_rows(conn):
     return conn.execute(
-        "SELECT f.provider_id = 'recgov' AS federal, f.endpoint = ? AS hunting, f.state, p.name AS park, f.name, f.url"
+        "SELECT f.provider_id = 'recgov' AS federal, f.endpoint, f.state, p.name AS park, f.name, f.url"
         " FROM facilities f LEFT JOIN places p ON p.id = f.place_id"
         f" WHERE f.active = 1 AND f.tier != 'off' AND {LISTED_AS} = 'permit'"
-        " ORDER BY f.state NULLS LAST, p.name NULLS FIRST, f.name",
-        (NO_CALENDAR,),
+        " ORDER BY f.state NULLS LAST, p.name NULLS FIRST, f.name"
     ).fetchall()
 
 
@@ -79,8 +78,9 @@ def permit_table(rows):
 
 
 def permits_page(rows):
-    hunting = [r for r in rows if r["hunting"]]
-    federal = [r for r in rows if r["federal"] and not r["hunting"]]
+    hunting = [r for r in rows if r["endpoint"] == HUNTING]
+    vehicle = [r for r in rows if r["endpoint"] == VEHICLE]
+    federal = [r for r in rows if r["federal"] and r["endpoint"] not in (HUNTING, VEHICLE)]
     state = [r for r in rows if not r["federal"]]
     lines = ["# Permits", "", "## Federal permits", "", *permit_table(federal)]
     lines += ["", "## State permits", "", "| State | Park | Permit |", "|---|---|---|"]
@@ -88,6 +88,7 @@ def permits_page(rows):
         f"| {STATE_NAMES.get(r['state'], r['state'] or '')} | {r['park'] or ''} | {permit_link(r)} |" for r in state
     ]
     lines += ["", "## Hunting permits", "", *permit_table(hunting)]
+    lines += ["", "## Vehicle permits", "", *permit_table(vehicle)]
     return "\n".join(lines) + "\n"
 
 

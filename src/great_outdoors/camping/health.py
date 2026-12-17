@@ -59,12 +59,17 @@ def stamp(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def checks(conn, now, schema=SCHEMA_NAME):
+def reader(conn, schema=SCHEMA_NAME):
     def rows(sql, args=None):
         cursor = conn.execute(sql.replace("S.", f"{schema}."), args)
         names = [c.name for c in cursor.description]
         return [dict(zip(names, r)) for r in cursor.fetchall()]
 
+    return rows
+
+
+def checks(conn, now, schema=SCHEMA_NAME):
+    rows = reader(conn, schema)
     plans = {r["provider_id"]: r for r in rows(PLANS, {"now": stamp(now)})}
     runs = {}
     for r in rows(RUNS, {"since": stamp(now - timedelta(days=3))}):

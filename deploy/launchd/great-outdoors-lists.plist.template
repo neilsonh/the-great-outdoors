@@ -9,6 +9,7 @@
         <string>{{REPO}}/.venv/bin/great-outdoors</string>
         <string>inventory</string>
         <string>all</string>
+        <string>--publish</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>

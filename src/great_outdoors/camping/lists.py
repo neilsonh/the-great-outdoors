@@ -29,19 +29,25 @@ def count(conn, at=None):
     conn.commit()
 
 
+def fallen(rows, now):
+    today = {(r["provider_id"], r["kind"]): r["places"] for r in rows(NOW_LISTED)}
+    since = (now - timedelta(days=PEAK_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found = []
+    for peak in rows(PEAKS, {"since": since}):
+        left = today.get((peak["provider_id"], peak["kind"]), 0)
+        lost = peak["places"] - left
+        if lost >= LOST_PLACES and lost > peak["places"] * LOST_SHARE:
+            found.append(f"{spaced(peak['name'])} {peak['kind']}s fell from {peak['places']:,} to {left:,}")
+    return found
+
+
 def check(rows, group, now):
     listed = rows(NOW_LISTED)
     today = {(r["provider_id"], r["kind"]): r["places"] for r in listed}
     newest, names = {}, {r["provider_id"]: spaced(r["name"]) for r in listed}
     for r in listed:
         newest[r["provider_id"]] = max(newest.get(r["provider_id"]) or "", r["listed_at"] or "")
-    problems = []
-    since = (now - timedelta(days=PEAK_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for peak in rows(PEAKS, {"since": since}):
-        left = today.get((peak["provider_id"], peak["kind"]), 0)
-        lost = peak["places"] - left
-        if lost >= LOST_PLACES and lost > peak["places"] * LOST_SHARE:
-            problems.append(f"{spaced(peak['name'])} {peak['kind']}s fell from {peak['places']:,} to {left:,}")
+    problems = fallen(rows, now)
     stale = sorted(names[p] for p, at in newest.items() if not at or hours_since(at, now) > STALE_DAYS * 24)
     if stale:
         problems.append(f"{len(stale)} lists not refreshed in {STALE_DAYS} days: {', '.join(stale)}")

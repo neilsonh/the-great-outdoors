@@ -55,6 +55,7 @@ class PermitPageTests(unittest.TestCase):
         self.conn.execute("UPDATE facilities SET active = 0 WHERE ext_id = '3'")
         upsert_facility(self.conn, "recgov", "9", "campground", "camp", "Watchman", state="UT", url="r9")
         upsert_facility(self.conn, "recgov", "5", "permit", "permithunting", "Goose Hunt", state="NM", url="r5")
+        upsert_facility(self.conn, "recgov", "6", "permit", "permitvehicle", "Beach Driving", state="NC", url="r6")
         upsert_facility(self.conn, "recgov", "4", "permit", "permit", "Test Permit 1", url="r4", tier="off")
         upsert_facility(
             self.conn, "recgov", "8", "campground", "camp", "Haleakala (Cabin Permits)", state="HI", url="r8"
@@ -74,9 +75,11 @@ class PermitPageTests(unittest.TestCase):
 
     def test_federal_and_state_permits_are_listed_with_their_state(self):
         path = Path(tempfile.mkdtemp()) / "permits.md"
-        self.assertEqual(catalog.write_permits_page(self.conn, path), 5)
+        self.assertEqual(catalog.write_permits_page(self.conn, path), 6)
         federal, rest = path.read_text().split("## State permits")
-        state, hunting = rest.split("## Hunting permits")
+        state, rest = rest.split("## Hunting permits")
+        hunting, vehicle = rest.split("## Vehicle permits")
+        self.assertIn("| North Carolina | [Beach Driving](r6) |", vehicle)
         self.assertIn("| New Mexico | [Goose Hunt](r5) |", hunting)
         self.assertNotIn("Goose Hunt", federal)
         self.assertIn("| California | [Mount Whitney](r1) |", federal)

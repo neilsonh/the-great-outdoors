@@ -187,6 +187,12 @@ def submit_form(url, form_id, field_sets, profile="default", timeout=60, delay=N
         return [(0, str(e).encode("utf-8"))]
 
 
+def close_browser():
+    current = getattr(_local, "browser", None)
+    if current:
+        _forget(current[1])
+
+
 def close():
     with _open_lock:
         sessions, _open[:] = list(_open), []

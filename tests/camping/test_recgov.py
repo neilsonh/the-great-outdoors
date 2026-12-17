@@ -165,6 +165,29 @@ class PermitZoneTests(unittest.TestCase):
         rows = conn.execute("SELECT label, places FROM unknown_types").fetchall()
         self.assertEqual([tuple(r) for r in rows], [("permit group: drone_permit_ids", 2)])
 
+    def test_permits_missing_from_the_public_file_are_read_from_the_site(self):
+        conn = setup_db()
+        pages = {
+            "1": {"name": "Cape Beach Driving", "is_inactive": False, "addresses": [{"state": "NC"}], "latitude": 35.9},
+            "2": {"name": "(OLD) Bus Parking (OLD)", "is_inactive": True},
+        }
+        for ext, kind in (("2", "permit"), ("4", "permit")):
+            upsert_facility(conn, "recgov", ext, kind, "permitvehicle", "x")
+        conn.execute("UPDATE facilities SET listed_at = '2026-01-01T00:00:00Z' WHERE ext_id = '2'")
+
+        def fetcher(c, source, url):
+            ext = url.rsplit("/", 1)[1]
+            if ext not in pages:
+                raise IOError(f"recgov: HTTP 404 on {url}")
+            return json.dumps({"payload": pages[ext]})
+
+        endpoints = {ext: "permitvehicle" for ext in "1234"}
+        self.assertEqual(recgov.load_unlisted(conn, endpoints, "2026-12-01T00:00:00Z", fetcher), 1)
+        rows = conn.execute("SELECT ext_id, name, state, active FROM facilities ORDER BY ext_id").fetchall()
+        self.assertEqual(
+            [tuple(r) for r in rows], [("1", "Cape Beach Driving", "NC", 1), ("2", "x", None, 0), ("4", "x", None, 1)]
+        )
+
     def test_a_broken_download_leaves_the_last_good_list(self):
         path = Path(tempfile.mkdtemp()) / "list.zip"
         path.write_bytes(b"last good")

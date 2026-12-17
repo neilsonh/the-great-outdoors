@@ -6,11 +6,12 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from great_outdoors import activities
 from great_outdoors.activities import ACTIVITIES, loaders
 from great_outdoors.camping import checks
+from great_outdoors.camping import health as camping_health
 from great_outdoors.camping.collect import work
 from great_outdoors.camping.collectors import COLLECTORS
 from great_outdoors.camping.collectors.federal import recgov
@@ -20,6 +21,7 @@ from great_outdoors.core import health
 from great_outdoors.core.config import DATA
 from great_outdoors.core.db import ago, connect, now, prune_past
 from great_outdoors.core.fetch import group, paused_until, wait_for_group
+from great_outdoors.core.net import close_browser
 
 OWN_TICK = (recgov.API, brandt.API, reserveamerica.API, aspira.API, inntopia.API)
 
@@ -36,6 +38,7 @@ def main(argv=None):
     i = sub.add_parser("inventory", help="load the list of campgrounds from each booking system")
     i.add_argument("which", choices=[*COLLECTORS, "states", "all"], nargs="?", default="all")
     i.add_argument("--only", help="systems or contracts within one collector, e.g. TX,NY or OhioStateParks")
+    i.add_argument("--publish", action="store_true", help="commit and push the refreshed pages")
     w = sub.add_parser("watch", help="follow one campground closely for a date range")
     w.add_argument("action", choices=["add", "list", "stop"])
     w.add_argument("args", nargs="*")
@@ -141,7 +144,7 @@ def dispatch(args):
         log(f"derived: {rank.derive(conn)}")
         return 0
     if args.cmd == "inventory":
-        return inventory(conn, args.which, args.only)
+        return inventory(conn, args.which, args.only, args.publish)
     if args.cmd == "watch":
         from great_outdoors.camping import watches
 
@@ -265,10 +268,19 @@ def write_pages(conn, folder=None):
     log(f"permits page: {catalog.write_permits_page(conn)}")
 
 
+def publish_pages():
+    from great_outdoors.camping.publish import publish
+
+    try:
+        log(f"pages on GitHub: {publish()}")
+    except IOError as e:
+        log(f"pages on GitHub: failed: {e}")
+
+
 LIST_WAIT_SECONDS = 3600
 
 
-def inventory(conn, which, only=None):
+def inventory(conn, which, only=None, publish=False):
     only = [o.strip() for o in only.split(",")] if only else None
     for name, site in COLLECTORS.items():
         if which not in (name, "all"):
@@ -291,12 +303,19 @@ def inventory(conn, which, only=None):
         except Exception as e:
             log(f"{name} inventory failed: {type(e).__name__}: {e}")
         finally:
+            close_browser()
             lock.close()
     from great_outdoors.camping import lists, places
 
     log(f"states, test entries and coordinates: {places.fill_missing_states(conn)}")
     lists.count(conn)
-    write_pages(conn)
+    lost = lists.fallen(camping_health.reader(conn.raw, conn.schema), datetime.now(timezone.utc))
+    if lost:
+        log(f"pages left as they were: {'; '.join(lost)}")
+    else:
+        write_pages(conn)
+        if publish:
+            publish_pages()
     checks.report(conn, log)
     return 0
 

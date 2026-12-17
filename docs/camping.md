@@ -9,6 +9,7 @@ Every federal campground in every state is booked through one site.
 | Booking site | Covers | Script |
 |---|---|---|
 | [Recreation.gov](https://www.recreation.gov) | National parks, national forests, BLM, Army Corps of Engineers and other federal land | [`recgov.py`](../src/great_outdoors/camping/collectors/federal/recgov.py) |
+| [Recreation.gov permit pages](https://www.recreation.gov/api/permitcontent/permitmapping) | Permits missing from its public file, such as vehicle permits | [`recgov.py`](../src/great_outdoors/camping/collectors/federal/recgov.py) |
 
 ## State
 

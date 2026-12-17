@@ -2,12 +2,13 @@ import calendar
 import json
 import re
 from datetime import date, timedelta
+from functools import partial
 
 from scrapling.parser import Selector
 
 from great_outdoors.camping import states
-from great_outdoors.core.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, Unreadable, fetch, paused_until
+from great_outdoors.core.db import is_watched, upsert_facility, upsert_place, upsert_provider
+from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, Unreadable, fetch, paused_until, reuse
 from great_outdoors.core.names import clean_name
 
 API = "reserveamerica"
@@ -37,6 +38,8 @@ DAY_USE = re.compile(
 DAYS = 14
 PAGE = 25
 EDGE_DAYS = 150
+PAGE_REUSE_SECONDS = 6 * 3600
+WATCHED_PAGE_REUSE_SECONDS = 10 * 60
 
 
 def provider_id(code):
@@ -151,30 +154,46 @@ def windows(month, today):
 
 def fetch_month(conn, provider, facility, month, today, fetcher):
     code = provider["id"].split(":")[1]
-    nights, pages = [], []
+    nights, pages, urls = [], [], []
+    seconds = WATCHED_PAGE_REUSE_SECONDS if is_watched(conn, facility["id"]) else PAGE_REUSE_SECONDS
+    read = partial(fetcher, browser=True)
+
+    def done():
+        for url in urls:
+            conn.forget(url, None)
+        return list({(n["unit"], n["night"]): n for n in nights}.values()), pages
+
     for start in windows(month, today):
         idx, sites = 0, None
         while sites is None or idx < sites:
             url = calendar_url(provider["base_url"], code, facility["ext_id"], start, idx)
-            page = fetcher(conn, provider["id"], url, None, browser=True)
+            urls.append(url)
+            page, _ = reuse(conn, provider["id"], url, None, read, seconds)
             try:
                 found = parse_calendar(page, start)
             except DayUseOnly:
                 conn.execute("UPDATE facilities SET tier = 'off' WHERE id = ?", (facility["id"],))
+                done()
                 return [], [page]
             except WrongDates:
-                page = fetcher(conn, provider["id"], url, None, browser=True)
-                found = parse_calendar(page, start)
+                conn.forget(url, None)
+                page, _ = reuse(conn, provider["id"], url, None, read, seconds)
+                try:
+                    found = parse_calendar(page, start)
+                except (ValueError, IOError):
+                    conn.forget(url, None)
+                    raise
+            except (ValueError, IOError):
+                conn.forget(url, None)
+                raise
             pages.append(page)
             sites = total(page, "resulttotal_dr_top")
             if idx == 0 and found and (start - today).days > EDGE_DAYS and all(n["raw"].lower() == "x" for n in found):
                 nights += [n | {"status": "not_released"} for n in found if n["night"].startswith(month)]
-                unique = {(n["unit"], n["night"]): n for n in nights}
-                return list(unique.values()), pages
+                return done()
             nights += [n for n in found if n["night"].startswith(month)]
             idx += PAGE
-    unique = {(n["unit"], n["night"]): n for n in nights}
-    return list(unique.values()), pages
+    return done()
 
 
 def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
@@ -210,9 +229,16 @@ def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
-    nights, pages = fetch_month(conn, provider, facility, month, today, fetcher)
+    asked = 0
+
+    def counted(*args, **kw):
+        nonlocal asked
+        asked += 1
+        return fetcher(*args, **kw)
+
+    nights, pages = fetch_month(conn, provider, facility, month, today, counted)
     nights.sort(key=lambda n: (n["unit"], n["night"]))
-    return nights, "\n<!-- page -->\n".join(pages), json.dumps(nights, sort_keys=True), len(pages)
+    return nights, "\n<!-- page -->\n".join(pages), json.dumps(nights, sort_keys=True), asked
 
 
 def inventory(conn, only=None, log=print):

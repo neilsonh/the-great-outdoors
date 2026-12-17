@@ -30,6 +30,7 @@ from great_outdoors.core.fetch import (
     record_block,
     set_deadline,
 )
+from great_outdoors.core.net import close_browser
 
 GONE_CODES = ("HTTP 404", "HTTP 410")
 NETWORK_ERROR = re.compile(r"HTTP (0|5\d\d)\b|[Tt]imeout|timed out|[Cc]onnection")
@@ -71,6 +72,7 @@ def work(provider_ids, deadline, delay=DELAY, db_path=None, today=None, fetcher=
         set_deadline(None)
         results = close_lanes(conn, lanes)
         conn.close()
+    close_browser()
     if lock:
         lock.close()
     return results
@@ -125,7 +127,7 @@ def run_lanes(conn, lanes, today, fetcher, deadline):
                 record_block(
                     conn,
                     pause_key(pid),
-                    f"{network_errors_in_row} network errors in a row: {error}"[:300],
+                    f"{network_errors_in_row} network errors in a row: {error}"[:600],
                     minutes=ERROR_PAUSE_MINUTES,
                 )
                 for other in active:

@@ -20,6 +20,7 @@ BACKUP_LATE_HOURS = 30
 CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])")
 BLOCKED = re.compile(r"\b(403|429)\b|captcha|challenge|forbidden|access denied|blocked", re.I)
 REPEATED_RESTS = 3
+OWN_BROWSER = "BrowserType.launch"
 URL = re.compile(r"https?://([^/\s]+)\S*")
 DETAIL_CHARS = 180
 
@@ -113,8 +114,12 @@ def paused(pause, now):
     error, failures = pause[1] or "", pause[2] or 0
     minutes = max(1, int((until - now).total_seconds() // 60))
     back = f"back in {minutes} min" if minutes < 120 else f"back in {minutes // 60} h"
-    if BLOCKED.search(error) or failures >= REPEATED_RESTS:
+    if OWN_BROWSER in error:
+        return DOWN, f"our own Chrome could not start, {back}", error, until
+    if BLOCKED.search(error):
         return DOWN, f"blocked by the site, {back}", error, until
+    if failures >= REPEATED_RESTS:
+        return DOWN, f"no answer {failures} times in a row, {back}", error, until
     return WARN, f"resting after errors, {back}", error, until
 
 

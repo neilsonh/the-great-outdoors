@@ -40,10 +40,13 @@ PERMIT_SYSTEMS = {
     "water_permit_ids": "permitwbe",
     "itinerary_permit_ids": "permititinerary",
     "hunting_permit_ids": "permithunting",
+    "vehicle_permit_ids": "permitvehicle",
 }
 BY_ZONE = "permititinerary"
-NO_CALENDAR = "permithunting"
-OTHER_PERMIT_GROUPS = {"early_access_permit_ids", "fake_permit_ids", "lottery_permit_ids", "vehicle_permit_ids"}
+HUNTING = "permithunting"
+VEHICLE = "permitvehicle"
+NO_CALENDAR = (HUNTING, VEHICLE)
+OTHER_PERMIT_GROUPS = {"early_access_permit_ids", "fake_permit_ids", "lottery_permit_ids"}
 OTHER_TYPES = {"Activity Pass", "Ticket Facility", "Timed Entry", "Tree Permit", "Venue Reservations"}
 OFF_SEASON = "season has not been opened"
 ZONE_REUSE_SECONDS = 6 * 3600
@@ -379,6 +382,41 @@ def permit_endpoints(conn, fetcher=fetch):
     return {str(ext): endpoint for key, endpoint in PERMIT_SYSTEMS.items() for ext in systems[key]}
 
 
+def load_unlisted(conn, endpoints, since, fetcher=fetch):
+    listed = {
+        r["ext_id"]
+        for r in conn.execute("SELECT ext_id FROM facilities WHERE provider_id = ? AND listed_at >= ?", (API, since))
+    }
+    places = {r["ext_id"]: r["id"] for r in conn.execute("SELECT id, ext_id FROM places WHERE provider_id = ?", (API,))}
+    added = 0
+    for ext, endpoint in sorted(endpoints.items()):
+        if ext in listed:
+            continue
+        try:
+            about = json.loads(fetcher(conn, API, PERMIT_CONTENT.format(id=ext)))["payload"]
+        except IOError:
+            continue
+        open_now = not about.get("is_inactive") and not about["name"].startswith("(OLD)")
+        if open_now:
+            upsert_facility(
+                conn,
+                API,
+                ext,
+                "permit",
+                endpoint,
+                clean_name(about["name"]),
+                places.get(about.get("recarea")),
+                next(filter(None, (state_code(a.get("state")) for a in about.get("addresses") or [])), None),
+                coord(about.get("latitude")),
+                coord(about.get("longitude")),
+                booking_url(endpoint, ext),
+            )
+            added += 1
+        conn.execute("UPDATE facilities SET active = ? WHERE provider_id = ? AND ext_id = ?", (int(open_now), API, ext))
+    conn.commit()
+    return added
+
+
 def still_listed(conn, facility, fetcher):
     if facility["kind"] != "permit":
         return False
@@ -415,7 +453,7 @@ def read_zones(conn, facility, month, fetcher):
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
-    if facility["endpoint"] == NO_CALENDAR:
+    if facility["endpoint"] in NO_CALENDAR:
         return [], "{}", "{}", 0
     if facility["endpoint"] == BY_ZONE:
         text, asked = read_zones(conn, facility, month, fetcher)
@@ -431,4 +469,6 @@ def read_month(conn, provider, facility, month, today, fetcher):
 
 
 def inventory(conn, only=None, log=print):
-    log(f"recgov inventory: {load_ridb(conn)}")
+    since, endpoints = now(), permit_endpoints(conn)
+    log(f"recgov inventory: {load_ridb(conn, endpoints=endpoints)}")
+    log(f"recgov permits missing from its list: {load_unlisted(conn, endpoints, since)}")

@@ -1,4 +1,4 @@
-from great_outdoors.camping.collectors.federal.recgov import NO_CALENDAR
+from great_outdoors.camping.collectors.federal.recgov import HUNTING, NO_CALENDAR, VEHICLE
 from great_outdoors.camping.scope import LISTED_AS
 from great_outdoors.core import db, things
 
@@ -55,8 +55,9 @@ SELECT 'booking', f.provider_id || ':' || f.ext_id, f.name,
        COALESCE({POINT.format("f")}, u.geom, {POINT.format("p")}),
        jsonb_strip_nulls(jsonb_build_object(
            'state', f.state, 'booking_system', r.name, 'url', f.url, 'sites', f.sites,
-           'overnight', f.overnight = 1, 'watched', f.active = 1 AND COALESCE(f.endpoint, '') <> '{NO_CALENDAR}',
-           'hunting', CASE WHEN f.endpoint = '{NO_CALENDAR}' THEN true END)),
+           'overnight', f.overnight = 1, 'watched', f.active = 1 AND COALESCE(f.endpoint, '') NOT IN {NO_CALENDAR},
+           'hunting', CASE WHEN f.endpoint = '{HUNTING}' THEN true END,
+           'vehicle', CASE WHEN f.endpoint = '{VEHICLE}' THEN true END)),
        jsonb_strip_nulls(jsonb_build_object(
            'name', f.provider_id, 'state', CASE WHEN f.state IS NOT NULL THEN f.provider_id END,
            'url', CASE WHEN f.url IS NOT NULL THEN f.provider_id END,

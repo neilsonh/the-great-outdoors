@@ -8,6 +8,7 @@ from great_outdoors.camping.schedule import ensure_plan
 from great_outdoors.core import fetch
 from great_outdoors.core.db import save_night_counts, upsert_facility, upsert_provider
 from great_outdoors.core.names import state_code
+from great_outdoors.core.net import OutOfTime
 from tests.helpers import AT, FIXTURES, TODAY, ra_calendar, ra_row, setup_db
 
 
@@ -109,10 +110,37 @@ class ReserveAmericaTests(unittest.TestCase):
             idx = int(url.split("startIdx=")[1])
             return ra_calendar(start, 26, [ra_row(str(100 + idx), f"S{idx}", "Loop", "a" * 14)])
 
-        nights, pages = ra.fetch_month(conn, provider, {"ext_id": "344291"}, "2027-01", TODAY, fetcher)
+        nights, pages = ra.fetch_month(conn, provider, {"id": 1, "ext_id": "344291"}, "2027-01", TODAY, fetcher)
         self.assertEqual(len(pages), 6)
         self.assertEqual({n["unit"] for n in nights}, {"100", "125"})
         self.assertEqual(len(nights), 2 * 31)
+
+    def test_a_park_too_big_for_one_turn_picks_up_where_it_stopped(self):
+        conn = setup_db()
+        upsert_provider(conn, "reserveamerica:OK", "Oklahoma", "reserveamerica", "https://ok.test")
+        provider = conn.execute("SELECT * FROM providers WHERE id='reserveamerica:OK'").fetchone()
+        urls = []
+        turn = iter([4, 10])
+        left = [next(turn)]
+
+        def fetcher(c, source, url, body, browser=False):
+            if not left[0]:
+                raise OutOfTime(source)
+            left[0] -= 1
+            urls.append(url)
+            start = int(url.split("calarvdate=")[1][3:5])
+            idx = int(url.split("startIdx=")[1])
+            return ra_calendar(start, 26, [ra_row(str(100 + idx), f"S{idx}", "Loop", "a" * 14)])
+
+        park = {"id": 1, "ext_id": "1260040"}
+        with self.assertRaises(OutOfTime):
+            ra.read_month(conn, provider, park, "2027-01", TODAY, fetcher)
+        left[0] = next(turn)
+        nights, _, _, asked = ra.read_month(conn, provider, park, "2027-01", TODAY, fetcher)
+        self.assertEqual((asked, len(urls), len(set(urls))), (2, 6, 6))
+        self.assertEqual(len(nights), 2 * 31)
+        left[0] = 10
+        self.assertEqual(ra.read_month(conn, provider, park, "2027-01", TODAY, fetcher)[3], 6)
 
     def test_a_park_opened_for_the_first_time_is_asked_again_when_it_shows_today(self):
         conn = setup_db()
@@ -125,7 +153,7 @@ class ReserveAmericaTests(unittest.TestCase):
             start = 8 if len(urls) == 1 else int(url.split("calarvdate=")[1][3:5])
             return ra_calendar(start, 1, [ra_row("100", "S1", "Loop", "r" * 14)])
 
-        nights, pages = ra.fetch_month(conn, provider, {"ext_id": "343061"}, "2027-01", TODAY, fetcher)
+        nights, pages = ra.fetch_month(conn, provider, {"id": 1, "ext_id": "343061"}, "2027-01", TODAY, fetcher)
         self.assertEqual((urls[0], len(pages)), (urls[1], 3))
         self.assertEqual(len(nights), 31)
 
@@ -140,7 +168,7 @@ class ReserveAmericaTests(unittest.TestCase):
             start = int(url.split("calarvdate=")[1][3:5])
             return ra_calendar(start, 300, [ra_row("1", "A1", "Loop", "x" * 14)])
 
-        nights, pages = ra.fetch_month(conn, provider, {"ext_id": "402165"}, "2027-07", TODAY, fetcher)
+        nights, pages = ra.fetch_month(conn, provider, {"id": 1, "ext_id": "402165"}, "2027-07", TODAY, fetcher)
         self.assertEqual(len(urls), 1)
         self.assertEqual({n["status"] for n in nights}, {"not_released"})
 
@@ -153,7 +181,7 @@ class ReserveAmericaTests(unittest.TestCase):
             start = int(url.split("calarvdate=")[1][3:5])
             return ra_calendar(start, 30, [ra_row("1", "A1", "Loop", "x" * 14)])
 
-        nights, pages = ra.fetch_month(conn, provider, {"ext_id": "402165"}, "2027-01", TODAY, fetcher)
+        nights, pages = ra.fetch_month(conn, provider, {"id": 1, "ext_id": "402165"}, "2027-01", TODAY, fetcher)
         self.assertEqual(len(pages), 6)
         self.assertEqual({n["status"] for n in nights}, {"closed"})
 

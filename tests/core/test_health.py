@@ -19,6 +19,9 @@ class HealthTests(unittest.TestCase):
         )
         self.assertEqual(health.paused((later, "HTTP 403 on https://x.test/a", 1), NOW)[0], DOWN)
         self.assertEqual(health.paused((later, "timeout", 3), NOW)[0], DOWN)
+        own = "HTTP 0 on https://x.test/a: BrowserType.launch_persistent_context: Opening in existing browser session"
+        self.assertIn("our own Chrome", health.paused((later, own, 5), NOW)[1])
+        self.assertNotIn("blocked", health.paused((later, "timeout", 5), NOW)[1])
         self.assertIsNone(health.paused(((NOW - timedelta(minutes=1)).isoformat(), "x", 5), NOW))
         self.assertIsNone(health.paused(None, NOW))
 
