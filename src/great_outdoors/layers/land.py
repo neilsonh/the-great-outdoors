@@ -45,6 +45,8 @@ def ogr2ogr(schema, table, path, layer):
         "-t_srs",
         "EPSG:4326",
         "-nlt",
+        "CONVERT_TO_LINEAR",
+        "-nlt",
         "PROMOTE_TO_MULTI",
         "-makevalid",
         "-ct_opt",
