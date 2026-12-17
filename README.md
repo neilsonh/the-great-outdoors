@@ -18,3 +18,7 @@ One data layer for everything outdoors in the US: where to camp, climb, ride, hi
 ## License
 
 [MIT](LICENSE)
+
+## Logos
+
+Logos belong to their owners and are used only to identify each place. This is a free, non-commercial project that isn't affiliated with or endorsed by any of them. If you own a logo and want it removed, open an issue and it will be taken down.
