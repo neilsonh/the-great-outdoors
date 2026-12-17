@@ -246,6 +246,9 @@ def ago(interval):
     return f"to_char((now() AT TIME ZONE 'UTC') - interval '{interval}', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')"
 
 
+ROWS_AT_ONCE = 1000
+
+
 class Connection:
     def __init__(self, raw, schema=None, url=None):
         self.raw = raw
@@ -271,7 +274,8 @@ class Connection:
         cursor = self.raw.cursor(row_factory=rows)
         if params:
             self.begin(sql)
-            cursor.executemany(translate(sql, params[0]), params)
+            for start in range(0, len(params), ROWS_AT_ONCE):
+                cursor.executemany(translate(sql, params[0]), params[start : start + ROWS_AT_ONCE])
         return cursor
 
     def executescript(self, sql):
