@@ -61,6 +61,17 @@ class PublicLandTests(unittest.TestCase):
             ],
         )
 
+    def test_land_across_the_date_line_does_not_wrap_around_the_world(self):
+        self.conn.execute(
+            "INSERT INTO src_padus.fee (fid, unit_nm, geom) VALUES (99, 'Ocean Monument', ST_GeomFromText("
+            "'MULTIPOLYGON(((179 25, 179.9 25, -179.9 25, -170 25, -170 30, -179.9 30, 179.9 30, 179 30, 179 25)))', 4326))"
+        )
+        land.cut_into_pieces(self.conn, "src_padus", ("fee",))
+        hits = (
+            "SELECT count(*) FROM src_padus.fee_pieces WHERE fid = 99 AND ST_Intersects(geom, ST_Point(%s, 28, 4326))"
+        )
+        self.assertEqual([self.conn.execute(hits, (lon,)).fetchone()[0] for lon in (-81, -175, 179.5)], [0, 1, 1])
+
     def test_small_places_appear_only_as_you_zoom_in(self):
         rows = self.conn.execute(
             "SELECT level, array_agg(DISTINCT fid ORDER BY fid) FROM src_padus.land_overview GROUP BY 1 ORDER BY 1"

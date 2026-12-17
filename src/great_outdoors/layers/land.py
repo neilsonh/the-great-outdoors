@@ -132,12 +132,20 @@ def load_mvum(conn, log=print):
     return rows
 
 
+HALF_THE_WORLD = 180
+ACROSS_THE_DATE_LINE = f"""
+CASE WHEN ST_XMax(geom) - ST_XMin(geom) > {HALF_THE_WORLD} AND EXISTS (
+         SELECT 1 FROM ST_Dump(geom) d WHERE ST_XMax(d.geom) - ST_XMin(d.geom) > {HALF_THE_WORLD})
+     THEN ST_CollectionExtract(ST_WrapX(ST_MakeValid(ST_ShiftLongitude(geom)), 180, -360), 3)
+     ELSE geom END"""
+
+
 def cut_into_pieces(conn, schema, tables):
     for table in tables:
         conn.execute(f"DROP TABLE IF EXISTS {schema}.{table}_pieces")
         conn.execute(
             f"CREATE TABLE {schema}.{table}_pieces AS"
-            f" SELECT fid, ST_Subdivide(geom, {PIECE_POINTS}) AS geom FROM {schema}.{table}"
+            f" SELECT fid, ST_Subdivide({ACROSS_THE_DATE_LINE}, {PIECE_POINTS}) AS geom FROM {schema}.{table}"
         )
         conn.execute(f"CREATE INDEX ON {schema}.{table}_pieces USING gist (geom)")
     conn.commit()
