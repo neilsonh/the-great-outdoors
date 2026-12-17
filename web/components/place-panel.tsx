@@ -3,10 +3,10 @@
 import { CloseButton } from "@/components/close-button";
 import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
 import { KIND, colorOf } from "@/lib/kinds";
+import { DANGER } from "@/lib/layers";
 import type { Night, Thing } from "@/lib/thing";
 
 const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs and lifts" };
-const DANGER = ["", "#4caf50", "#f5c518", "#f28c28", "#d93025", "#18181b"];
 
 function Nights({ nights }: { nights: Night[] }) {
   const open = nights.filter((n) => n.available > 0).length;

@@ -1,4 +1,4 @@
-import type { Thing } from "@/lib/thing";
+import type { Thing } from "./thing.ts";
 
 const MANAGERS: Record<string, string> = {
   USFS: "US Forest Service",

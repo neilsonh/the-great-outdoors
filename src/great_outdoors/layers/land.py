@@ -24,6 +24,14 @@ STATES = {
 }
 PADUS_CUT = ("fee", "designation")
 PIECE_POINTS = 256
+SUITS_CARS = "operationa ~ '^[345]' AND passengerv = 'open'"
+OPEN_TO = {
+    "high_clearance": "'open' IN (passengerv, highcleara, truck, fourwd_gt5, twowd_gt50)",
+    "atv": "'open' IN (atv, otherwheel, tracked__2, other_oh_1)",
+    "motorcycle": "motorcycle = 'open'",
+}
+SEASON = "COALESCE(passenge_1, highclea_1, truck_date, fourwd_g_1, twowd_gt_1, atv_dateso, otherwhe_1, motorcyc_1)"
+WHOLE_YEAR = "01/01-12/31"
 AGENCIES = {"BLM": "blm", "USFS": "usfs", "NPS": "nps", "FWS": "fws"}
 KINDS_OF_OWNER = {"FED": "federal", "STAT": "state", "TERR": "state", "LOC": "local", "DIST": "local"}
 OPEN_OCEAN = "state_nm = 'UNKF' OR unit_nm ~* 'marine national monument'"
@@ -91,8 +99,37 @@ def load_files(conn, name, source, loader=ogr2ogr):
     return rows
 
 
+def draw_forest_roads(conn, schema="src_mvum"):
+    open_to = " ".join(f"WHEN {rule} THEN '{vehicle}'" for vehicle, rule in OPEN_TO.items())
+    conn.execute(f"DROP TABLE IF EXISTS {schema}.drivable")
+    conn.execute(
+        f"""
+        CREATE TABLE {schema}.drivable AS
+        SELECT row_number() OVER ()::integer AS id, d.* FROM (
+            SELECT DISTINCT ON (md5(ST_AsBinary(geom))) * FROM (
+                SELECT 'road' AS kind, id AS number, name, forestname AS forest,
+                       CASE WHEN {SUITS_CARS} THEN 'car' {open_to} END AS vehicle,
+                       lower(seasonal) = 'seasonal' AND {SEASON} IS DISTINCT FROM '{WHOLE_YEAR}' AS seasonal,
+                       NULLIF({SEASON}, '{WHOLE_YEAR}') AS season, geom
+                FROM {schema}.roads
+                UNION ALL
+                SELECT 'trail', id, name, forestname, CASE {open_to} END,
+                       lower(seasonal) = 'seasonal' AND {SEASON} IS DISTINCT FROM '{WHOLE_YEAR}',
+                       NULLIF({SEASON}, '{WHOLE_YEAR}'), geom
+                FROM {schema}.trails
+            ) r WHERE geom IS NOT NULL AND vehicle IS NOT NULL
+            ORDER BY md5(ST_AsBinary(geom)), kind, number, name
+        ) d
+        """
+    )
+    conn.execute(f"CREATE INDEX ON {schema}.drivable USING gist (geom)")
+    conn.commit()
+
+
 def load_mvum(conn, log=print):
-    return load_files(conn, "mvum", MVUM)
+    rows = load_files(conn, "mvum", MVUM)
+    draw_forest_roads(conn)
+    return rows
 
 
 def cut_into_pieces(conn, schema, tables):

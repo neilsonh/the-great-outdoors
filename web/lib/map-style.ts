@@ -1,22 +1,25 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
+import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; mode: Mode; parks: boolean; land: boolean; landSelected: number | null; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; selected: string | null; origin: string };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
 type Layer = Record<string, unknown>;
+const FEEDS = { fires: "Fires: NIFC", avalanche: "Avalanche.org", snow: "Snow: NRCS SNOTEL" };
 const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
 const ITALIC = ["Noto Sans Italic"];
 
-function publicLand(o: StyleOptions): Layer[] {
-  if (!o.land) return [];
+const DANGER_COLOR = ["match", ["get", "level"], ...DANGER.flatMap((color, level) => (color ? [level, color] : [])), UNRATED];
+
+function shading(o: StyleOptions): Layer[] {
   const shade = o.basemap === "satellite" ? 0.4 : 0.34;
   return [
-    {
+    o.layers.includes("land") && {
       id: LAND_LAYER,
       type: "fill",
       source: "land",
@@ -26,6 +29,57 @@ function publicLand(o: StyleOptions): Layer[] {
         "fill-opacity": ["case", ["==", ["id"], o.landSelected ?? -1], shade + 0.16, shade],
         "fill-antialias": false,
       },
+    },
+    o.layers.includes("avalanche") && { id: "avalanche", type: "fill", source: "avalanche", paint: { "fill-color": DANGER_COLOR, "fill-opacity": o.layers.includes("land") ? 0 : shade + 0.02 } },
+  ].filter(Boolean) as Layer[];
+}
+
+function aboveGround(o: StyleOptions): Layer[] {
+  const satellite = o.basemap === "satellite";
+  const round = { "line-cap": "round", "line-join": "round" };
+  const vehicle = ["match", ["get", "vehicle"], ...Object.entries(VEHICLES).flatMap(([id, v]) => [id, id === "car" && satellite ? "#ffffff" : v.color]), "#71717a"];
+  const roads = { type: "line", source: "roads", "source-layer": "roads", minzoom: 9, layout: round };
+  return [
+    ...(o.layers.includes("avalanche")
+      ? [{ id: "avalanche-line", type: "line", source: "avalanche", paint: { "line-color": DANGER_COLOR, "line-width": o.layers.includes("land") ? 3 : 1.4 } }]
+      : []),
+    ...(o.layers.includes("roads")
+      ? [
+          { ...roads, id: "roads-casing", paint: { "line-color": satellite ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.85)", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0, 11, 2, 15, 5.5] } },
+          { ...roads, id: "roads-line", paint: { "line-color": vehicle, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 11, 1.1, 15, 3] } },
+          { ...roads, id: "roads-selected", filter: ["==", ["id"], o.roadSelected ?? -1], paint: { "line-color": "#ff5a36", "line-width": 5 } },
+          { ...roads, id: "roads-hit", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 12 } },
+        ]
+      : []),
+    ...(o.layers.includes("fires")
+      ? [
+          { id: "fires", type: "fill", source: "fires", paint: { "fill-color": FIRE, "fill-opacity": 0.28 } },
+          { id: "fires-line", type: "line", source: "fires", paint: { "line-color": FIRE, "line-width": ["interpolate", ["linear"], ["zoom"], 4, 5, 8, 2.5, 11, 1.6] } },
+          {
+            id: "fires-name",
+            type: "symbol",
+            source: "fires",
+            minzoom: 6,
+            layout: { "text-field": ["get", "name"], "text-font": BOLD, "text-size": 11.5, "text-max-width": 8 },
+            paint: { "text-color": satellite ? "#ffd2cd" : "#9c1c16", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)", "text-halo-width": 1.5 },
+          },
+        ]
+      : []),
+  ];
+}
+
+function snow(o: StyleOptions): Layer[] {
+  if (!o.layers.includes("snow")) return [];
+  const steps = SNOW_STEPS.flatMap((s, i) => [s, SNOW[i + 1]]);
+  return [
+    { id: "snow", type: "circle", source: "snow", paint: { "circle-color": ["step", ["get", "depth"], SNOW[0], ...steps], "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 3, 10, 7], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } },
+    {
+      id: "snow-depth",
+      type: "symbol",
+      source: "snow",
+      minzoom: 7,
+      layout: { "text-field": ["concat", ["to-string", ["round", ["get", "depth"]]], " in"], "text-font": BOLD, "text-size": 11.5, "text-offset": [0, 1.2] },
+      paint: { "text-color": o.basemap === "satellite" ? "#ffffff" : "#17457a", "text-halo-color": o.basemap === "satellite" ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)", "text-halo-width": 1.5 },
     },
   ];
 }
@@ -38,7 +92,7 @@ function base(o: StyleOptions): Layer[] {
     ? [
         { id: "imagery", type: "raster", source: "imagery", paint: { "raster-saturation": -0.1, "raster-contrast": 0.05 } },
         { id: "relief", type: "hillshade", source: "relief", paint: { "hillshade-exaggeration": 0.25, "hillshade-shadow-color": "#000000" } },
-        ...publicLand(o),
+        ...shading(o),
       ]
     : [
         { id: "land", type: "background", paint: { "background-color": "#e9ebdc" } },
@@ -64,7 +118,7 @@ function base(o: StyleOptions): Layer[] {
             "hillshade-accent-color": "#6b6654",
           },
         },
-        ...publicLand(o),
+        ...shading(o),
         { id: "water", type: "fill", source: "base", "source-layer": "water", paint: { "fill-color": "#a8cbdd" } },
         {
           id: "waterway",
@@ -202,7 +256,8 @@ function overlay(o: StyleOptions): Layer[] {
   const graded = ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], dark];
   const lineColor = o.mode === "hiking" ? (satellite ? "#ffd9a8" : mode.color) : [...graded, satellite ? "#e9d5ff" : mode.color];
   const area = ["match", ["get", "kind"], "ski_area", "#2c6aa8", PARK_COLOR];
-  const outlineFilter = o.parks ? true : ["==", ["get", "kind"], "ski_area"];
+  const parks = o.layers.includes("parks");
+  const outlineFilter = parks ? true : ["==", ["get", "kind"], "ski_area"];
   const hollow = ["any", ["==", ["get", "hunting"], true], ["all", ["==", ["get", "kind"], "campground"], ["!", ["get", "bookable"]]]];
   const small = ["in", ["get", "kind"], ["literal", ["campsite", "climbing_route", "permit_zone", "hot_spring_pool"]]];
   const byCount = (scale: number) => ["*", scale, ["interpolate", ["linear"], ["get", "count"], 0, 3.6, 50, 5.5, 500, 8.5, 3000, 12]];
@@ -210,6 +265,7 @@ function overlay(o: StyleOptions): Layer[] {
     ? ["interpolate", ["linear"], ["zoom"], 5, byCount(0.75), 11, byCount(1), 15, ["case", small, 4.5, byCount(1.15)]]
     : ["interpolate", ["linear"], ["zoom"], 5, o.mode === "permits" ? 4.4 : 2.8, 10, ["case", small, 2.5, 4.8], 15, ["case", small, 4.5, 6.8]];
   return [
+    ...aboveGround(o),
     { id: "outline-fill", type: "fill", source, "source-layer": "outlines", filter: outlineFilter, paint: { "fill-color": area, "fill-antialias": false, "fill-opacity": ["case", isSelected, 0.2, satellite ? 0.1 : 0.08] } },
     {
       id: "outline-line",
@@ -259,10 +315,11 @@ function overlay(o: StyleOptions): Layer[] {
       type: "symbol",
       source,
       "source-layer": "parks",
-      filter: o.parks,
+      filter: parks,
       layout: { "text-field": ["get", "name"], "text-font": ITALIC, "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 11, 13], "text-max-width": 8, "text-letter-spacing": 0.02 },
       paint: { "text-color": satellite ? "#d9f2e2" : "#3f6b54", "text-halo-color": halo, "text-halo-width": 1.4, "text-opacity": 0.9 },
     },
+    ...snow(o),
     {
       id: "place-dot",
       type: "circle",
@@ -308,9 +365,17 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
       [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}`], minzoom: 4, maxzoom: 15 },
-      ...(o.land && {
+      ...(o.layers.includes("land") && {
         land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
       }),
+      ...(o.layers.includes("roads") && {
+        roads: { type: "vector", tiles: [`${o.origin}/tiles/roads/{z}/{x}/{y}`], minzoom: 9, maxzoom: 14, attribution: "Forest roads: USFS" },
+      }),
+      ...Object.fromEntries(
+        Object.entries(FEEDS)
+          .filter(([id]) => o.layers.includes(id as LayerId))
+          .map(([id, attribution]) => [id, { type: "geojson", data: `${o.origin}/api/layers/${id}`, attribution }]),
+      ),
     },
     sky: {
       "sky-color": "#8fbde6",
@@ -325,4 +390,6 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
 }
 
 export const LAND_LAYER = "public-land";
-export const CLICKABLE = ["place-dot", "line-hit", "outline-fill"];
+export const THINGS = ["place-dot", "line-hit"];
+export const OUTLINES = ["outline-fill"];
+export const SPOTS = ["snow", "roads-hit", "fires"];

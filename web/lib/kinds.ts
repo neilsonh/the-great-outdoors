@@ -1,6 +1,6 @@
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
-export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line"; label: string }[] }[] = [
+export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line"; label: string; color?: string }[] }[] = [
   {
     id: "camping",
     label: "Camping",
@@ -27,7 +27,10 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     color: "#7a3fa0",
     kinds: ["trail", "trailhead", "bike_park", "pump_track", "bmx_track"],
     legend: [
-      { mark: "line", label: "Bike trail" },
+      { mark: "line", label: "Easy", color: "#2f9a5f" },
+      { mark: "line", label: "Medium", color: "#2c6aa8" },
+      { mark: "line", label: "Hard", color: "var(--color-ink)" },
+      { mark: "line", label: "Not rated" },
       { mark: "dot", label: "Bike park, trailhead" },
     ],
   },

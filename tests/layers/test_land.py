@@ -73,5 +73,63 @@ class PublicLandTests(unittest.TestCase):
         self.assertEqual(self.conn.execute("SELECT count(*) FROM src_padus.land_overview").fetchone(), before)
 
 
+VEHICLES = (
+    "passengerv highcleara truck fourwd_gt5 twowd_gt50 atv otherwheel tracked__2 other_oh_1 motorcycle passenge_1"
+    " highclea_1 truck_date fourwd_g_1 twowd_gt_1 atv_dateso otherwhe_1 motorcyc_1"
+).split()
+
+
+@unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")
+class ForestRoadTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = pg.connect(URL)
+        self.conn.execute("DROP SCHEMA IF EXISTS src_mvum CASCADE")
+        self.conn.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+        self.conn.execute("CREATE SCHEMA src_mvum")
+        columns = ", ".join(f"{c} text" for c in VEHICLES)
+        for table in ("roads", "trails"):
+            self.conn.execute(
+                f"CREATE TABLE src_mvum.{table} (id text, name text, forestname text, operationa text, seasonal text,"
+                f" {columns}, geom geometry(MultiLineString, 4326))"
+            )
+
+    def tearDown(self):
+        self.conn.execute("DROP SCHEMA src_mvum CASCADE")
+        self.conn.commit()
+        self.conn.close()
+
+    def add(self, table, number, lon, upkeep=None, seasonal="yearlong", **vehicles):
+        row = {"id": number, "operationa": upkeep, "seasonal": seasonal, **vehicles}
+        marks = ", ".join(["%s"] * len(row))
+        self.conn.execute(
+            f"INSERT INTO src_mvum.{table} ({', '.join(row)}, geom) VALUES ({marks},"
+            " ST_Multi(ST_MakeLine(ST_SetSRID(ST_MakePoint(%s, 39), 4326), ST_SetSRID(ST_MakePoint(%s, 39.1), 4326))))",
+            (*row.values(), lon, lon),
+        )
+
+    def test_each_road_says_the_least_vehicle_that_can_drive_it(self):
+        everything = {"passengerv": "open", "highcleara": "open", "atv": "open", "motorcycle": "open"}
+        self.add("roads", "1", -110, "3 - SUITABLE FOR PASSENGER CARS", **everything)
+        self.add("roads", "2", -111, "2 - HIGH CLEARANCE VEHICLES", **everything)
+        self.add("trails", "3", -112, fourwd_gt5="open", atv="open")
+        self.add("trails", "4", -113, atv="open", motorcycle="open")
+        self.add("trails", "5", -114, motorcycle="open")
+        self.add("trails", "6", -115)
+        land.draw_forest_roads(self.conn)
+        rows = self.conn.execute("SELECT number, vehicle FROM src_mvum.drivable ORDER BY number").fetchall()
+        self.assertEqual(
+            rows, [("1", "car"), ("2", "high_clearance"), ("3", "high_clearance"), ("4", "atv"), ("5", "motorcycle")]
+        )
+
+    def test_a_road_listed_many_times_is_drawn_once_with_its_season(self):
+        for _ in range(3):
+            self.add("roads", "1", -110, "2 - HIGH", "Seasonal", highcleara="open", highclea_1="04/01-11/30")
+        self.add("roads", "2", -111, "2 - HIGH", "seasonal", highcleara="open", highclea_1="01/01-12/31")
+        self.add("roads", "3", -112, "2 - HIGH", "seasonal", highcleara="open")
+        land.draw_forest_roads(self.conn)
+        rows = self.conn.execute("SELECT number, seasonal, season FROM src_mvum.drivable ORDER BY number").fetchall()
+        self.assertEqual(rows, [("1", True, "04/01-11/30"), ("2", False, None), ("3", True, None)])
+
+
 if __name__ == "__main__":
     unittest.main()
