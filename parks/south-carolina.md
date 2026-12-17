@@ -17,8 +17,8 @@
 | Dreher Island | [book](https://reserve.southcarolinaparks.com/dreher-island/camping/) |
 | Edisto Beach | [book](https://reserve.southcarolinaparks.com/edisto-beach/camping/) |
 | Givhans Ferry | [book](https://reserve.southcarolinaparks.com/givhans-ferry/camping/) |
-| H. Cooper Black | [book](https://reserve.southcarolinaparks.com/h-cooper-black/camping/) |
 | Hamilton Branch | [book](https://reserve.southcarolinaparks.com/hamilton-branch/camping/) |
+| H. Cooper Black | [book](https://reserve.southcarolinaparks.com/h-cooper-black/camping/) |
 | Hickory Knob | [book](https://reserve.southcarolinaparks.com/hickory-knob/camping/) |
 | Hunting Island | [book](https://reserve.southcarolinaparks.com/hunting-island/camping/) |
 | Huntington Beach | [book](https://reserve.southcarolinaparks.com/huntington-beach/camping/) |

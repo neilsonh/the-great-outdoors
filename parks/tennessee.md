@@ -43,6 +43,6 @@
 | Savage Gulf | [book](https://reserve.tnstateparks.com/savage-gulf/camping) |
 | Scotts Gulf Wilderness | [book](https://reserve.tnstateparks.com/scotts-gulf/camping) |
 | Standing Stone | [book](https://reserve.tnstateparks.com/standing-stone/camping), [Standing Stone Cabins](https://reserve.tnstateparks.com/standing-stone/cabins) |
-| T. O. Fuller | [book](https://reserve.tnstateparks.com/t-o-fuller/camping) |
 | Tims Ford | [book](https://reserve.tnstateparks.com/tims-ford/camping), [Tims Ford Cabins](https://reserve.tnstateparks.com/tims-ford/cabins) |
+| T. O. Fuller | [book](https://reserve.tnstateparks.com/t-o-fuller/camping) |
 | Warriors Path | [book](https://reserve.tnstateparks.com/warriors-path/camping) |

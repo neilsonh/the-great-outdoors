@@ -8,13 +8,13 @@
 | Allegany State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=31) |
 | Allegany State Park (Parallel-Bova-Cain Hollow Cottages) | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=4435) |
 | Ausable Point Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=567) |
-| BETTY and WILBUR DAVIS STATE PARK | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=1001) |
 | Bear Spring Mountain | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=13) |
 | Beaver Island State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2114) |
-| Beaver Pond State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=392) |
 | Beaverkill (John and Patricia Adams Campground at) | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=90) |
+| Beaver Pond State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=392) |
 | Belmont Lake State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2108) |
 | Bethpage State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2109) |
+| BETTY and WILBUR DAVIS STATE PARK | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=1001) |
 | Bowman Lake State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=19) |
 | Brown Tract Pond Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=625) |
 | Buck Pond Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=572) |
@@ -36,10 +36,10 @@
 | Crown Point Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=573) |
 | Crown Point State Historic Site | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2121) |
 | Cumberland Bay State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=439) |
-| DEC Managed Hunting Areas in Suffolk County | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=12437) |
 | Darien Lakes State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=386) |
-| DeVeaux Woods State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2116) |
+| DEC Managed Hunting Areas in Suffolk County | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=12437) |
 | Delta Lake State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=56) |
+| DeVeaux Woods State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2116) |
 | Devils Tombstone Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=27) |
 | Dewolf Point State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=331) |
 | Eagle Point | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=500) |
@@ -83,8 +83,8 @@
 | Lake George Battleground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=122) |
 | Lake George Islands Day Use | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=10885) |
 | Lake Harris Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=593) |
-| Lake Taghkanic State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=404) |
 | Lakeside State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=280) |
+| Lake Taghkanic State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=404) |
 | Letchworth State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=375) |
 | Lewey Lake | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=657) |
 | Limekiln Lake | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=661) |
@@ -93,8 +93,8 @@
 | Lodi Point Marine State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2106) |
 | Long Island (Lake George Is.) | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=111) |
 | Long Point State Park - Finger Lakes | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=3485) |
-| Long Point State Park - Thousand Islands | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=484) |
 | Long Point State Park on Lake Chautauqua | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2101) |
+| Long Point State Park - Thousand Islands | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=484) |
 | Luzerne | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=529) |
 | Macomb Reservation | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=433) |
 | Mary Island State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=759) |
@@ -111,8 +111,8 @@
 | Newtown Battlefield State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=1835) |
 | Niagara Falls State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2119) |
 | Nicks Lake Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=699) |
-| North-South Lake Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=5) |
 | Northampton Beach Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=681) |
+| North-South Lake Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=5) |
 | Oquaga Creek State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=72) |
 | Orient Beach State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2111) |
 | Paradox Lake Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=619) |
@@ -146,12 +146,12 @@
 | Stoney Pond State Forest Camping Area | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2424) |
 | Stony Brook State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=261) |
 | Sunken Meadow State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2112) |
-| THOMPSONS LAKE CAMPGROUND at Thacher State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=322) |
 | Taconic State Park (Copake Falls) | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=410) |
 | Taconic State Park (Rudd Pond) | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=418) |
 | Taughannock Falls State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=218) |
 | Taylor Pond Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=537) |
 | Thacher State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2123) |
+| THOMPSONS LAKE CAMPGROUND at Thacher State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=322) |
 | Tioga Point Campground | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=692) |
 | Valley Stream State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=2113) |
 | Verona Beach State Park | [book](https://newyorkstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NY&parkId=170) |

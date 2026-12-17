@@ -1,5 +1,11 @@
 # Maine state parks
 
+## [Baxter State Park](https://reservation.baxterstatepark.org)
+
+| Park | Campgrounds |
+|---|---|
+| Baxter State Park | [book](https://reservation.baxterstatepark.org) |
+
 ## [Maine State Parks](https://www.campwithme.com/)
 
 | Park | Campgrounds |
