@@ -54,15 +54,17 @@ def write(conn, folder):
 REPO = Path(__file__).resolve().parents[3]
 PERMITS_PAGE = REPO / "docs" / "permits.md"
 PERMIT_NAME = r"\mpermits?\M"
+PERMIT_PARKS = ("usedirect:HawaiiStateParks:9",)
 
 
 def permit_rows(conn):
     return conn.execute(
         "SELECT f.provider_id = 'recgov' AS federal, f.state, p.name AS park, f.name, f.url"
         " FROM facilities f LEFT JOIN places p ON p.id = f.place_id"
-        " WHERE f.active = 1 AND (f.kind = 'permit' OR (f.provider_id != 'recgov' AND f.name ~* ?))"
+        " WHERE f.active = 1 AND f.tier != 'off'"
+        " AND (f.kind = 'permit' OR f.name ~* ? OR p.provider_id || ':' || p.ext_id = ANY(?))"
         " ORDER BY f.state NULLS LAST, p.name NULLS FIRST, f.name",
-        (PERMIT_NAME,),
+        (PERMIT_NAME, list(PERMIT_PARKS)),
     ).fetchall()
 
 

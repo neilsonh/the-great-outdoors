@@ -55,10 +55,12 @@ class StateShapeTests(unittest.TestCase):
         upsert_facility(conn, "recgov", "2", "campground", "camp", "Park Coords", place_id=park)
         upsert_facility(conn, "recgov", "3", "campground", "camp", "Overlook Day Use (TX)")
         upsert_facility(conn, "recgov", "4", "campground", "camp", "Campy Test Facility - Camping")
+        upsert_facility(conn, "recgov", "5", "permit", "permit", "Fake Day Use Lottery Permit")
+        upsert_facility(conn, "recgov", "6", "campground", "camp", "Fake Creek Camp (TX)")
         result = places.fill_missing_states(conn, shapes=self.shapes)
         got = dict(conn.execute("SELECT ext_id, COALESCE(state, tier) FROM facilities").fetchall())
-        self.assertEqual(got, {"1": "NV", "2": "UT", "3": "TX", "4": "off"})
-        self.assertEqual(result, {"filled": 3, "still_missing": 0, "test_entries_off": 1, "points_fixed": 0})
+        self.assertEqual(got, {"1": "NV", "2": "UT", "3": "TX", "4": "off", "5": "off", "6": "TX"})
+        self.assertEqual(result, {"filled": 4, "still_missing": 0, "test_entries_off": 2, "points_fixed": 0})
 
     def test_points_outside_the_us_are_repaired_when_sure_and_dropped_when_not(self):
         conn = connect(":memory:")

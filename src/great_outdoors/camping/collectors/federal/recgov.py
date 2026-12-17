@@ -3,11 +3,11 @@ import csv
 import io
 import json
 import zipfile
-from pathlib import Path
 
 from great_outdoors.core.config import DATA
-from great_outdoors.core.db import now, upsert_facility, upsert_place, upsert_provider
+from great_outdoors.core.db import is_watched, now, upsert_facility, upsert_place, upsert_provider
 from great_outdoors.core.fetch import DELAY as PACE
+from great_outdoors.core.fetch import fetch, reuse
 from great_outdoors.core.names import clean_name, state_code
 
 API = "recgov"
@@ -20,12 +20,29 @@ PERMIT_MONTH = BASE + "/api/permits/{id}/availability/month?start_date={month}-0
 PERMITINYO = (
     BASE + "/api/permitinyo/{id}/availability?start_date={month}-01&end_date={month}-{last:02d}&commercial_acct=false"
 )
+PERMIT_DAY_USE = (
+    BASE + "/api/permitdayuse/{id}/availability/month?year={year}&start_date={month}-01&category=non-commercial"
+)
+PERMIT_WATER = BASE + "/api/permitwbe/{id}/availability/month?start_date={month}-01"
+PERMIT_ZONE_MONTH = BASE + "/api/permititinerary/{id}/division/{zone}/availability/month?month={mon}&year={year}"
+PERMIT_CONTENT = BASE + "/api/permitcontent/{id}"
+PERMIT_MAPPING = BASE + "/api/permitcontent/permitmapping"
 CAMP_PAGE = BASE + "/camping/campgrounds/{id}"
 PERMIT_PAGE = BASE + "/permits/{id}"
 RIDB_DOWNLOADS = "https://ridb.recreation.gov/downloads/"
 RIDB_FULL_EXPORT = RIDB_DOWNLOADS + "RIDBFullExport_V1_CSV.zip"
 RIDB_RESERVATIONS = RIDB_DOWNLOADS + "reservations{year}.zip"
-PERMIT_ENDPOINTS = Path(__file__).resolve().parents[2] / "data" / "permit_endpoints.json"
+PERMIT_SYSTEMS = {
+    "land_permit_ids": "permitinyo",
+    "day_use_permit_ids": "permitdayuse",
+    "water_permit_ids": "permitwbe",
+    "itinerary_permit_ids": "permititinerary",
+    "hunting_permit_ids": "permithunting",
+}
+BY_ZONE = "permititinerary"
+NO_CALENDAR = "permithunting"
+ZONE_REUSE_SECONDS = 6 * 3600
+WATCHED_ZONE_REUSE_SECONDS = 30 * 60
 
 CAMP_STATUS = {
     "Available": "available",
@@ -57,6 +74,10 @@ def request_for(endpoint, ext_id, month):
     if endpoint == "permitinyo":
         last = calendar.monthrange(year, mon)[1]
         return PERMITINYO.format(id=ext_id, month=month, last=last), None
+    if endpoint == "permitdayuse":
+        return PERMIT_DAY_USE.format(id=ext_id, month=month, year=year), None
+    if endpoint == "permitwbe":
+        return PERMIT_WATER.format(id=ext_id, month=month), None
     raise ValueError(f"unknown recgov endpoint {endpoint}")
 
 
@@ -68,6 +89,12 @@ def parse(endpoint, text, month):
         return parse_permit(data, month)
     if endpoint == "permitinyo":
         return parse_permitinyo(data, month)
+    if endpoint == "permitdayuse":
+        return parse_quota_maps(data.get("payload"), month)
+    if endpoint == "permitwbe":
+        return parse_quota_maps((data.get("payload") or {}).get("availability"), month)
+    if endpoint == BY_ZONE:
+        return parse_quota_maps(data, month)
     raise ValueError(endpoint)
 
 
@@ -157,6 +184,47 @@ def parse_permitinyo(data, month):
     return out
 
 
+def tightest(days):
+    limits = [d for d in days if d.get("total")]
+    return min(limits, key=lambda d: (d.get("remaining") or 0) / d["total"]) if limits else days[0]
+
+
+def quota_day_status(day):
+    total, remaining = day.get("total"), day.get("remaining")
+    if day.get("is_hidden"):
+        return "not_released"
+    if day.get("show_walkup"):
+        return "walk_up"
+    if day.get("show_lottery") and total and remaining == total:
+        return "lottery"
+    return permit_status(total, remaining)
+
+
+def parse_quota_maps(zones, month):
+    out = []
+    for zone, found in (zones or {}).items():
+        by_night = {}
+        for days in (found.get("quota_type_maps") or {}).values():
+            for stamp, day in (days or {}).items():
+                if stamp.startswith(month):
+                    by_night.setdefault(stamp[:10], []).append(day)
+        for night, days in sorted(by_night.items()):
+            day = tightest(days)
+            status, total, remaining = quota(quota_day_status(day), day.get("total"), day.get("remaining"))
+            out.append(
+                {
+                    "unit": str(zone),
+                    "name": found.get("name"),
+                    "loop": found.get("district"),
+                    "night": night,
+                    "status": status,
+                    "quantity": remaining,
+                    "total": total,
+                }
+            )
+    return out
+
+
 def rows(zf, name):
     with zf.open(name) as f:
         yield from csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
@@ -192,8 +260,8 @@ def best_states(records, id_field, state_field="AddressStateCode", type_field=No
 
 def load_ridb(conn, zip_path=None, endpoints=None):
     zip_path = zip_path or DATA / "ridb" / "RIDBFullExport_V1_CSV.zip"
-    endpoints = endpoints if endpoints is not None else permit_endpoints()
     upsert_provider(conn, API, "Recreation.gov", "recgov", BASE, BASE)
+    endpoints = endpoints if endpoints is not None else permit_endpoints(conn)
     with zipfile.ZipFile(zip_path) as zf:
         facilities = [
             r
@@ -278,11 +346,52 @@ def load_ridb(conn, zip_path=None, endpoints=None):
     return {"facilities": len(fac_ids), "places": len(place_ids), "units": len(units)}
 
 
-def permit_endpoints():
-    return {str(ext): endpoint for endpoint, ids in json.loads(PERMIT_ENDPOINTS.read_text()).items() for ext in ids}
+def permit_endpoints(conn, fetcher=fetch):
+    systems = json.loads(fetcher(conn, API, PERMIT_MAPPING))["payload"]
+    return {str(ext): endpoint for key, endpoint in PERMIT_SYSTEMS.items() for ext in systems[key]}
+
+
+def still_listed(conn, facility, fetcher):
+    if facility["kind"] != "permit":
+        return False
+    try:
+        fetcher(conn, API, PERMIT_CONTENT.format(id=facility["ext_id"]), None)
+    except IOError as e:
+        return "HTTP 404" not in str(e)
+    return True
+
+
+def read_zones(conn, facility, month, fetcher):
+    seconds = WATCHED_ZONE_REUSE_SECONDS if is_watched(conn, facility["id"]) else ZONE_REUSE_SECONDS
+    asked = 0
+
+    def read(url):
+        nonlocal asked
+        text, fresh = reuse(conn, API, url, None, fetcher, seconds)
+        asked += fresh
+        return json.loads(text)["payload"] or {}
+
+    ext = facility["ext_id"]
+    zones = read(PERMIT_CONTENT.format(id=ext)).get("divisions") or {}
+    found = {}
+    for zone, about in zones.items():
+        if about.get("is_hidden") or not about.get("is_active"):
+            continue
+        page = read(PERMIT_ZONE_MONTH.format(id=ext, zone=zone, mon=int(month[5:7]), year=month[:4]))
+        found[zone] = {
+            "name": about.get("name"),
+            "district": about.get("district"),
+            "quota_type_maps": page.get("quota_type_maps"),
+        }
+    return json.dumps(found, sort_keys=True), asked
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
+    if facility["endpoint"] == NO_CALENDAR:
+        return [], "{}", "{}", 0
+    if facility["endpoint"] == BY_ZONE:
+        text, asked = read_zones(conn, facility, month, fetcher)
+        return parse(BY_ZONE, text, month), text, text, asked
     url, body = request_for(facility["endpoint"], facility["ext_id"], month)
     text = fetcher(conn, provider["id"], url, body)
     return parse(facility["endpoint"], text, month), text, text, 1

@@ -9,6 +9,7 @@ from pathlib import Path
 from great_outdoors.camping import checks, popularity
 from great_outdoors.camping.collectors.federal import recgov
 from great_outdoors.core.db import connect, save_night_counts, upsert_facility
+from great_outdoors.core.net import OutOfTime
 from tests.helpers import AT, camp_payload, setup_db
 
 
@@ -70,12 +71,81 @@ class RecgovParseTests(unittest.TestCase):
         got = {n["night"]: n["status"] for n in recgov.parse("permitinyo", text, "2027-05")}
         self.assertEqual(got, {"2027-05-01": "walk_up", "2027-05-02": "not_released"})
 
+    def quota_nights(self, endpoint, payload):
+        found = recgov.parse(endpoint, json.dumps({"payload": payload}), "2027-05")
+        return {n["night"][-2:]: (n["status"], n["quantity"]) for n in found}
+
+    def test_the_tightest_of_several_quotas_decides_the_day(self):
+        groups = {"2027-05-01T00:00:00Z": {"total": 12, "remaining": 0}}
+        people = {"2027-05-01T00:00:00Z": {"total": 48, "remaining": 20}, "2027-06-01T00:00:00Z": {"total": 48}}
+        zone = {"quota_type_maps": {"Groups": groups, "People": people, "Sites": None}}
+        self.assertEqual(self.quota_nights("permitdayuse", {"7": zone}), {"01": ("reserved", 0)})
+        self.assertEqual(self.quota_nights("permitwbe", {"availability": {"7": zone}}), {"01": ("reserved", 0)})
+        self.assertEqual(self.quota_nights("permitwbe", {"availability": {"7": {"quota_type_maps": None}}}), {})
+
+    def test_quota_day_flags(self):
+        days = {
+            "2027-05-01": {"total": 12, "remaining": 12, "show_lottery": True},
+            "2027-05-02": {"total": 12, "remaining": 3, "show_lottery": True},
+            "2027-05-03": {"total": 0, "remaining": 0, "show_walkup": True},
+            "2027-05-04": {"total": 12, "remaining": 12, "is_hidden": True},
+            "2027-05-05": {"total": 0, "remaining": 0},
+        }
+        got = self.quota_nights("permitdayuse", {"7": {"quota_type_maps": {"Groups": days}}})
+        self.assertEqual(
+            [got[d][0] for d in sorted(got)], ["lottery", "available", "walk_up", "not_released", "closed"]
+        )
+
+    def test_the_site_says_which_system_each_permit_uses(self):
+        lists = {key: [] for key in recgov.PERMIT_SYSTEMS} | {
+            "water_permit_ids": ["621744"],
+            "hunting_permit_ids": ["5121212"],
+        }
+        got = recgov.permit_endpoints(None, lambda *a: json.dumps({"payload": lists}))
+        self.assertEqual(got, {"621744": "permitwbe", "5121212": "permithunting"})
+
     def test_request_urls_encode_colons(self):
         url, body = recgov.request_for("camp", "232445", "2027-01")
         self.assertIn("start_date=2027-01-01T00%3A00%3A00.000Z", url)
         self.assertIsNone(body)
         url, _ = recgov.request_for("permitinyo", "445860", "2027-02")
         self.assertIn("end_date=2027-02-28", url)
+
+
+class PermitZoneTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = setup_db()
+        self.asked = []
+
+    def read(self, endpoint, fetcher):
+        fid = upsert_facility(self.conn, "recgov", "4675337", "permit", endpoint, "Grand Canyon")
+        facility = self.conn.execute("SELECT * FROM facilities WHERE id=?", (fid,)).fetchone()
+        return recgov.read_month(self.conn, {"id": "recgov"}, facility, "2027-01", None, fetcher)
+
+    def site(self, conn, source, url, body):
+        if len(self.asked) == self.stop_after:
+            raise OutOfTime(source)
+        self.asked.append(url)
+        if url.endswith("/permitcontent/4675337"):
+            zones = {str(z): {"name": f"Zone {z}", "is_active": z != 3, "is_hidden": z == 4} for z in range(1, 5)}
+            return json.dumps({"payload": {"divisions": zones}})
+        day = {"2027-01-02": {"total": 4, "remaining": 1}}
+        return json.dumps({"payload": {"quota_type_maps": {"Groups": day}}})
+
+    def test_a_permit_read_zone_by_zone_picks_up_where_it_ran_out_of_time(self):
+        self.stop_after = 2
+        with self.assertRaises(OutOfTime):
+            self.read("permititinerary", self.site)
+        self.stop_after = None
+        nights, _, _, requests = self.read("permititinerary", self.site)
+        self.assertEqual(
+            [(n["unit"], n["name"], n["quantity"]) for n in nights], [("1", "Zone 1", 1), ("2", "Zone 2", 1)]
+        )
+        self.assertEqual((requests, len(self.asked)), (1, 3))
+
+    def test_a_hunting_permit_has_no_calendar_to_ask_for(self):
+        self.stop_after = 0
+        self.assertEqual(self.read("permithunting", self.site)[0], [])
 
 
 class PermitCountTests(unittest.TestCase):

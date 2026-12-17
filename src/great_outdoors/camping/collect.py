@@ -116,7 +116,7 @@ def run_lanes(conn, lanes, today, fetcher, deadline):
             except Exception as e:
                 error = f"{type(e).__name__}: {e}"
                 lane["counts"]["errors"] += 1
-                give_up_on(conn, facility, task, pid, error)
+                give_up_on(conn, facility, task, pid, error, fetcher)
                 report_failure(pid, facility, task["month"], error)
             if error:
                 lane["note"] = error[:300]
@@ -137,11 +137,11 @@ def run_lanes(conn, lanes, today, fetcher, deadline):
                 conn.rollback()
 
 
-def give_up_on(conn, facility, task, pid, error):
+def give_up_on(conn, facility, task, pid, error, fetcher):
     try:
         conn.rollback()
         if facility:
-            record_error(conn, facility, error, now())
+            record_error(conn, facility, error, now(), fetcher)
         mark_fetched(conn, task["facility_id"], task["month"], "retry", now(), task["last_hash"], pid)
         conn.commit()
     except DatabaseError:
@@ -200,7 +200,7 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
     except (IOError, ValueError) as e:
         error = f"{type(e).__name__}: {e}"
         counts["not_found" if any(c in error for c in GONE_CODES) else "errors"] += 1
-        record_error(conn, facility, error, at)
+        record_error(conn, facility, error, at, fetcher)
         mark_fetched(conn, facility["id"], month, "retry", at, task["last_hash"], facility["provider_id"])
         conn.commit()
         report_failure(facility["provider_id"], facility, month, error, getattr(e, "page", None))
@@ -294,12 +294,21 @@ def load(conn, provider, facility, month, today, fetcher, counts):
     return nights, raw, key
 
 
-def record_error(conn, facility, error, at):
+def still_listed(conn, facility, fetcher):
+    ask = getattr(for_provider(facility["provider_id"]), "still_listed", None)
+    try:
+        return bool(ask and ask(conn, facility, fetcher))
+    except (Blocked, OutOfTime):
+        return True
+
+
+def record_error(conn, facility, error, at, fetcher):
     code = next((c for c in GONE_CODES if c in error), None)
     previous = facility["last_error"] or ""
     since = facility["failing_since"] or at
     ours = NO_ANSWER.search(error) or UNREADABLE in error
     retire = (code and code in previous) or (not ours and failing_alone(conn, facility, since, at))
+    retire = retire and not still_listed(conn, facility, fetcher)
     conn.execute(
         "UPDATE facilities SET active=?, last_error=?, failing_since=? WHERE id=?",
         (0 if retire else 1, error[:300], since, facility["id"]),

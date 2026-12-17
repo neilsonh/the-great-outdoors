@@ -164,6 +164,22 @@ class CollectStepTests(unittest.TestCase):
         self.run_step(gone)
         self.assertEqual(self.conn.execute("SELECT active FROM facilities").fetchone()[0], 0)
 
+    def test_a_permit_is_retired_only_when_its_own_page_is_gone(self):
+        self.conn.execute("UPDATE facilities SET kind='permit', endpoint='permit'")
+        page_is_up = True
+
+        def site(conn, source, url, body):
+            if page_is_up and "permitcontent" in url:
+                return "{}"
+            raise IOError("recgov: HTTP 404 on x")
+
+        for _ in range(3):
+            self.run_step(site)
+        self.assertEqual(self.conn.execute("SELECT active FROM facilities").fetchone()[0], 1)
+        page_is_up = False
+        self.run_step(site)
+        self.assertEqual(self.conn.execute("SELECT active FROM facilities").fetchone()[0], 0)
+
     def server_error(self, *a):
         raise IOError("recgov: HTTP 500 on x")
 

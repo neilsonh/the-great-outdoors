@@ -4,7 +4,7 @@ from great_outdoors.core import geo
 from great_outdoors.core.names import in_us, nearest_state, state_code
 
 STATE_IN_NAME = re.compile(r"\(([A-Z]{2})\)\s*$")
-TEST_NAME = re.compile(r"\btest (facility|campground|site|permit|ticket|timed entry)\b", re.I)
+TEST_NAME = re.compile(r"\btest (facility|campground|site|permit|ticket|timed entry)\b|^fake\b.*\bpermit\b", re.I)
 
 
 def fill_missing_states(conn, shapes=None):
