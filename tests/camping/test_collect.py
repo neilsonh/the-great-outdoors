@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import time
+import types
 import unittest
 import unittest.mock
 from collections import Counter
@@ -109,6 +110,42 @@ class CollectStepTests(unittest.TestCase):
 
         week = datetime.now(timezone.utc) + timedelta(hours=interval_hours("edge") * 1.15, minutes=1)
         self.assertLess(due, week.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def due(self, month):
+        return self.conn.execute(
+            "SELECT next_due FROM fetch_plan WHERE facility_id=? AND month=?", (self.fid, month)
+        ).fetchone()[0]
+
+    def whole_park_site(self, requests):
+        return types.SimpleNamespace(
+            read_month=lambda *a: ([], "[]", "[]", requests), ONE_READ_COVERS_EVERY_MONTH=True, REUSE_SECONDS=21600
+        )
+
+    def test_a_read_that_covers_every_month_brings_the_other_months_due_at_once(self):
+        later = "2027-06-01T00:00:00Z"
+        self.conn.execute("UPDATE fetch_plan SET next_due=? WHERE facility_id=?", (later, self.fid))
+        with unittest.mock.patch.object(collect, "for_provider", lambda pid: self.whole_park_site(requests=4)):
+            self.run_step(None)
+        self.assertLess(self.due("2026-12"), later)
+        self.assertLess(self.due("2027-02"), later)
+        self.assertGreater(self.due("2027-01"), self.due("2027-02"))
+
+    def test_a_month_answered_from_kept_replies_leaves_the_other_months_alone(self):
+        later = "2027-06-01T00:00:00Z"
+        self.conn.execute("UPDATE fetch_plan SET next_due=? WHERE facility_id=?", (later, self.fid))
+        with unittest.mock.patch.object(collect, "for_provider", lambda pid: self.whole_park_site(requests=0)):
+            self.run_step(None)
+        self.assertEqual((self.due("2026-12"), self.due("2027-02")), (later, later))
+
+    def test_months_read_moments_ago_are_not_brought_forward_again(self):
+        later = "2027-06-01T00:00:00Z"
+        just_now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.conn.execute(
+            "UPDATE fetch_plan SET next_due=?, last_fetched=? WHERE facility_id=?", (later, just_now, self.fid)
+        )
+        with unittest.mock.patch.object(collect, "for_provider", lambda pid: self.whole_park_site(requests=4)):
+            self.run_step(None)
+        self.assertEqual(self.due("2027-02"), later)
 
     def test_bad_requests_never_retire_a_facility_on_their_own(self):
         def bad(*a):

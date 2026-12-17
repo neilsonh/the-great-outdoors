@@ -120,3 +120,12 @@ def mark_fetched(conn, facility_id, month, kind, at, digest, provider_id):
         "UPDATE fetch_plan SET last_fetched=?, last_hash=?, next_due=? WHERE facility_id=? AND month=?",
         (at, digest, due, facility_id, month),
     )
+
+
+def read_other_months_now(conn, facility_id, month, at, fresh_seconds):
+    fresh = stamp(parse_stamp(at) - timedelta(seconds=fresh_seconds))
+    conn.execute(
+        "UPDATE fetch_plan SET next_due=? WHERE facility_id=? AND month != ? AND next_due > ?"
+        " AND (last_fetched IS NULL OR last_fetched < ?)",
+        (at, facility_id, month, at, fresh),
+    )

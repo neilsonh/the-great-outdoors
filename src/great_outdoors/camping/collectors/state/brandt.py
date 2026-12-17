@@ -18,6 +18,7 @@ DETAILS = "/FacilityDetails.aspx?facID={facility}"
 UNIT = "/FacilityDetails.aspx/GetUnitAvailability"
 SITES = "var sites = "
 REUSE_SECONDS = 6 * 3600
+ONE_READ_COVERS_EVERY_MONTH = True
 WHERE = (("data-facilityid", r"\d+"), ("data-latitude", r"-?[\d.]+"), ("data-longitude", r"-?[\d.]+"))
 ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 

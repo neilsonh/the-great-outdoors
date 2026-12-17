@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from great_outdoors.camping.collectors import for_provider
-from great_outdoors.camping.schedule import lookahead_months, mark_fetched, next_task
+from great_outdoors.camping.schedule import lookahead_months, mark_fetched, next_task, read_other_months_now
 from great_outdoors.core.db import (
     DatabaseError,
     apply_snapshot,
@@ -194,6 +194,7 @@ def close_lanes(conn, lanes):
 
 def step(conn, provider, facility, task, today, counts, unknown, fetcher):
     month, at = task["month"], now()
+    asked_before = counts["requests"]
     try:
         nights, raw, key = load(conn, provider, facility, month, today, fetcher, counts)
     except (IOError, ValueError) as e:
@@ -242,6 +243,8 @@ def step(conn, provider, facility, task, today, counts, unknown, fetcher):
     mark_fetched(conn, facility["id"], month, kind, at, h, facility["provider_id"])
     if kind == "day_use":
         conn.execute("DELETE FROM fetch_plan WHERE facility_id=? AND month != ?", (facility["id"], month))
+    elif getattr(site, "ONE_READ_COVERS_EVERY_MONTH", False) and counts["requests"] > asked_before:
+        read_other_months_now(conn, facility["id"], month, at, site.REUSE_SECONDS)
     conn.commit()
 
 
