@@ -131,11 +131,95 @@ class CampingRulesTests(unittest.TestCase):
         self.osm(4, "Camp Mather", 8000, '{"access": "private"}')
         self.osm(5, "Group Site 1", 9000)
         self.osm(6, "Pine Flat", 10000, '{"operator": "Thousand Trails Inc"}')
+        self.osm(7, "Shin Oak Picnic Area", 11000)
+        self.osm(8, "Sandhills Picnic Pavillion", 12000)
         self.build()
         self.assertEqual(
             [r[0] for r in self.conn.execute("SELECT name FROM things WHERE kind = 'campground'").fetchall()],
             ["Hardin Flat Campground"],
         )
+
+    def test_an_osm_only_campground_off_public_land_needs_a_sign_that_the_public_runs_it(self):
+        self.conn.execute("CREATE SCHEMA src_padus")
+        self.conn.execute("CREATE TABLE src_padus.fee_pieces (fid integer, geom geometry(Geometry, 4326))")
+        self.conn.execute(
+            "INSERT INTO src_padus.fee_pieces"
+            " SELECT 1, ST_Buffer(geom::geography, 100)::geometry FROM (SELECT ST_SetSRID(ST_MakePoint(%s, %s), 4326) AS geom) p",
+            (YOSEMITE[1], YOSEMITE[0]),
+        )
+        self.osm(1, "Meadow Camp", 10)
+        self.osm(2, "Wolf's Den Family Campground", 5000)
+        self.osm(3, "Page City Park Campground", 6000)
+        self.osm(4, "Sturgeon Campground", 7000, '{"website": "https://www.example.com/"}')
+        self.osm(5, "Barker Canyon", 8000, '{"website": "https://wdfw.wa.gov/barker"}')
+        self.osm(6, "Carbon Camp", 9000, '{"backcountry": "yes"}')
+        with unittest.mock.patch.object(refine, "place_the_unplaced", lambda conn: {}):
+            self.build()
+        self.assertEqual(
+            {r[0] for r in self.conn.execute("SELECT name FROM things WHERE kind = 'campground'").fetchall()},
+            {"Meadow Camp", "Page City Park Campground", "Barker Canyon", "Carbon Camp"},
+        )
+
+    def outline_the_park(self):
+        self.conn.execute(
+            "UPDATE things SET shape = ST_Multi(ST_Buffer(geom::geography, 20000)::geometry) WHERE kind = 'recreation_area'"
+        )
+
+    def test_a_campground_found_before_its_booking_page_joins_it_and_the_old_id_points_at_it(self):
+        self.osm(1, "Hatch Point Campground", 30, '{"operator": "BLM"}')
+        self.build()
+        old = self.conn.execute("SELECT id FROM things WHERE kind = 'campground'").fetchone()[0]
+        self.facility(1, "Hatch Point Campground")
+        self.build()
+        self.assertEqual(self.build()["twins_joined"], 1)
+        kept, system = self.conn.execute(
+            "SELECT id, booking_system FROM campgrounds WHERE status = 'active'"
+        ).fetchone()
+        self.assertEqual(system, "Recreation.gov")
+        self.assertEqual(
+            self.conn.execute("SELECT status, replaced_by FROM things WHERE id = %s", (old,)).fetchone(), ("gone", kept)
+        )
+        self.assertEqual(self.build()["twins_joined"], 0)
+
+    def test_a_booking_page_at_the_parks_point_joins_the_one_campground_of_that_name_in_the_park(self):
+        self.facility(1, "Wright's Beach (sites 1-27)", point=None)
+        self.facility(2, "Bodega Dunes", point=None)
+        self.osm(1, "Wright's Beach Campground", 9000)
+        self.osm(2, "Pomo Canyon Campground", 8000)
+        self.osm(3, "Bodega Dunes Campground", 7000)
+        self.osm(4, "Bodega Dunes Campground", 12000)
+        self.build()
+        self.outline_the_park()
+        self.assertEqual(self.build()["twins_joined"], 1)
+        self.assertEqual(self.source_of_location("Wright's Beach (sites 1-27)"), "osm")
+        self.assertEqual(self.source_of_location("Bodega Dunes"), "recgov (its park)")
+
+    def test_a_booking_page_with_its_own_point_does_not_join_a_far_namesake_in_the_park(self):
+        self.facility(1, "Cottonwood Campground", point=(37.80, -119.56))
+        self.osm(1, "Cottonwood Campground", -9000)
+        self.build()
+        self.outline_the_park()
+        self.assertEqual(self.build()["twins_joined"], 0)
+
+    def test_a_state_park_with_no_outline_takes_the_one_openstreetmap_has_under_its_name(self):
+        self.bookings.execute(
+            "INSERT INTO places (id, provider_id, ext_id, name, state, lat, lon)"
+            " VALUES (2, 'recgov', '7', 'Saint Croix State Park', 'MN', 46.0, -92.6),"
+            " (3, 'recgov', '8', 'Echo State Park', 'UT', 41.0, -111.4)"
+        )
+        for id, place in ((1, 2), (2, 3)):
+            self.facility(id, f"Loop {id}")
+            self.bookings.execute("UPDATE facilities SET place_id = ? WHERE id = ?", (place, id))
+        outline = (
+            "INSERT INTO src_osm.places SELECT 'R', %s, 'park', %s, '{}', p,"
+            " ST_Multi(ST_Buffer(p::geography, 800)::geometry) FROM (SELECT ST_SetSRID(ST_MakePoint(%s, %s), 4326) AS p) x"
+        )
+        self.conn.execute(outline, (1, "St. Croix State Park", -92.6, 46.0))
+        self.conn.execute(outline, (2, "Coalville City Park", -111.4, 41.0))
+        self.conn.execute(outline, (3, "Echo State Park", -111.4, 41.2))
+        self.build()
+        outlined = {r[0] for r in self.conn.execute("SELECT name FROM things WHERE shape IS NOT NULL").fetchall()}
+        self.assertEqual(outlined, {"Saint Croix State Park"})
 
     def test_a_neighbour_matched_by_hand_joins_the_campground_and_stays_joined(self):
         self.facility(1, "Upper Pines")
@@ -201,13 +285,14 @@ class CampingRulesTests(unittest.TestCase):
         self.facility(1, "Upper Pines")
         self.conn.execute(
             "CREATE SCHEMA src_padus;"
-            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float,"
-            " geom geometry(MultiPolygon, 4326));"
+            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float, mang_name text,"
+            " mang_type text, own_type text, des_tp text, geom geometry(MultiPolygon, 4326));"
             "CREATE TABLE src_padus.fee_pieces (fid int, geom geometry(Polygon, 4326));"
         )
         for fid, name in ((1, "Yosemite National Park"), (2, "Sierra National Forest")):
             self.conn.execute(
-                "INSERT INTO src_padus.fee VALUES (%s, %s, 'CA', 100, ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
+                "INSERT INTO src_padus.fee (fid, unit_nm, state_nm, gis_acres, geom)"
+                " VALUES (%s, %s, 'CA', 100, ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
                 (fid, name, YOSEMITE[1], YOSEMITE[0]),
             )
         self.conn.execute("INSERT INTO src_padus.fee_pieces SELECT fid, (ST_Dump(geom)).geom FROM src_padus.fee")
@@ -216,6 +301,62 @@ class CampingRulesTests(unittest.TestCase):
             self.conn.execute("SELECT GeometryType(shape), GeometryType(geom) FROM recreation_areas").fetchone(),
             ("MULTIPOLYGON", "POINT"),
         )
+
+    def test_parks_nobody_books_come_from_the_public_land_map(self):
+        self.facility(1, "Upper Pines")
+        self.conn.execute(
+            "CREATE SCHEMA src_padus;"
+            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float, mang_name text,"
+            " mang_type text, own_type text, des_tp text, geom geometry(MultiPolygon, 4326));"
+            "CREATE TABLE src_padus.fee_pieces (fid int, geom geometry(Polygon, 4326));"
+            "CREATE TABLE src_padus.designation (LIKE src_padus.fee);"
+        )
+        units = (
+            ("Yosemite National Park", "CA", 5000, "NPS", "FED", "NP", YOSEMITE[1]),
+            ("Yosemite National Preserve", "CA", 5000, "NPS", "FED", "NCA", YOSEMITE[1] + 0.3),
+            ("Denali National Park", "AK", 5000, "NPS", "FED", "NP", -150.0),
+            ("Denali National Preserve", "AK", 5000, "NPS", "FED", "NCA", -149.8),
+            ("Goblin Valley State Park", "UT", 5000, "SPR", "STAT", "SP", -110.7),
+            ("Tiny State Park", "UT", 5, "SPR", "STAT", "SP", -111.7),
+            ("Petersburg National Battlefield", "VA", 5000, "NPS", "FED", "NBP", -77.0),
+            ("Lions State Park", "UT", 5000, "CITY", "LOC", "SP", -112.7),
+        )
+        for fid, (name, state, acres, manager, level, kind, lon) in enumerate(units):
+            self.conn.execute(
+                "INSERT INTO src_padus.fee VALUES (%s, %s, %s, %s, %s, %s, %s, %s,"
+                " ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
+                (fid, name, state, acres, manager, level, level, kind, lon, YOSEMITE[0]),
+            )
+        monuments = (
+            ("Sand To Snow National Monument", 5000, "BLM", -116.0),
+            ("Sand To Snow National Monument", 4000, "USFS", -115.7),
+            ("Santa Rosa-San Jacinto Mountains National Monument", 5000, "BLM", -114.0),
+            ("Santa Rosa And San Jacinto National Monument", 6000, "USFS", -113.9),
+            ("Rose Atoll Marine National Monument", 5000, "FWS", -168.0),
+            ("Cranberry Glades National Natural Landmark", 5000, "USFS", -80.0),
+        )
+        for fid, (name, acres, manager, lon) in enumerate(monuments):
+            self.conn.execute(
+                "INSERT INTO src_padus.designation (fid, unit_nm, gis_acres, mang_name, des_tp, geom)"
+                " VALUES (%s, %s, %s, %s, 'NM', ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
+                (fid, name, acres, manager, lon, YOSEMITE[0]),
+            )
+        for _ in range(2):
+            self.build()
+            rows = self.conn.execute(
+                "SELECT id, name, facts->>'park_type', ST_Area(shape)::numeric(4, 2)::float FROM things"
+                " WHERE kind = 'recreation_area' AND status = 'active' ORDER BY id"
+            ).fetchall()
+            self.assertEqual(
+                rows,
+                [
+                    ("RA-0000001", "Yosemite National Park", "national", 0.08),
+                    ("RA-0000002", "Denali National Park & Preserve", "national", 0.08),
+                    ("RA-0000003", "Sand To Snow National Monument", "national", 0.08),
+                    ("RA-0000004", "Santa Rosa And San Jacinto National Monument", "national", 0.06),
+                    ("RA-0000005", "Goblin Valley State Park", "state", 0.04),
+                ],
+            )
 
     def test_a_permit_has_one_point_and_its_zones_under_it(self):
         self.facility(1, "Half Dome Cables", kind="permit")

@@ -99,6 +99,14 @@ A_BUSINESS_OR_CAMP = (
     r"\m(koa|rv|r\.v\.|mobile|jellystone|resort|motel|trailer|scouts?|bsa|4-h|church|bible|christian|ministr\w*"
     r"|ymca|kampground|estates|village|marina|lodge|ranch|farm|glamping|inn|private|club|llc|inc)\M"
 )
+RUN_BY_THE_PUBLIC = (
+    r"\m(county|city|town|township|twp|municipal|borough|state|national|forest|parks?|wayside|recreation|dnr|blm|usfs"
+    r"|usace|corps|reservoir|wildlife|wma|preserve|refuge|conservation|ohv|public|access|fairgrounds?|district|shelter"
+    r"|lean-to|tribe|nation)\M"
+)
+PUBLIC_SITE = r"\.gov|\.us(/|$)"
+A_PICNIC_SPOT = r"\m(picnic\w*|pavill?ions?|storage)\M"
+STILL_A_CAMP = r"\mcamp"
 ONLY_A_LABEL = (
     r"^((camp|group|tent|buddy|staff|host)?\s*(site|area|pitch|camp|campsite|camping)?\s*#?\s*[a-z]?[0-9]*[a-z]?)$"
 )
@@ -106,7 +114,10 @@ WORTH_KEEPING = """o.name IS NOT NULL
     AND COALESCE(o.tags->>'access', '') <> ALL(%(closed)s)
     AND COALESCE(o.tags->>'operator:type', o.tags->>'ownership', '') NOT LIKE 'private%%'
     AND o.name !~* %(business)s AND COALESCE(o.tags->>'operator', '') !~* %(business)s
-    AND o.name !~* %(label)s"""
+    AND o.name !~* %(label)s AND (o.name !~* %(picnic)s OR o.name ~* %(camp)s)"""
+OPEN_TO_THE_PUBLIC = """(o.name ~* %(public)s OR o.tags->>'operator' ~* %(public)s OR o.tags->>'website' ~* %(public_site)s
+    OR o.tags->>'fee' = 'no' OR o.tags->>'backcountry' = 'yes'
+    OR EXISTS (SELECT 1 FROM src_padus.fee_pieces p WHERE ST_Intersects(p.geom, o.geom)))"""
 OSM_CANDIDATES = f"""
 INSERT INTO candidates (source, source_id, name, geom)
 SELECT '{OSM}', {OSM_ID}, o.name, o.geom FROM src_osm.places o WHERE o.kind = 'camp_site'
@@ -122,6 +133,55 @@ FROM candidates c
 JOIN src_osm.places o ON o.kind = 'camp_site' AND {OSM_ID} = c.source_id
 LEFT JOIN thing_sources x ON x.source = c.source AND x.source_id = c.source_id
 WHERE (x.thing_id IS NULL OR x.matched_by = %(own)s) AND {WORTH_KEEPING}
+"""
+TWINS = f"""
+DROP TABLE IF EXISTS bookable, unbooked, twins;
+CREATE TEMP TABLE bookable AS
+SELECT t.id, t.name, t.geom, t.center, p.id AS park_id, p.shape AS park,
+       p.id IS NOT NULL AND ST_DWithin(t.geom, p.geom, 0.00001) AS at_park_point
+FROM things t
+LEFT JOIN things p ON p.id = t.parent_id AND p.kind = '{AREA}' AND p.status = 'active' AND p.shape IS NOT NULL
+     AND COALESCE(p.facts->>'park_type', '') <> 'forest'
+WHERE t.kind = '{CAMPGROUND}' AND t.status = 'active' AND t.name IS NOT NULL AND t.geom IS NOT NULL
+  AND EXISTS (SELECT 1 FROM thing_sources x WHERE x.thing_id = t.id AND x.source = 'booking');
+CREATE INDEX ON bookable USING gist (center);
+CREATE TEMP TABLE unbooked AS
+SELECT t.id, t.name, t.geom, t.center, x.source, x.source_id
+FROM things t
+JOIN thing_sources x ON x.thing_id = t.id AND x.source = '{OSM}' AND x.matched_by = '{things.OWN_RECORD}'
+WHERE t.kind = '{CAMPGROUND}' AND t.status = 'active' AND t.name IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM hand h WHERE h.source = x.source AND h.source_id = x.source_id);
+CREATE INDEX ON unbooked USING gist (geom);
+ANALYZE bookable;
+ANALYZE unbooked;
+CREATE TEMP TABLE twins AS
+SELECT DISTINCT ON (u.id) u.id AS old_id, u.source, u.source_id, b.id AS new_id,
+       '{things.NAME_AND_DISTANCE}' AS matched_by, name_likeness(u.name, b.name, '{FILLER}') AS likeness
+FROM unbooked u
+JOIN bookable b ON ST_DWithin(u.center, b.center, {CAMPGROUND_MATCH[1]["sure_m"]})
+WHERE name_likeness(u.name, b.name, '{FILLER}') >= CASE
+    WHEN ST_Distance(u.center, b.center) <= {CAMPGROUND_MATCH[0]["sure_m"]}
+        THEN {CAMPGROUND_MATCH[0]["sure_likeness"]} ELSE {CAMPGROUND_MATCH[1]["sure_likeness"]} END
+ORDER BY u.id, name_likeness(u.name, b.name, '{FILLER}') DESC, name_likeness(u.name, b.name) DESC,
+         ST_Distance(u.center, b.center), b.id;
+INSERT INTO twins
+SELECT old_id, source, source_id, new_id, '{things.NAME_AND_PARK}', likeness
+FROM (
+    SELECT u.id AS old_id, u.source, u.source_id, b.id AS new_id,
+           name_likeness(u.name, b.name, '{FILLER}') AS likeness,
+           count(*) OVER (PARTITION BY u.id) AS bookings, count(*) OVER (PARTITION BY b.id) AS places
+    FROM bookable b
+    JOIN unbooked u ON b.park && u.geom AND ST_Intersects(b.park, u.geom)
+    WHERE b.at_park_point AND name_likeness(u.name, b.name, '{FILLER}') >= 0.999
+) pairs
+WHERE bookings = 1 AND places = 1
+  AND NOT EXISTS (SELECT 1 FROM twins w WHERE w.old_id = pairs.old_id OR w.new_id = pairs.new_id);
+UPDATE things t SET replaced_by = w.new_id FROM twins w WHERE t.id = w.old_id OR t.replaced_by = w.old_id;
+DELETE FROM possible_matches m USING twins w WHERE m.source = w.source AND m.source_id = w.source_id;
+"""
+JOIN_TWINS = """
+UPDATE thing_sources x SET thing_id = w.new_id, matched_by = w.matched_by, confidence = w.likeness, matched_at = now()
+FROM twins w WHERE x.source = w.source AND x.source_id = w.source_id
 """
 OSM_GIVES_LOCATION = f"""
 WITH best AS (
@@ -198,6 +258,79 @@ WITH named AS (
 )
 UPDATE things t SET shape = o.shape FROM outlined o WHERE t.id = o.id
 """
+PADUS = "padus"
+PARK_NAME_FILLER = OUTLINE_FILLER + "|monuments?|preserves?|and|&"
+NATIONAL_PARK = "National (Park|Preserve|Monument|Recreation Area|Seashore|Lakeshore)$"
+MONUMENT = "^(?!.*(Marine|World War|Wwii)).* National (Volcanic )?Monument$"
+SMALLEST_PARK_ACRES = 100
+LAND_PARKS = f"""
+DROP TABLE IF EXISTS land_parks;
+CREATE TEMP TABLE land_parks AS
+WITH park_service AS (
+    SELECT 'national' AS type, NULL AS state, f.*,
+           regexp_replace(unit_nm, ' National (Park|Preserve|Monument)$', '') AS base
+    FROM src_padus.fee f WHERE mang_name = 'NPS' AND unit_nm ~ '{NATIONAL_PARK}'
+), monuments AS (
+    SELECT unit_nm, gis_acres, geom,
+           btrim(regexp_replace(lower(regexp_replace(unit_nm, ' National (Volcanic )?Monument$', '')),
+                                '[^[:alnum:]]+|\\m(and|mountains)\\M', ' ', 'g')) AS key
+    FROM src_padus.designation WHERE des_tp = 'NM' AND unit_nm ~ '{MONUMENT}'
+), units AS (
+    SELECT type, state, unit_nm, gis_acres, geom, base FROM park_service
+    UNION ALL
+    SELECT 'national', NULL, COALESCE(p.unit_nm, m.unit_nm), m.gis_acres, m.geom, COALESCE(p.base, m.base)
+    FROM (SELECT *, first_value(regexp_replace(unit_nm, ' National (Volcanic )?Monument$', ''))
+                        OVER (PARTITION BY regexp_replace(key, ' +', ' ', 'g') ORDER BY gis_acres DESC, unit_nm) AS base
+          FROM monuments) m
+    LEFT JOIN LATERAL (
+        SELECT unit_nm, base FROM park_service n
+        WHERE lower(n.base) = lower(m.base) AND n.unit_nm ~ 'Monument$' LIMIT 1) p ON true
+    UNION ALL
+    SELECT 'state', state_nm, unit_nm, gis_acres, geom, unit_nm FROM src_padus.fee
+    WHERE des_tp = 'SP' AND 'STAT' IN (mang_type, CASE WHEN mang_type = 'UNK' THEN own_type END)
+      AND unit_nm ~* 'state park$'
+)
+SELECT type || '|' || COALESCE(state || '|', '') || base AS source_id, type, state,
+       CASE WHEN count(DISTINCT unit_nm) = 1 OR NOT bool_or(unit_nm ~ 'Preserve$')
+                THEN (array_agg(unit_nm ORDER BY gis_acres DESC, unit_nm))[1]
+            ELSE base || CASE WHEN bool_or(unit_nm ~ 'Park$') THEN ' National Park & Preserve'
+                              ELSE ' National Monument & Preserve' END END AS name,
+       ST_Multi(ST_Union(geom)) AS shape
+FROM units GROUP BY type, state, base HAVING type = 'national' OR sum(gis_acres) >= {SMALLEST_PARK_ACRES};
+CREATE INDEX ON land_parks USING gist (shape);
+ANALYZE land_parks;
+DROP TABLE IF EXISTS known_parks;
+CREATE TEMP TABLE known_parks AS
+SELECT DISTINCT ON (t.id) t.id, l.source_id, l.type, l.shape
+FROM things t
+JOIN land_parks l ON ST_DWithin(l.shape, t.geom, {OUTLINE_REACH_DEGREES})
+     AND (l.type = 'national') = (t.name ~* 'national')
+     AND t.name !~* 'national (forest|grassland|wildlife|conservation|scenic)'
+WHERE t.kind = '{AREA}' AND t.status = 'active'
+  AND EXISTS (SELECT 1 FROM thing_sources x WHERE x.thing_id = t.id AND x.source = 'booking_area')
+  AND name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') >= {OUTLINE_LIKENESS}
+ORDER BY t.id, name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') DESC, l.shape <-> t.geom;
+"""
+WHOLE_NATIONAL_PARKS = """
+UPDATE things t SET shape = k.shape FROM known_parks k WHERE t.id = k.id AND (k.type = 'national' OR t.shape IS NULL)
+"""
+PARKS_NOT_BOOKED = f"""
+INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
+SELECT '{PADUS}', l.source_id, l.name, ST_PointOnSurface(l.shape), l.shape,
+       jsonb_strip_nulls(jsonb_build_object('state', l.state)),
+       jsonb_strip_nulls(jsonb_build_object(
+           'name', '{PADUS}', 'location', '{PADUS}', 'state', CASE WHEN l.state IS NOT NULL THEN '{PADUS}' END))
+FROM land_parks l WHERE NOT EXISTS (SELECT 1 FROM known_parks k WHERE k.source_id = l.source_id)
+"""
+PARK_TYPES = f"""
+UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
+    WHEN name ~* 'national (forest|grassland)' THEN 'forest'
+    WHEN name ~* 'national (parks?|preserve|(volcanic )?monument|recreation area|seashore|lakeshore|and state parks)\\M'
+        THEN 'national'
+    WHEN name ~* '\\mstate\\M' OR facts->>'booking_system' !~* 'recreation.gov|county|metro|regional' THEN 'state'
+    ELSE 'other' END)
+WHERE kind = '{AREA}' AND status = 'active'
+"""
 PARENT_GIVES_LOCATION = """
 WITH moved AS (
     UPDATE things c SET geom = p.geom FROM things p
@@ -207,6 +340,21 @@ WITH moved AS (
 INSERT INTO thing_fields (thing_id, field, source) SELECT id, 'location', 'its parent' FROM moved
 ON CONFLICT (thing_id, field) DO UPDATE SET source = excluded.source, updated_at = now()
 """
+OSM_OUTLINES = f"""
+WITH best AS (
+    SELECT DISTINCT ON (t.id) t.id, o.area
+    FROM things t
+    JOIN src_osm.places o ON o.kind = 'park' AND o.area IS NOT NULL
+        AND o.geom && ST_Expand(t.geom, {OUTLINE_REACH_DEGREES})
+        AND name_likeness(o.name, t.name, %(filler)s) >= %(inside)s
+        AND ST_DWithin(o.area::geography, t.geom::geography,
+                       CASE WHEN name_likeness(o.name, t.name, %(filler)s) >= %(near)s THEN %(near_m)s ELSE 0 END)
+    WHERE t.kind = '{AREA}' AND t.status = 'active' AND t.shape IS NULL AND t.facts->>'park_type' = 'state'
+    ORDER BY t.id, name_likeness(o.name, t.name, %(filler)s) DESC, o.area <-> t.geom, o.osm_type, o.osm_id
+)
+UPDATE things t SET shape = best.area FROM best WHERE t.id = best.id
+"""
+OSM_OUTLINE_LIKENESS = {"inside": 0.7, "near": 0.9, "near_m": 3000}
 VIEWS = f"""
 CREATE OR REPLACE VIEW recreation_areas AS
 SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'booking_system' AS booking_system, t.geom,
@@ -239,24 +387,34 @@ JOIN thing_sources x ON x.source = 'booking' AND x.source_id = f.provider_id || 
 """
 
 
+def join_twins(conn):
+    conn.execute(TWINS)
+    return conn.execute(JOIN_TWINS).rowcount
+
+
 def osm_campgrounds(conn, build_id):
     things.empty_candidates(conn)
     conn.execute(OSM_CANDIDATES)
     close, maybe = things.match_nearby(conn, (CAMPGROUND,), **CAMPGROUND_MATCH[0])
     same_name, _ = things.match_nearby(conn, (CAMPGROUND,), **CAMPGROUND_MATCH[1])
     things.empty_stage(conn)
+    land_loaded = conn.execute("SELECT to_regclass('src_padus.fee_pieces')").fetchone()[0]
     conn.execute(
-        OSM_ONLY,
+        f"{OSM_ONLY} AND {OPEN_TO_THE_PUBLIC}" if land_loaded else OSM_ONLY,
         {
             "own": things.OWN_RECORD,
             "closed": list(NOT_OPEN_TO_ALL),
             "business": A_BUSINESS_OR_CAMP,
             "label": ONLY_A_LABEL,
+            "picnic": A_PICNIC_SPOT,
+            "camp": STILL_A_CAMP,
+            "public": RUN_BY_THE_PUBLIC,
+            "public_site": PUBLIC_SITE,
         },
     )
     added = things.apply(conn, CAMPGROUND, build_id)
     things.add_names(conn, OSM)
-    conn.execute(OSM_GIVES_LOCATION, ([things.NAME_AND_DISTANCE, things.BY_HAND],))
+    conn.execute(OSM_GIVES_LOCATION, ([things.NAME_AND_DISTANCE, things.NAME_AND_PARK, things.BY_HAND],))
     return {"osm_close": close, "osm_same_name": same_name, "osm_possible": maybe, "osm_campgrounds_added": added}
 
 
@@ -278,6 +436,16 @@ def place_the_unplaced(conn):
     }
 
 
+def parks_from_public_land(conn, build_id):
+    if not conn.execute("SELECT to_regclass('src_padus.designation')").fetchone()[0]:
+        return {}
+    conn.execute(LAND_PARKS)
+    conn.execute(WHOLE_NATIONAL_PARKS)
+    things.empty_stage(conn)
+    conn.execute(PARKS_NOT_BOOKED)
+    return {"parks_from_public_land": things.apply(conn, AREA, build_id)}
+
+
 def build(conn, log=print, schema=db.SCHEMA_NAME):
     def run(sql, params=None):
         return conn.execute(sql.replace(S, schema), params)
@@ -285,7 +453,7 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
     for kind in KINDS:
         things.register_kind(conn, *kind)
     build_id = things.start_build(conn, BUILD)
-    counts = {}
+    counts = {"twins_joined": join_twins(conn)}
     relabelled = 0
     things.empty_stage(conn)
     run(AREAS)
@@ -303,6 +471,11 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
         relabelled += things.change_kind(conn, unit, build_id)
         counts[f"{unit}s_added"] = things.apply(conn, unit, build_id)
     counts |= place_the_unplaced(conn)
+    counts |= parks_from_public_land(conn, build_id)
+    conn.execute(PARK_TYPES)
+    counts["parks_outlined_from_osm"] = conn.execute(
+        OSM_OUTLINES, {"filler": OUTLINE_FILLER} | OSM_OUTLINE_LIKENESS
+    ).rowcount
     counts["relabelled"] = relabelled
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     run(VIEWS)

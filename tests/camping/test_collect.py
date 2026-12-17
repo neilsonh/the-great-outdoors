@@ -453,11 +453,26 @@ class NightCountTests(unittest.TestCase):
 
 class ScopeTests(unittest.TestCase):
     def test_day_use_and_event_spaces_are_not_wanted(self):
-        for name in ("Day Use Area", "Pine Picnic Shelter", "Track chair", "Wedding Sites", "Lakeview Pavilion"):
+        for name in (
+            "Day Use Area",
+            "Pine Picnic Shelter",
+            "Track chair",
+            "Wedding Sites",
+            "Lakeview Pavilion",
+            "Shelter",
+            "Hocking Hills Ash Cave Shelter",
+            "Storage A",
+            "Float Camp Picnic Area",
+        ):
             self.assertFalse(scope.wanted(name), name)
 
     def test_campgrounds_with_a_day_use_area_are_kept(self):
-        for name in ("Sawmill Creek Campground and Day Use", "Pike Lake Cabins and Day Use Shelters", "Shelter Loop"):
+        for name in (
+            "Sawmill Creek Campground and Day Use",
+            "Pike Lake Cabins and Day Use Shelters",
+            "Shelter Loop",
+            "Lean-to Shelter",
+        ):
             self.assertTrue(scope.wanted(name), name)
 
     def test_switch_off_spares_overnight_places_permits_and_watches(self):
@@ -468,16 +483,18 @@ class ScopeTests(unittest.TestCase):
         watched = upsert_facility(conn, "recgov", "4", "campground", "camp", "Picnic Area")
         conn.execute("UPDATE facilities SET overnight=1 WHERE id=?", (known,))
         conn.execute("INSERT INTO watches (facility_id, created_at) VALUES (?, ?)", (watched, AT))
-        self.assertEqual(scope.switch_off_unwanted(conn), 1)
-        off = [r[0] for r in conn.execute("SELECT id FROM facilities WHERE tier='off'")]
-        self.assertEqual(off, [picnic])
+        shelters = upsert_facility(conn, "recgov", "5", "campground", "camp", "Picnic Shelters 1-7, Gazebo")
+        conn.execute("UPDATE facilities SET overnight=1 WHERE id=?", (shelters,))
+        self.assertEqual(scope.switch_off_unwanted(conn), 2)
+        off = [r[0] for r in conn.execute("SELECT id FROM facilities WHERE tier='off' ORDER BY id")]
+        self.assertEqual(off, [picnic, shelters])
         self.assertNotIn(permit, off)
 
 
 class DayUsePlanTests(unittest.TestCase):
     def test_a_day_use_place_is_planned_for_one_month(self):
         conn = setup_db()
-        fid = upsert_facility(conn, "recgov", "1", "campground", "camp", "Shelters")
+        fid = upsert_facility(conn, "recgov", "1", "campground", "camp", "Boat Docks")
         conn.execute("UPDATE facilities SET overnight=0 WHERE id=?", (fid,))
         ensure_plan(conn, TODAY, AT)
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM fetch_plan WHERE facility_id=?", (fid,)).fetchone()[0], 1)

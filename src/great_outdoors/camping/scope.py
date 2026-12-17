@@ -7,20 +7,28 @@ NOT_CAMPING = re.compile(
 )
 PERMIT_NAME = r"\m(permit|permits)\M"
 LISTED_AS = f"CASE WHEN f.kind = 'permit' OR f.name ~* '{PERMIT_NAME}' THEN 'permit' ELSE f.kind END"
+NEVER_CAMPING = re.compile(r"\b(picnic\w*|pavilions?|storage)\b", re.I)
+SHELTER = re.compile(r"\bshelters?\b(?! loop)", re.I)
 OVERNIGHT = re.compile(r"\b(overnight|camp\w*|cabins?|yurts?|lean-?tos?|cottages?|lodg\w*)\b", re.I)
 
 
+def never_camping(name):
+    return bool(NEVER_CAMPING.search(name or "")) and not OVERNIGHT.search(name or "")
+
+
 def wanted(name):
-    return not NOT_CAMPING.search(name or "") or bool(OVERNIGHT.search(name or ""))
+    name = name or ""
+    if NEVER_CAMPING.search(name):
+        return False
+    return not (NOT_CAMPING.search(name) or SHELTER.search(name)) or bool(OVERNIGHT.search(name))
 
 
 def unwanted(conn):
     rows = conn.execute(
-        "SELECT id, provider_id, name FROM facilities WHERE tier != 'off' AND kind = 'campground'"
-        " AND COALESCE(overnight, -1) != 1"
+        "SELECT id, provider_id, name, overnight FROM facilities WHERE tier != 'off' AND kind = 'campground'"
         " AND id NOT IN (SELECT facility_id FROM watches WHERE active = 1)"
     ).fetchall()
-    return [r for r in rows if not wanted(r["name"])]
+    return [r for r in rows if never_camping(r["name"]) or (r["overnight"] != 1 and not wanted(r["name"]))]
 
 
 def switch_off_unwanted(conn):
