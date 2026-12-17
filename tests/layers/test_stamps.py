@@ -2,11 +2,22 @@ import os
 import unittest
 
 from great_outdoors.core import pg, things
-from great_outdoors.layers import stamps
+from great_outdoors.layers import land, stamps
 from tests.core.test_pg import URL
 
 ALTA = (-111.638, 40.588)
 ZONE = "SRID=4326;MULTIPOLYGON(((-112 40, -112 41, -111 41, -111 40, -112 40)))"
+LAND = """
+CREATE SCHEMA src_osm;
+CREATE TABLE src_osm.places (kind text, tags jsonb, area geometry(MultiPolygon, 4326));
+CREATE SCHEMA src_padus;
+CREATE TABLE src_padus.fee (
+    fid int, unit_nm text, mang_name text, mang_type text, own_name text, des_tp text, pub_access text,
+    gis_acres float, geom geometry(MultiPolygon, 4326));
+CREATE TABLE src_padus.designation (
+    fid int, unit_nm text, mang_name text, des_tp text, pub_access text, gis_acres float,
+    geom geometry(MultiPolygon, 4326));
+"""
 
 
 @unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")
@@ -75,3 +86,28 @@ class StampsTests(unittest.TestCase):
 
     def test_a_fire_that_left_the_feed_no_longer_shows(self):
         self.assertEqual(self.burn(current=False), [])
+
+    def test_a_thing_gets_its_state_and_the_smallest_public_land_around_it(self):
+        self.conn.execute(LAND)
+        self.conn.execute("INSERT INTO src_osm.places VALUES ('state', '{\"ISO3166-2\": \"US-UT\"}', %s)", (ZONE,))
+        self.conn.execute(
+            "INSERT INTO src_padus.fee VALUES"
+            " (1, 'Wasatch National Forest', 'USFS', 'FED', 'USFS', 'NF', 'OA', 900000, %s),"
+            " (2, 'Albion Basin', 'USFS', 'FED', 'USFS', 'NF', 'OA', 500, %s)",
+            (ZONE, ZONE),
+        )
+        self.conn.execute(
+            "INSERT INTO src_padus.designation VALUES (1, 'Lone Peak Wilderness', 'USFS', 'WA', 'OA', 30000, %s)",
+            (ZONE,),
+        )
+        self.conn.execute("UPDATE things SET facts = '{\"state\": \"AK\"}' WHERE name = 'Far Away Hill'")
+        land.cut_into_pieces(self.conn, "src_padus", land.PADUS_CUT)
+        counts = stamps.build(self.conn, lambda line: None)
+        self.assertEqual((counts["state"], counts["public_land"], counts["protected_area"]), (2, 1, 1))
+        self.assertEqual(
+            self.conn.execute("SELECT state FROM thing_land WHERE thing_id = 'SK-0000002'").fetchone()[0], "AK"
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT * FROM thing_land WHERE state = 'UT'").fetchall(),
+            [("SK-0000001", "UT", "Albion Basin", "USFS", "OA", "Lone Peak Wilderness", "WA")],
+        )

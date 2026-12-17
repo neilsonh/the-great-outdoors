@@ -89,6 +89,15 @@ class SkiingRulesTests(unittest.TestCase):
         self.osm(1, "Snowbird Tubing Hill", 0)
         self.assertEqual(self.build()["ski_area"], 1)
 
+    def test_a_run_under_a_closed_area_is_closed_too(self):
+        self.area("a", "Old Hill", status="abandoned")
+        self.conn.execute(
+            "INSERT INTO src_openskimap.runs (id, name, difficulty, ski_area_id, state, geom)"
+            " VALUES ('r', 'Main Street', 'easy', 'a', 'UT', 'SRID=4326;LINESTRING(-111.64 40.59, -111.63 40.58)')"
+        )
+        self.build()
+        self.assertEqual(self.conn.execute("SELECT status FROM ski_runs").fetchone()[0], "closed")
+
     def test_abandoned_areas_are_closed_not_gone(self):
         self.area("a", "Old Hill", status="abandoned")
         self.build()

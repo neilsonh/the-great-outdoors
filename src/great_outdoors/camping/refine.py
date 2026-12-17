@@ -89,6 +89,19 @@ LEFT JOIN thing_sources x ON x.source = 'booking' AND x.source_id = f.provider_i
 LEFT JOIN things t ON t.id = x.thing_id
 WHERE f.kind = %s AND {BOOKABLE.format("f")}
 """
+NOT_OPEN_TO_ALL = ("private", "no", "members")
+A_BUSINESS_OR_CAMP = (
+    r"\m(koa|rv|r\.v\.|mobile|jellystone|resort|motel|trailer|scouts?|bsa|4-h|church|bible|christian|ministr\w*"
+    r"|ymca|kampground|estates|village|marina|lodge|ranch|farm|glamping|inn|private|club|llc|inc)\M"
+)
+ONLY_A_LABEL = (
+    r"^((camp|group|tent|buddy|staff|host)?\s*(site|area|pitch|camp|campsite|camping)?\s*#?\s*[a-z]?[0-9]*[a-z]?)$"
+)
+WORTH_KEEPING = """o.name IS NOT NULL
+    AND COALESCE(o.tags->>'access', '') <> ALL(%(closed)s)
+    AND COALESCE(o.tags->>'operator:type', o.tags->>'ownership', '') NOT LIKE 'private%%'
+    AND o.name !~* %(business)s AND COALESCE(o.tags->>'operator', '') !~* %(business)s
+    AND o.name !~* %(label)s"""
 OSM_CANDIDATES = f"""
 INSERT INTO candidates (source, source_id, name, geom)
 SELECT '{OSM}', {OSM_ID}, o.name, o.geom FROM src_osm.places o WHERE o.kind = 'camp_site'
@@ -103,7 +116,7 @@ SELECT c.source, c.source_id, c.name, c.geom,
 FROM candidates c
 JOIN src_osm.places o ON o.kind = 'camp_site' AND {OSM_ID} = c.source_id
 LEFT JOIN thing_sources x ON x.source = c.source AND x.source_id = c.source_id
-WHERE x.thing_id IS NULL OR x.matched_by = %s
+WHERE (x.thing_id IS NULL OR x.matched_by = %(own)s) AND {WORTH_KEEPING}
 """
 OSM_GIVES_LOCATION = f"""
 WITH best AS (
@@ -205,7 +218,15 @@ def osm_campgrounds(conn, build_id):
     close, maybe = things.match_nearby(conn, (CAMPGROUND,), **CAMPGROUND_MATCH[0])
     same_name, _ = things.match_nearby(conn, (CAMPGROUND,), **CAMPGROUND_MATCH[1])
     things.empty_stage(conn)
-    conn.execute(OSM_ONLY, (things.OWN_RECORD,))
+    conn.execute(
+        OSM_ONLY,
+        {
+            "own": things.OWN_RECORD,
+            "closed": list(NOT_OPEN_TO_ALL),
+            "business": A_BUSINESS_OR_CAMP,
+            "label": ONLY_A_LABEL,
+        },
+    )
     added = things.apply(conn, CAMPGROUND, build_id)
     things.add_names(conn, OSM)
     conn.execute(OSM_GIVES_LOCATION, ([things.NAME_AND_DISTANCE, things.BY_HAND],))
@@ -238,6 +259,7 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
         run(PLACES, (booking_kind,))
         counts[f"{place}s_added"] = things.apply(conn, place, build_id)
     counts |= osm_campgrounds(conn, build_id)
+    things.apply_hand_locations(conn, [kind for kind, _, _, _ in KINDS])
     for booking_kind, (_, unit) in PLACE_KINDS.items():
         things.empty_stage(conn)
         run(UNITS, (booking_kind,))

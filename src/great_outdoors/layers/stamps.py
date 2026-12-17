@@ -1,4 +1,27 @@
 SNOW_STATION, AVALANCHE_ZONE = "snow_station", "avalanche_zone"
+STATE, PUBLIC_LAND, PROTECTED_AREA = "state", "public_land", "protected_area"
+NEEDS = {
+    STATE: "src_osm.places",
+    PUBLIC_LAND: "src_padus.fee_pieces",
+    PROTECTED_AREA: "src_padus.designation_pieces",
+}
+STATE_PIECES = """
+DROP TABLE IF EXISTS state_pieces;
+CREATE TEMP TABLE state_pieces AS
+SELECT substr(tags->>'ISO3166-2', 4) AS state, ST_Subdivide(area, 200) AS area
+FROM src_osm.places WHERE kind = 'state' AND area IS NOT NULL;
+CREATE INDEX ON state_pieces USING gist (area);
+"""
+PADUS_STAMP = """
+        INSERT INTO thing_layers (thing_id, layer, value)
+        SELECT DISTINCT ON (t.id) t.id, '{layer}', jsonb_strip_nulls(jsonb_build_object(
+            'name', f.unit_nm, 'manager', f.mang_name, 'designation', f.des_tp, 'access', f.pub_access{more}))
+        FROM src_padus.{table}_pieces p
+        JOIN things t ON ST_Intersects(p.geom, t.geom)
+        JOIN src_padus.{table} f ON f.fid = p.fid
+        WHERE t.status <> 'gone'
+        ORDER BY t.id, f.gis_acres
+"""
 SNOW_STATION_REACH_M = 48000
 STAMPS = {
     SNOW_STATION: f"""
@@ -22,6 +45,18 @@ STAMPS = {
         WHERE t.status <> 'gone'
         ORDER BY t.id, z.id
     """,
+    STATE: f"""
+        INSERT INTO thing_layers (thing_id, layer, value)
+        SELECT DISTINCT ON (t.id) t.id, '{STATE}', jsonb_build_object('state', COALESCE(s.state, t.facts->>'state'))
+        FROM things t
+        LEFT JOIN state_pieces s ON ST_Intersects(s.area, t.geom)
+        WHERE t.status <> 'gone' AND COALESCE(s.state, t.facts->>'state') IS NOT NULL
+        ORDER BY t.id, s.state
+    """,
+    PUBLIC_LAND: PADUS_STAMP.format(
+        layer=PUBLIC_LAND, table="fee", more=", 'manager_type', f.mang_type, 'owner', f.own_name"
+    ),
+    PROTECTED_AREA: PADUS_STAMP.format(layer=PROTECTED_AREA, table="designation", more=""),
 }
 VIEWS = f"""
 CREATE OR REPLACE VIEW thing_snow AS
@@ -42,6 +77,15 @@ JOIN LATERAL (
     SELECT * FROM src_avalanche.forecasts f WHERE f.zone_id = l.value->>'zone_id' ORDER BY day DESC LIMIT 1
 ) f ON true
 WHERE l.layer = '{AVALANCHE_ZONE}';
+CREATE OR REPLACE VIEW thing_land AS
+SELECT t.id AS thing_id, s.value->>'state' AS state, l.value->>'name' AS public_land,
+       l.value->>'manager' AS manager, l.value->>'access' AS access, p.value->>'name' AS protected_area,
+       p.value->>'designation' AS designation
+FROM things t
+LEFT JOIN thing_layers s ON s.thing_id = t.id AND s.layer = '{STATE}'
+LEFT JOIN thing_layers l ON l.thing_id = t.id AND l.layer = '{PUBLIC_LAND}'
+LEFT JOIN thing_layers p ON p.thing_id = t.id AND p.layer = '{PROTECTED_AREA}'
+WHERE t.status <> 'gone';
 CREATE OR REPLACE VIEW thing_wildfire AS
 SELECT t.id AS thing_id, p.id AS perimeter_id, p.name AS fire, p.category, p.acres, p.discovered_at, p.updated_at
 FROM src_wildfire.perimeters p
@@ -54,6 +98,10 @@ def build(conn, log=print):
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('things'))")
     counts = {}
     for layer, stamp in STAMPS.items():
+        if layer in NEEDS and not conn.execute("SELECT to_regclass(%s)", (NEEDS[layer],)).fetchone()[0]:
+            continue
+        if layer == STATE:
+            conn.execute(STATE_PIECES)
         conn.execute("DELETE FROM thing_layers WHERE layer = %s", (layer,))
         counts[layer] = conn.execute(stamp).rowcount
     conn.execute(VIEWS)

@@ -74,6 +74,10 @@ MARK_CLOSED = """
 UPDATE things SET status = CASE WHEN facts->>'operating' = ANY(%s) THEN 'closed' ELSE 'active' END
 WHERE kind = ANY(%s) AND last_build_id = %s AND status IN ('active', 'closed')
 """
+CLOSED_WITH_ITS_AREA = """
+UPDATE things c SET status = 'closed' FROM things a
+WHERE c.parent_id = a.id AND a.status = 'closed' AND c.kind = ANY(%s) AND c.status = 'active'
+"""
 VIEWS = f"""
 CREATE OR REPLACE VIEW ski_areas AS
 SELECT t.id, t.name, t.status, t.facts->>'state' AS state, t.facts->>'operating' AS operating,
@@ -115,6 +119,7 @@ def build(conn, log=print):
     things.add_names(conn, OSM)
     counts["gone"] = things.retire(conn, (AREA, RUN, LIFT), build_id)
     conn.execute(MARK_CLOSED, (list(NO_LONGER_RUNNING), [AREA, RUN, LIFT], build_id))
+    conn.execute(CLOSED_WITH_ITS_AREA, ([RUN, LIFT],))
     conn.execute(VIEWS)
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(

@@ -88,7 +88,7 @@ def apply_hand_locations(conn, kinds, rows=None):
     for r in rows:
         moved = conn.execute(
             "UPDATE things SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326)"
-            " WHERE id = %s AND geom IS NULL AND kind = ANY(%s) RETURNING id",
+            " WHERE id = %s AND kind = ANY(%s) RETURNING id",
             (float(r["lon"]), float(r["lat"]), r["thing_id"], list(kinds)),
         ).fetchall()
         for (thing_id,) in moved:

@@ -18,6 +18,8 @@ PADUS = {
         ("proclamation", PADUS_GDB, "PADUS4_1Proclamation"),
     ],
 }
+PADUS_CUT = ("fee", "designation")
+PIECE_POINTS = 256
 
 
 def ogr2ogr(schema, table, path, layer):
@@ -81,5 +83,18 @@ def load_mvum(conn, log=print):
     return load_files(conn, "mvum", MVUM)
 
 
+def cut_into_pieces(conn, schema, tables):
+    for table in tables:
+        conn.execute(f"DROP TABLE IF EXISTS {schema}.{table}_pieces")
+        conn.execute(
+            f"CREATE TABLE {schema}.{table}_pieces AS"
+            f" SELECT fid, ST_Subdivide(geom, {PIECE_POINTS}) AS geom FROM {schema}.{table}"
+        )
+        conn.execute(f"CREATE INDEX ON {schema}.{table}_pieces USING gist (geom)")
+    conn.commit()
+
+
 def load_padus(conn, log=print):
-    return load_files(conn, "padus", PADUS)
+    rows = load_files(conn, "padus", PADUS)
+    cut_into_pieces(conn, "src_padus", PADUS_CUT)
+    return rows

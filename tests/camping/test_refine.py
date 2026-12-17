@@ -119,10 +119,23 @@ class CampingRulesTests(unittest.TestCase):
     def test_a_differently_named_neighbour_is_its_own_campground(self):
         self.facility(1, "Upper Pines")
         self.osm(1, "Lower Pines Campground", 200)
-        self.osm(2, None, 5000, '{"backcountry": "yes"}')
+        self.osm(2, "Tuolumne Backpackers Camp", 5000, '{"backcountry": "yes"}')
         counts = self.build()
         self.assertEqual((counts["osm_campgrounds_added"], counts["campground"]), (2, 3))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM possible_matches").fetchone()[0], 1)
+
+    def test_an_osm_only_campground_is_kept_only_when_named_and_open_to_all(self):
+        self.osm(1, "Hardin Flat Campground", 5000, '{"operator": "US Forest Service"}')
+        self.osm(2, None, 6000, '{"backcountry": "yes"}')
+        self.osm(3, "Yosemite Lakes RV Resort", 7000)
+        self.osm(4, "Camp Mather", 8000, '{"access": "private"}')
+        self.osm(5, "Group Site 1", 9000)
+        self.osm(6, "Pine Flat", 10000, '{"operator": "Thousand Trails Inc"}')
+        self.build()
+        self.assertEqual(
+            [r[0] for r in self.conn.execute("SELECT name FROM things WHERE kind = 'campground'").fetchall()],
+            ["Hardin Flat Campground"],
+        )
 
     def test_a_neighbour_matched_by_hand_joins_the_campground_and_stays_joined(self):
         self.facility(1, "Upper Pines")
@@ -166,6 +179,23 @@ class CampingRulesTests(unittest.TestCase):
             self.build()
         self.assertEqual(self.source_of_location("Lost Lake"), "by hand")
         self.assertEqual(self.source_of_location("001"), "its parent")
+
+    def test_a_campground_moved_by_hand_takes_its_unplaced_sites_with_it(self):
+        self.facility(1, "Cape Point")
+        self.unit(1, 1, "001")
+        self.unit(2, 1, "002", point=(35.2359, -75.5395))
+        self.build()
+        campground, name = self.conn.execute("SELECT id, name FROM campgrounds").fetchone()
+        spot = [{"thing_id": campground, "lon": "-75.5395", "lat": "35.2359", "osm_id": ""}]
+        with unittest.mock.patch.object(things, "rows_of", lambda path: spot if path == things.HAND_LOCATIONS else []):
+            self.build()
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT DISTINCT ST_X(geom), ST_Y(geom) FROM things WHERE kind <> 'recreation_area'"
+            ).fetchall(),
+            [(-75.5395, 35.2359)],
+        )
+        self.assertEqual(self.source_of_location(name), "by hand")
 
     def test_a_permit_has_one_point_and_its_zones_under_it(self):
         self.facility(1, "Half Dome Cables", kind="permit")
