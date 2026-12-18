@@ -57,7 +57,7 @@ export const SKI_SIZES: [number, string][] = [[0, "hill"], [150, "slope"], [500,
 export type Frame = "national" | "state" | "forest" | "other" | "ski" | "snow";
 export const FRAMES: Record<Frame, { color: string; size: number; radius: number }> = {
   national: { color: "#6d4a2f", size: 52, radius: 18 },
-  state: { color: "#2f7fa8", size: 32, radius: 32 },
+  state: { color: "#2f7fa8", size: 42, radius: 32 },
   forest: { color: "#2f6b4f", size: 32, radius: 32 },
   other: { color: "#6b7280", size: 28, radius: 32 },
   ski: { color: "#1d4f86", size: 40, radius: 32 },
