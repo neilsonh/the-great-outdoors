@@ -20,6 +20,7 @@ const FEEDS = { fires: "Fires: NIFC", avalanche: "Avalanche.org", snow: "Snow: N
 const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
 const CAMPSITE_SHARE = 0.5;
+const TILES_VERSION = process.env.NEXT_PUBLIC_TILES_VERSION ?? "dev";
 const ITALIC = ["Noto Sans Italic"];
 
 const DANGER_COLOR = ["match", ["get", "level"], ...DANGER.flatMap((color, level) => (color ? [level, color] : [])), UNRATED];
@@ -528,15 +529,15 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       relief: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium", attribution: "Terrain: Mapzen, USGS" },
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
-      [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}`], minzoom: 4, maxzoom: o.mode === "climbing" ? 18 : 15 },
-      areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}`], minzoom: 4, maxzoom: 14 },
+      [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: o.mode === "climbing" ? 18 : 15 },
+      areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 14 },
       ...(o.focus && { "focus-things": { type: "geojson", data: o.focus.things } }),
       ...(o.focus?.mask && o.focus.area && { "focus-mask": { type: "geojson", data: o.focus.mask }, "focus-area": { type: "geojson", data: o.focus.area } }),
       ...(o.layers.includes("land") && {
-        land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
+        land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
       }),
       ...(o.layers.includes("roads") && {
-        roads: { type: "vector", tiles: [`${o.origin}/tiles/roads/{z}/{x}/{y}`], minzoom: 9, maxzoom: 14, attribution: "Forest roads: USFS" },
+        roads: { type: "vector", tiles: [`${o.origin}/tiles/roads/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 9, maxzoom: 14, attribution: "Forest roads: USFS" },
       }),
       ...Object.fromEntries(
         Object.entries(FEEDS)

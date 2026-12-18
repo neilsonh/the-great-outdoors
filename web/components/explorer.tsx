@@ -154,7 +154,7 @@ export function Explorer() {
       const found = under(THINGS)[0] ?? (layered ? undefined : park);
       const id = typeof found?.properties?.id === "string" ? found.properties.id : null;
       setMenu(false);
-      if (found?.properties?.kind === "climbing_state") {
+      if (found?.properties?.kind === "climbing_state" || Number(found?.properties?.parks) > 1) {
         instance.easeTo({ center: event.lngLat, zoom: instance.getZoom() + 2, duration: 600 });
         return;
       }

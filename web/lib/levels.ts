@@ -4,6 +4,7 @@ export const LEVEL = {
   skiResort: 6,
   forestName: 7,
   statePark: 4,
+  stateParksApart: 9,
   hotSpring: 6,
   campground: 7,
   bikePark: 9,
