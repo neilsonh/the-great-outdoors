@@ -358,6 +358,26 @@ class CampingRulesTests(unittest.TestCase):
                 ],
             )
 
+    def test_a_park_whose_listings_all_go_stays_on_the_map_from_the_public_land_map(self):
+        self.facility(1, "Grandview Shelter")
+        self.conn.execute(
+            "CREATE SCHEMA src_padus;"
+            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float, mang_name text,"
+            " mang_type text, own_type text, des_tp text, geom geometry(MultiPolygon, 4326));"
+            "CREATE TABLE src_padus.fee_pieces (fid int, geom geometry(Polygon, 4326));"
+            "CREATE TABLE src_padus.designation (LIKE src_padus.fee);"
+        )
+        self.conn.execute(
+            "INSERT INTO src_padus.fee VALUES (1, 'Yosemite National Park and Preserve', 'CA', 5000, 'NPS', 'FED', 'FED', 'NP',"
+            " ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.1)))",
+            (YOSEMITE[1], YOSEMITE[0]),
+        )
+        self.build()
+        self.bookings.execute("UPDATE facilities SET tier = 'off'")
+        self.build()
+        parks = "SELECT name FROM things WHERE kind = 'recreation_area' AND status = 'active'"
+        self.assertEqual(self.conn.execute(parks).fetchall(), [("Yosemite National Park and Preserve",)])
+
     def test_a_permit_has_one_point_and_its_zones_under_it(self):
         self.facility(1, "Half Dome Cables", kind="permit")
         self.unit(1, 1, "Day hike")

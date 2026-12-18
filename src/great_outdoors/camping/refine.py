@@ -260,7 +260,7 @@ UPDATE things t SET shape = o.shape FROM outlined o WHERE t.id = o.id
 """
 PADUS = "padus"
 PARK_NAME_FILLER = OUTLINE_FILLER + "|monuments?|preserves?|and|&"
-NATIONAL_PARK = "National (Park|Preserve|Monument|Recreation Area|Seashore|Lakeshore)$"
+NATIONAL_PARK = "National (Park( and Preserve)?|Preserve|Monument|Recreation Area|Seashore|Lakeshore)$"
 MONUMENT = "^(?!.*(Marine|World War|Wwii)).* National (Volcanic )?Monument$"
 SMALLEST_PARK_ACRES = 100
 LAND_PARKS = f"""
@@ -268,7 +268,7 @@ DROP TABLE IF EXISTS land_parks;
 CREATE TEMP TABLE land_parks AS
 WITH park_service AS (
     SELECT 'national' AS type, NULL AS state, f.*,
-           regexp_replace(unit_nm, ' National (Park|Preserve|Monument)$', '') AS base
+           regexp_replace(unit_nm, ' National (Park and Preserve|Park|Preserve|Monument)$', '') AS base
     FROM src_padus.fee f WHERE mang_name = 'NPS' AND unit_nm ~ '{NATIONAL_PARK}'
 ), monuments AS (
     SELECT unit_nm, gis_acres, geom,
@@ -307,6 +307,7 @@ JOIN land_parks l ON ST_DWithin(l.shape, t.geom, {OUTLINE_REACH_DEGREES})
      AND (l.type = 'national') = (t.name ~* 'national')
      AND t.name !~* 'national (forest|grassland|wildlife|conservation|scenic)'
 WHERE t.kind = '{AREA}' AND t.status = 'active'
+  AND t.last_build_id = (SELECT max(id) FROM builds WHERE name = '{BUILD}')
   AND EXISTS (SELECT 1 FROM thing_sources x WHERE x.thing_id = t.id AND x.source = 'booking_area')
   AND name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') >= {OUTLINE_LIKENESS}
 ORDER BY t.id, name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') DESC, l.shape <-> t.geom;
