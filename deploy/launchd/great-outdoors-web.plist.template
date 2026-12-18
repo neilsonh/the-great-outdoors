@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>great-outdoors.web</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/node</string>
+        <string>{{REPO}}/web/node_modules/next/dist/bin/next</string>
+        <string>start</string>
+        <string>-H</string>
+        <string>127.0.0.1</string>
+        <string>-p</string>
+        <string>3120</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>{{REPO}}/web</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>NODE_ENV</key>
+        <string>production</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>{{DATA}}/logs/web.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{DATA}}/logs/web.log</string>
+</dict>
+</plist>
