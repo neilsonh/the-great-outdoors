@@ -6,7 +6,7 @@ import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
-import { donutOf } from "@/lib/donut";
+import { climbOf } from "@/lib/climb-marks";
 import { MARK_OF, discOf, discUrl, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
@@ -32,7 +32,7 @@ const CLICK_REACH = 8;
 const TOUCH_REACH = 14;
 
 function drawBadge(instance: MapLibre, id: string) {
-  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("donut|") ? donutOf(id) : id.startsWith("dot|") ? dotOf(id) : imageOf(id);
+  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("climb|") ? climbOf(id) : id.startsWith("dot|") ? dotOf(id) : imageOf(id);
   const size = shown * 2;
   const image = new Image(size, size);
   image.onload = () => {
@@ -45,10 +45,12 @@ function drawBadge(instance: MapLibre, id: string) {
   image.src = url;
 }
 
-function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number) {
+function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number, point: [number, number]) {
   const wide = window.innerWidth >= 768;
   const more = Math.min(room, MOST_FAN_ROOM);
   const padding = wide ? { top: 80 + more, bottom: 80 + more, right: 80 + more, left: 460 + more } : { top: 170, bottom: Math.round(window.innerHeight * 0.45), right: 30, left: 30 };
+  const camera = instance.cameraForBounds([bounds[0], bounds[1], bounds[2], bounds[3]], { padding, maxZoom: 14 });
+  if (camera?.zoom !== undefined && camera.zoom < instance.getZoom() && instance.getBounds().contains(point)) return;
   instance.fitBounds([bounds[0], bounds[1], bounds[2], bounds[3]], { padding, maxZoom: 14, duration: 900 });
 }
 
@@ -138,7 +140,7 @@ export function Explorer() {
     const drawing = new Set<string>();
     instance.on("styleimagemissing", ({ id }) => {
       if (id.startsWith("tent|")) return addTent(instance, id.split("|")[1]);
-      if (!/^(badge|art|mark|donut|dot)\|/.test(id) || drawing.has(id)) return;
+      if (!/^(badge|art|mark|climb|dot)\|/.test(id) || drawing.has(id)) return;
       drawing.add(id);
       drawBadge(instance, id);
     });
@@ -158,13 +160,9 @@ export function Explorer() {
       const found = under(THINGS)[0] ?? (layered ? undefined : park);
       const id = typeof found?.properties?.id === "string" ? found.properties.id : null;
       setMenu(false);
-      if (Number(found?.properties?.parks) > 1 && typeof found?.properties?.box === "string") {
+      if (!id && Number(found?.properties?.parks ?? found?.properties?.members) > 1 && typeof found?.properties?.box === "string") {
         const [w, s, e, n] = found.properties.box.split(",").map(Number);
-        instance.fitBounds([w, s, e, n], { padding: fitPadding(), maxZoom: 12, duration: 700 });
-        return;
-      }
-      if (found?.properties?.kind === "climbing_state") {
-        instance.easeTo({ center: event.lngLat, zoom: instance.getZoom() + 2, duration: 600 });
+        instance.fitBounds([w, s, e, n], { padding: fitPadding(), maxZoom: found.properties.kind === "climbing_group" ? 16 : 12, duration: 700 });
         return;
       }
       open(id);
@@ -230,7 +228,7 @@ export function Explorer() {
   useEffect(() => {
     if (!shownFocus || framed.current?.id !== shownFocus.id || !thing || thing.id !== shownFocus.id) return;
     const room = fanRoom(shownFocus.things.features);
-    if (room) frameArea(map.current!, framed.current.bounds, room);
+    if (room) frameArea(map.current!, framed.current.bounds, room, [thing.lon, thing.lat]);
   }, [shownFocus, thing]);
 
   useEffect(() => {
@@ -269,7 +267,7 @@ export function Explorer() {
         const padding = wide ? { top: 80, bottom: 80, right: 80, left: 460 } : { top: 170, bottom: Math.round(window.innerHeight * 0.45), right: 30, left: 30 };
         if (found.bounds) {
           framed.current = { id: found.id, bounds: found.bounds };
-          frameArea(instance, found.bounds, 0);
+          frameArea(instance, found.bounds, 0, [found.lon, found.lat]);
         } else if (!instance.getBounds().contains([found.lon, found.lat]) || instance.getZoom() < KIND[found.kind].minZoom) {
           instance.flyTo({ center: [found.lon, found.lat], zoom: Math.max(instance.getZoom(), KIND[found.kind].minZoom + 1.5, 11), padding, duration: 1100 });
         }
@@ -412,6 +410,8 @@ export function Explorer() {
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                     </span>
+                  ) : item.mark === "count" ? (
+                    <span className="size-3 rounded-full border-2 bg-white" style={{ borderColor: color }} />
                   ) : item.mark === "plain" || item.mark === "swatch" ? (
                     <span className="size-2.5 rounded-full ring-1 ring-white" style={{ background: color }} />
                   ) : (

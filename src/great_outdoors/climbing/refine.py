@@ -1,3 +1,4 @@
+import math
 import re
 import uuid
 
@@ -20,12 +21,13 @@ MP_LINK = re.compile(r"mountainproject\.com/(?:v|route)/(?:[^/]*/)?(\d+)")
 CRAG_MATCH = {"reach_m": 2000, "sure_m": 250, "sure_likeness": 0.75, "maybe_likeness": 0.3, "unnamed_by_distance": True}
 ROUTE_MATCH = {"reach_m": 500, "sure_m": 500, "sure_likeness": 0.8, "maybe_likeness": 0.45}
 TYPES = ("trad", "sport", "top_rope", "boulder", "alpine")
-SPREAD_PX = 56
-ROUTE_GAP_PX = 12
-SPREAD_SHARE = 0.9
+GROUP_GAP_PX = 52
+GROUP_ZOOMS = (3, 16)
+STATE_APART_UNTIL = 7
+NAMING_SHARE = 3
 TILE_PX = 512
 EARTH_M = 40075016
-NEVER = 99
+EARTH_RADIUS_M = 6378137
 OPENBETA_ONLY = '{"name": "openbeta", "location": "openbeta", "state": "openbeta", "routes": "openbeta"}'
 AREAS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
@@ -123,74 +125,126 @@ FROM things t WHERE t.kind = 'climbing_area';
 """
 
 
-def spread_zoom(extent, lat, children, gap):
-    return f"""CASE WHEN {extent} <= 1 THEN {NEVER}
-        ELSE GREATEST(0, round(log(2.0, ({EARTH_M} * cos(radians({lat})) * {gap} * sqrt(GREATEST({children}, 1))
-                                          / ({TILE_PX} * {extent}))::numeric))) END"""
-
-
-def climbing_map_sql(has_states):
-    state = "COALESCE(t.facts->>'state', s.stusps)" if has_states else "(t.facts->>'state')"
-    states = (
-        "LEFT JOIN src_census.states s ON t.facts->>'state' IS NULL AND ST_Contains(s.geom, t.geom)"
-        if has_states
-        else ""
-    )
-    counts = ", ".join(f"COUNT(*) FILTER (WHERE m.types ? '{t}') AS {t}" for t in TYPES)
-    picked = ", ".join(f"COALESCE(st.{t}, 0) AS {t}" for t in TYPES)
-    route_types = ", ".join(f"(r.types ? '{t}')::int" for t in TYPES)
-    return f"""
-DROP TABLE IF EXISTS climbing_map;
-CREATE TABLE climbing_map AS
-WITH RECURSIVE climbing AS (
-    SELECT t.id, t.kind, t.name, t.geom, t.facts->'types' AS types, {state} AS state,
-           COALESCE(t.parent_id, 'state:' || {state}) AS parent_node
-    FROM things t {states}
-    WHERE t.kind IN ('{AREA}', '{CRAG}', '{ROUTE}') AND t.status = 'active'
-), up AS (
-    SELECT r.id AS route_id, r.parent_node AS node_id, r.geom, r.types FROM climbing r WHERE r.kind = '{ROUTE}'
+CLIMBING_MEMBERS = f"""
+WITH RECURSIVE places AS (
+    SELECT id, kind, name, parent_id FROM things WHERE kind IN ('{AREA}', '{CRAG}') AND status = 'active'
+), members AS (
+    SELECT COALESCE(p.id, r.id) AS id, COALESCE(p.kind, '{ROUTE}') AS kind,
+           COALESCE(p.name, min(r.name)) AS name, COUNT(*)::int AS total,
+           {", ".join(f"COUNT(*) FILTER (WHERE r.facts->'types' ? '{t}')::int" for t in TYPES)},
+           mode() WITHIN GROUP (ORDER BY r.facts->>'state') AS state,
+           ST_X(ST_Transform(ST_Centroid(ST_Collect(r.geom)), 3857)),
+           ST_Y(ST_Transform(ST_Centroid(ST_Collect(r.geom)), 3857))
+    FROM things r LEFT JOIN places p ON p.id = r.parent_id
+    WHERE r.kind = '{ROUTE}' AND r.status = 'active' AND r.geom IS NOT NULL
+    GROUP BY COALESCE(p.id, r.id), p.kind, p.name
+), above AS (
+    SELECT m.id AS member, p.id AS place, p.name, p.parent_id, 0 AS up FROM members m JOIN places p ON p.id = m.id
     UNION ALL
-    SELECT up.route_id, p.parent_node, up.geom, up.types FROM up JOIN climbing p ON p.id = up.node_id
-), members AS MATERIALIZED (
-    SELECT node_id, geom, types FROM up WHERE node_id IS NOT NULL
-), centers AS MATERIALIZED (
-    SELECT m.node_id, COUNT(*) AS total, {counts}, ST_Centroid(ST_Collect(m.geom)) AS center
-    FROM members m GROUP BY m.node_id
-), stats AS (
-    SELECT c.*, s.extent_m FROM centers c JOIN (
-        SELECT m.node_id, 2 * percentile_cont({SPREAD_SHARE}) WITHIN GROUP (ORDER BY ST_DistanceSphere(m.geom, c.center)) AS extent_m
-        FROM members m JOIN centers c USING (node_id) GROUP BY m.node_id
-    ) s USING (node_id)
-), children AS (
-    SELECT parent_node, COUNT(*) AS children, bool_or(kind <> '{ROUTE}') AS has_places FROM climbing GROUP BY parent_node
-), nodes AS (
-    SELECT c.id AS node_id, c.id AS thing_id, c.kind, c.name, c.parent_node,
-           COALESCE(st.center, c.geom) AS geom, COALESCE(st.total, 0) AS total, {picked}, COALESCE(st.extent_m, 0) AS extent_m
-    FROM climbing c LEFT JOIN stats st ON st.node_id = c.id
-    WHERE c.kind <> '{ROUTE}' AND c.parent_node IS NOT NULL
-    UNION ALL
-    SELECT st.node_id, NULL, 'climbing_state', NULL, NULL, st.center, st.total, {", ".join(f"st.{t}" for t in TYPES)}, st.extent_m
-    FROM stats st WHERE starts_with(st.node_id, 'state:')
-), zoomed AS (
-    SELECT n.*, {spread_zoom("n.extent_m", "ST_Y(n.geom)", "ch.children", f"CASE WHEN ch.has_places THEN {SPREAD_PX} ELSE {ROUTE_GAP_PX} END")} AS show_until
-    FROM nodes n LEFT JOIN children ch ON ch.parent_node = n.node_id
+    SELECT a.member, p.id, p.name, p.parent_id, a.up + 1 FROM above a JOIN places p ON p.id = a.parent_id
+), chains AS (
+    SELECT member, jsonb_agg(jsonb_build_array(place, name) ORDER BY up DESC) AS chain FROM above GROUP BY member
 )
-SELECT z.thing_id, z.kind, z.name, z.total, {", ".join(f"z.{t}" for t in TYPES)},
-       COALESCE(p.show_until, 0) AS show_from, z.show_until, z.geom
-FROM zoomed z LEFT JOIN zoomed p ON p.node_id = z.parent_node
-WHERE (p.node_id IS NOT NULL OR z.kind = 'climbing_state') AND COALESCE(p.show_until, 0) < z.show_until
-UNION ALL
-SELECT r.id, r.kind, r.name, 1, {route_types}, p.show_until, {NEVER}, r.geom
-FROM climbing r JOIN zoomed p ON p.node_id = r.parent_node
-WHERE r.kind = '{ROUTE}' AND p.show_until < {NEVER};
+SELECT m.*, COALESCE(c.chain, '[]') FROM members m LEFT JOIN chains c ON c.member = m.id
+"""
+STATE_NAMES = "SELECT stusps, name FROM src_census.states"
+CLIMBING_MAP_SHAPES = """
+ALTER TABLE climbing_map ADD COLUMN geom geometry(Point, 4326);
+UPDATE climbing_map SET geom = ST_Transform(ST_SetSRID(ST_MakePoint(x, y), 3857), 4326);
 CREATE INDEX ON climbing_map USING gist (geom);
+CREATE INDEX ON climbing_map (zoom);
 """
 
 
+def group_climbing(members, zoom):
+    reach = GROUP_GAP_PX * EARTH_M / (TILE_PX * 2**zoom)
+    cells = {}
+    for m in members:
+        cells.setdefault((int(m["x"] // reach), int(m["y"] // reach)), []).append(m)
+    taken = set()
+    groups = []
+    for m in sorted(members, key=lambda m: (-m["total"], m["id"])):
+        if m["id"] in taken:
+            continue
+        cx, cy = int(m["x"] // reach), int(m["y"] // reach)
+        near = [
+            o
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for o in cells.get((cx + dx, cy + dy), [])
+            if o["id"] not in taken
+            and (zoom > STATE_APART_UNTIL or o["state"] == m["state"])
+            and (o["x"] - m["x"]) ** 2 + (o["y"] - m["y"]) ** 2 <= reach**2
+        ]
+        taken.update(o["id"] for o in near)
+        groups.append(near)
+    return groups
+
+
+def describe_group(group, state_names):
+    if len(group) == 1:
+        only = group[0]
+        return only["id"], only["kind"], only["name"]
+    total = sum(m["total"] for m in group)
+    held = {}
+    for m in group:
+        for depth, (place, name) in enumerate(m["above"]):
+            entry = held.setdefault(place, {"id": place, "name": name, "depth": depth, "routes": 0, "members": 0})
+            entry["routes"] += m["total"]
+            entry["members"] += 1
+    most = max(
+        (p for p in held.values() if p["members"] > 1 and p["routes"] * NAMING_SHARE >= total),
+        key=lambda p: (p["depth"], p["routes"]),
+        default=None,
+    )
+    biggest = max((p for p in held.values() if p["depth"] == 0), key=lambda p: (p["routes"], p["id"]), default=None)
+    states = {m["state"] for m in group}
+    named = most or biggest
+    name = named["name"] if named else state_names.get(next(iter(states))) if len(states) == 1 else None
+    whole = most if most and most["members"] == len(group) else None
+    return whole["id"] if whole else None, "climbing_group", name or f"{len(group)} crags"
+
+
+def lon_lat(x, y):
+    return math.degrees(x / EARTH_RADIUS_M), math.degrees(2 * math.atan(math.exp(y / EARTH_RADIUS_M)) - math.pi / 2)
+
+
+def box_of(group):
+    west, south = lon_lat(min(m["x"] for m in group), min(m["y"] for m in group))
+    east, north = lon_lat(max(m["x"] for m in group), max(m["y"] for m in group))
+    return ",".join(f"{v:.6f}" for v in (west, south, east, north))
+
+
 def build_climbing_map(conn):
+    keys = ("id", "kind", "name", "total", *TYPES, "state", "x", "y", "above")
+    members = [dict(zip(keys, row)) for row in conn.execute(CLIMBING_MEMBERS).fetchall()]
     has_states = conn.execute("SELECT to_regclass('src_census.states') IS NOT NULL").fetchone()[0]
-    conn.execute(climbing_map_sql(has_states))
-    return conn.execute("SELECT COUNT(*) FROM climbing_map").fetchone()[0]
+    state_names = dict(conn.execute(STATE_NAMES).fetchall()) if has_states else {}
+    conn.execute(
+        "DROP TABLE IF EXISTS climbing_map;"
+        "CREATE TABLE climbing_map (zoom int, thing_id text, kind text, name text, members int, total int,"
+        f" {', '.join(f'{t} int' for t in TYPES)}, x float, y float, box text)"
+    )
+    count = 0
+    with conn.cursor() as cur, cur.copy("COPY climbing_map FROM STDIN") as copy:
+        for zoom in range(GROUP_ZOOMS[0], GROUP_ZOOMS[1] + 1):
+            for group in group_climbing(members, zoom):
+                weight = sum(m["total"] for m in group)
+                copy.write_row(
+                    (
+                        zoom,
+                        *describe_group(group, state_names),
+                        len(group),
+                        weight,
+                        *(sum(m[t] for m in group) for t in TYPES),
+                        sum(m["x"] * m["total"] for m in group) / weight,
+                        sum(m["y"] * m["total"] for m in group) / weight,
+                        box_of(group),
+                    )
+                )
+                count += 1
+    conn.execute(CLIMBING_MAP_SHAPES)
+    return count
 
 
 def mountain_project_id(tags):

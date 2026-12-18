@@ -2,6 +2,15 @@ import { PARK_LAYER_AROUND, STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import { MODES, kindsAt } from "@/lib/kinds";
 
+const LAST_GROUP_ZOOM = 16;
+const CLIMB_TYPES = [
+  { id: "trad", label: "Trad" },
+  { id: "sport", label: "Sport" },
+  { id: "top_rope", label: "Top rope" },
+  { id: "boulder", label: "Boulder" },
+  { id: "alpine", label: "Alpine" },
+];
+
 const TILE = `
 WITH env AS (
   SELECT ST_TileEnvelope($1, $2, $3) AS e,
@@ -11,7 +20,7 @@ WITH env AS (
   SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, (t.facts ? 'hunting') AS hunting, ${STATE_LOGO} AS logo,
          COALESCE((t.facts->>'routes')::int, 0) AS count,
          ${PARK_LAYER_AROUND} AS in_park,
-         NULL::int AS trad, NULL::int AS sport, NULL::int AS top_rope, NULL::int AS boulder, NULL::int AS alpine,
+         NULL::int AS members, NULL::text AS box, NULL::text AS about,
          ST_AsMVTGeom(ST_Transform(t.geom, 3857), env.e, 4096, 256) AS geom
   FROM things t, env
   WHERE t.status = 'active' AND t.geom && env.b
@@ -20,11 +29,17 @@ WITH env AS (
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)
     AND $8 <> 'climbing'
   UNION ALL
-  SELECT c.thing_id, c.kind, c.name, false, false, NULL, c.total, NULL,
-         c.trad, c.sport, c.top_rope, c.boulder, c.alpine,
+  SELECT c.thing_id, c.kind, c.name, false, false, NULL, c.total, NULL, c.members, c.box,
+         concat_ws(' · ', ${CLIMB_TYPES.map((t) => `CASE WHEN c.${t.id} * 5 >= c.total THEN '${t.label}' END`).join(", ")}),
          ST_AsMVTGeom(ST_Transform(c.geom, 3857), env.e, 4096, 256)
   FROM climbing_map c, env
-  WHERE $8 = 'climbing' AND c.geom && env.b AND c.show_from <= $1 AND c.show_until > $1
+  WHERE $8 = 'climbing' AND c.geom && env.b AND c.zoom = LEAST($1, ${LAST_GROUP_ZOOM})
+  UNION ALL
+  SELECT r.id, r.kind, r.name, false, false, NULL, 1, NULL, 1, NULL,
+         concat_ws(' · ', r.facts->>'grade_yds', r.facts->>'grade_vscale'),
+         ST_AsMVTGeom(ST_Transform(r.geom, 3857), env.e, 4096, 256)
+  FROM things r, env
+  WHERE $8 = 'climbing' AND $1 > ${LAST_GROUP_ZOOM} AND r.kind = 'climbing_route' AND r.status = 'active' AND r.geom && env.b
 ), lines AS (
   SELECT t.id, t.kind, t.name,
          COALESCE(t.facts->>'difficulty', t.facts->>'mtb_scale_imba', t.facts->>'mtb_scale') AS difficulty,

@@ -1,9 +1,8 @@
-import { CLIMB_TYPES } from "./donut.ts";
 import { LEVEL } from "./levels.ts";
 
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
-export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "plain" | "ring" | "line" | "double" | "swatch"; label: string; color?: string }[] }[] = [
+export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "plain" | "count" | "ring" | "line" | "double" | "swatch"; label: string; color?: string }[] }[] = [
   {
     id: "camping",
     label: "Camping",
@@ -43,7 +42,7 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     label: "Climbing",
     color: "#b4532a",
     kinds: ["climbing_area", "crag", "climbing_route"],
-    legend: CLIMB_TYPES.map((t) => ({ mark: "swatch" as const, label: t.label, color: t.color })),
+    legend: [{ mark: "count", label: "Climbing area, with its number of routes" }],
   },
   {
     id: "skiing",

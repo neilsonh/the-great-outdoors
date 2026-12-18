@@ -61,37 +61,67 @@ class ClimbingMapTests(unittest.TestCase):
     def tearDown(self):
         self.conn.close()
 
-    def map(self):
+    def map(self, zoom):
         refine.build_climbing_map(self.conn)
         return {
-            row[0] or row[1]: row[1:]
+            row[0]: row[1:]
             for row in self.conn.execute(
-                "SELECT name, kind, total, trad, sport, top_rope, boulder, alpine, show_from, show_until FROM climbing_map"
+                "SELECT name, kind, thing_id IS NOT NULL, members, total, trad, sport, top_rope, boulder, alpine, box"
+                " FROM climbing_map WHERE zoom = %s",
+                (zoom,),
             ).fetchall()
         }
 
-    def test_every_group_counts_its_routes_by_type(self):
-        shown = self.map()
-        self.assertEqual(shown["climbing_state"][1:7], (4, 1, 2, 1, 1, 0))
-        self.assertEqual(shown["Central Wasatch"][1:7], (4, 1, 2, 1, 1, 0))
-        self.assertEqual(shown["Little Cottonwood"][1:7], (3, 1, 2, 1, 0, 0))
-        self.assertEqual(shown["Route 0"][1:7], (1, 1, 0, 1, 0, 0))
+    def test_zoomed_out_an_area_is_one_marker_that_counts_its_routes_by_type(self):
+        shown = self.map(3)
+        self.assertEqual(list(shown), ["Central Wasatch"])
+        self.assertEqual(shown["Central Wasatch"][:9], ("climbing_group", True, 2, 4, 1, 2, 1, 1, 0))
 
-    def test_each_group_hands_over_to_what_is_inside_it_as_you_zoom_in(self):
-        shown = self.map()
-        state, wasatch, little, big = (
-            shown[n] for n in ("climbing_state", "Central Wasatch", "Little Cottonwood", "Big Cottonwood")
-        )
-        self.assertEqual(state[7], 0)
-        self.assertEqual(wasatch[7], state[8])
-        self.assertEqual((little[7], big[7]), (wasatch[8], wasatch[8]))
-        self.assertEqual(shown["Route 1"][7:], (little[8], refine.NEVER))
-        self.assertLess(wasatch[8], little[8])
+    def test_zoomed_in_each_crag_is_its_own_marker(self):
+        shown = self.map(16)
+        self.assertEqual(shown["Little Cottonwood"][:4], ("crag", True, 1, 3))
+        self.assertEqual(shown["Big Cottonwood"][:4], ("crag", True, 1, 1))
 
-    def test_a_place_whose_routes_share_one_point_stays_one_group(self):
-        shown = self.map()
-        self.assertEqual(shown["Big Cottonwood"][8], refine.NEVER)
-        self.assertNotIn("Boulder Problem", shown)
+    def test_a_group_box_holds_every_crag_in_it(self):
+        west, south, east, north = map(float, self.map(3)["Central Wasatch"][9].split(","))
+        self.assertEqual([round(v, 3) for v in (west, south, east, north)], [-111.749, 40.57, -111.6, 40.65])
+
+
+class ClimbingGroupTests(unittest.TestCase):
+    def crag(self, id, x, total=1):
+        return {"id": id, "total": total, "state": "UT", "x": x, "y": 0.0}
+
+    def test_crags_in_a_long_line_do_not_chain_into_one_group(self):
+        reach = refine.GROUP_GAP_PX * refine.EARTH_M / (refine.TILE_PX * 2**10)
+        line = [self.crag(f"c{i}", i * reach * 0.8, total=10 - i) for i in range(6)]
+        groups = refine.group_climbing(line, 10)
+        self.assertGreater(len(groups), 1)
+        self.assertEqual(sorted(m["id"] for g in groups for m in g), [f"c{i}" for i in range(6)])
+
+    def test_a_group_is_named_after_the_area_holding_most_of_its_routes(self):
+        hidden, quail = ["jt", "Joshua Tree"], ["q", "Quail Springs"]
+        group = [
+            {
+                "id": "a",
+                "kind": "crag",
+                "name": "A",
+                "total": 8,
+                "state": "CA",
+                "above": [hidden, ["hv", "Hidden Valley"], ["a", "A"]],
+            },
+            {
+                "id": "b",
+                "kind": "crag",
+                "name": "B",
+                "total": 2,
+                "state": "CA",
+                "above": [hidden, ["hv", "Hidden Valley"], ["b", "B"]],
+            },
+            {"id": "c", "kind": "crag", "name": "C", "total": 1, "state": "CA", "above": [hidden, quail, ["c", "C"]]},
+        ]
+        self.assertEqual(refine.describe_group(group, {}), (None, "climbing_group", "Hidden Valley"))
+        self.assertEqual(refine.describe_group(group[:2], {}), ("hv", "climbing_group", "Hidden Valley"))
+        self.assertEqual(refine.describe_group(group[1:], {}), ("jt", "climbing_group", "Joshua Tree"))
 
 
 @unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")

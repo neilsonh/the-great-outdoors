@@ -3,7 +3,7 @@ import { BADGE_IMAGE, FRAMES, logoOr } from "@/lib/badges";
 import { fanned, type Focus } from "@/lib/focus";
 import { HARD, MODES, PARK_COLOR, VERY_HARD, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
-import { donutImage } from "@/lib/donut";
+import { climbImage } from "@/lib/climb-marks";
 import { LEVEL, RANK } from "@/lib/levels";
 import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/marks";
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
@@ -359,10 +359,18 @@ function spotlight(o: StyleOptions): Layer[] {
     { ...line, id: "focus-line-selected", filter: ["==", ["get", "id"], o.selected ?? ""], paint: { "line-color": "#ff5a36", "line-width": 6 } },
     { ...line, id: "focus-line-hit", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },
     { ...run, id: "focus-line-name", type: "symbol", minzoom: 12, layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 12 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
-    { ...point, id: "focus-mark", type: "symbol", minzoom: near, filter: ["all", point.filter, HAS_MARK], layout: { "icon-image": o.mode === "camping" ? ["case", isSelected, `tent|${CHOSEN}`, `tent|${color}`] : ["case", isSelected, discImage(CHOSEN, false), discImage(color, false)], "icon-size": focusMarkSize(o.mode), "icon-offset": fanned(o.focus.things.features, (x, y) => [x, y]), "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", isSelected, 1, 0] } },
+    ...(o.mode === "climbing" ? [] : focusPoints(o, point, near, plain, isSelected, color)),
+  ];
+}
+
+function focusPoints(o: StyleOptions, point: Layer, near: number, plain: unknown[], isSelected: unknown[], color: string): Layer[] {
+  const satellite = o.basemap === "satellite";
+  const features = o.focus!.things.features;
+  return [
+    { ...point, id: "focus-mark", type: "symbol", minzoom: near, filter: ["all", point.filter, HAS_MARK], layout: { "icon-image": o.mode === "camping" ? ["case", isSelected, `tent|${CHOSEN}`, `tent|${color}`] : ["case", isSelected, discImage(CHOSEN, false), discImage(color, false)], "icon-size": focusMarkSize(o.mode), "icon-offset": fanned(features, (x, y) => [x, y]), "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", isSelected, 1, 0] } },
     { ...point, id: "focus-point", type: "circle", filter: ["all", point.filter, plain], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 4.5, 11, 7.5], "circle-color": color, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } },
     { ...point, id: "focus-point-selected", type: "circle", filter: ["all", point.filter, plain, isSelected], paint: { "circle-radius": 10, "circle-color": "#ff5a36", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
-    { ...point, id: "focus-point-name", type: "symbol", minzoom: Math.min(near, 8), layout: { "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 11.5, "text-anchor": "top", "text-offset": fanned(o.focus.things.features, (x, y) => [x / 11.5, (y + 19) / 11.5]), "text-max-width": 8 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
+    { ...point, id: "focus-point-name", type: "symbol", minzoom: Math.min(near, 8), layout: { "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 11.5, "text-anchor": "top", "text-offset": fanned(features, (x, y) => [x / 11.5, (y + 19) / 11.5]), "text-max-width": 8 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
   ];
 }
 
@@ -447,10 +455,10 @@ function overlay(o: StyleOptions): Layer[] {
       type: "symbol",
       source,
       "source-layer": "places",
-      minzoom: o.mode === "climbing" ? 0 : LEVEL.placeName,
+      minzoom: LEVEL.placeName,
       filter: ["all", ["has", "name"], notInBadge, ["any", ["<", ["zoom"], near], ["!", marked]]],
       layout: {
-        visibility: o.focus ? "none" : "visible",
+        visibility: o.focus || o.mode === "climbing" ? "none" : "visible",
         "text-field": ["get", "name"],
         "text-font": ["case", ["in", ["get", "kind"], ["literal", ["ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
         "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
@@ -470,12 +478,19 @@ function overlay(o: StyleOptions): Layer[] {
           source,
           "source-layer": "places",
           layout: {
-            "icon-image": donutImage,
+            "icon-image": climbImage,
             "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 8, 1],
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": true,
+            "icon-padding": 1,
             "symbol-sort-key": ["-", 0, ["get", "count"]],
+            "text-field": ["step", ["zoom"], climbLabel(""), 17, climbLabel(["coalesce", ["get", "name"], ""])],
+            "text-font": REGULAR,
+            "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12],
+            "text-variable-anchor": ["top", "bottom", "right", "left"],
+            "text-radial-offset": ["case", ["==", ["get", "kind"], "climbing_route"], 0.6, ["interpolate", ["linear"], ["get", "count"], 1, 1.25, 100, 1.6, 10000, 2]],
+            "text-max-width": 9,
+            "text-optional": true,
           },
+          paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
         },
         ]
       : [
@@ -520,6 +535,21 @@ function overlay(o: StyleOptions): Layer[] {
   ];
 }
 
+function climbOnTop(layers: Layer[]) {
+  const rest = layers.filter((l) => l.id !== "climb");
+  const after = rest.findIndex((l) => l.id === "badge") + 1;
+  return after > 0 ? [...rest.slice(0, after), ...layers.filter((l) => l.id === "climb"), ...rest.slice(after)] : layers;
+}
+
+function climbLabel(route: unknown) {
+  return [
+    "case",
+    ["==", ["get", "kind"], "climbing_route"],
+    ["format", route, {}],
+    ["format", ["coalesce", ["get", "name"], ""], { "text-font": ["literal", BOLD] }, "\n", {}, ["coalesce", ["get", "about"], ""], { "font-scale": 0.85, "text-color": "#6b6259" }],
+  ];
+}
+
 export function mapStyle(o: StyleOptions): StyleSpecification {
   return {
     version: 8,
@@ -553,11 +583,11 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: [...base(o), ...overlay(o), ...badges(o), ...spotlight(o)] as unknown as LayerSpecification[],
+    layers: climbOnTop([...base(o), ...overlay(o), ...badges(o), ...spotlight(o)]) as unknown as LayerSpecification[],
   };
 }
 
 export const LAND_LAYER = "public-land";
-export const THINGS = ["focus-mark", "focus-point", "place-picked", "badge", "climb", "place-mark", "place-dot", "focus-line-hit", "line-hit"];
+export const THINGS = ["climb", "focus-mark", "focus-point", "place-picked", "badge", "place-mark", "place-dot", "focus-line-hit", "line-hit"];
 export const OUTLINES = ["outline-fill"];
 export const SPOTS = ["snow", "roads-hit", "fires"];
