@@ -1,15 +1,9 @@
 import { PARK_LAYER_AROUND, STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
+import { CLIMB_TYPES } from "@/lib/grades";
 import { MODES, kindsAt } from "@/lib/kinds";
 
 const LAST_GROUP_ZOOM = 16;
-const CLIMB_TYPES = [
-  { id: "trad", label: "Trad" },
-  { id: "sport", label: "Sport" },
-  { id: "top_rope", label: "Top rope" },
-  { id: "boulder", label: "Boulder" },
-  { id: "alpine", label: "Alpine" },
-];
 
 const TILE = `
 WITH env AS (

@@ -6,6 +6,7 @@ import { badgeOf } from "@/lib/badges";
 import { MARK_OF, discUrl } from "@/lib/marks";
 import { KIND, MODES, colorOf, type Mode } from "@/lib/kinds";
 import { DANGER } from "@/lib/layers";
+import { gradeSpread, typeLabels, type GradeCount } from "@/lib/grades";
 import type { Night, Thing } from "@/lib/thing";
 
 const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs and lifts" };
@@ -46,6 +47,37 @@ function Nights({ nights }: { nights: Night[] }) {
   );
 }
 
+function Grades({ grades }: { grades: GradeCount[] }) {
+  const spread = gradeSpread(grades);
+  const most = Math.max(1, ...spread.map((s) => s.count));
+  return (
+    <section className="mt-5 border-t border-line pt-4">
+      <h3 className="text-sm font-medium">Grades</h3>
+      <ol className="mt-3 flex items-end gap-1" aria-label="Routes in each grade">
+        {spread.map((s) => (
+          <li key={s.band} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${s.band}: ${s.count.toLocaleString("en-US")} routes`}>
+            <div className="flex h-14 w-full items-end">
+              <div className="w-full rounded-[3px] bg-[#b4532a]" style={{ height: s.count ? `${Math.max(6, (s.count / most) * 100)}%` : "2px", opacity: s.count ? 1 : 0.25 }} />
+            </div>
+            <span className="whitespace-nowrap text-[10px] tracking-tighter tabular-nums leading-none text-ink-faint">{s.band}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Stars({ stars }: { stars: number }) {
+  return (
+    <span className="relative inline-block text-[13px] leading-none tracking-[1px] text-line" aria-label={`${stars.toFixed(1)} of 4 stars`}>
+      ★★★★
+      <span className="absolute inset-y-0 left-0 overflow-hidden text-[#b4532a]" style={{ width: `${(stars / 4) * 100}%` }}>
+        ★★★★
+      </span>
+    </span>
+  );
+}
+
 const INSIDE: Record<Mode, [string, string]> = {
   camping: ["campground", "campgrounds"],
   hiking: ["hiking trail", "hiking trails"],
@@ -55,6 +87,10 @@ const INSIDE: Record<Mode, [string, string]> = {
   hot_springs: ["hot spring", "hot springs"],
   permits: ["permit", "permits"],
 };
+
+function spreadShown(thing: Thing) {
+  return thing.grades.reduce((sum, g) => sum + g.count, 0) >= 3;
+}
 
 function insideLabel(mode: Mode, count: number) {
   return `${count.toLocaleString("en-US")} ${INSIDE[mode][count === 1 ? 0 : 1]}`;
@@ -153,11 +189,27 @@ export function PlacePanel({
         </dl>
       )}
 
+      {spreadShown(thing) && <Grades grades={thing.grades} />}
+
       {thing.children.length > 0 && (
         <section className="mt-5 border-t border-line pt-4">
           <h3 className="text-sm font-medium">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
           <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto pr-1">
-            {thing.children.map((c) => (
+            {thing.children.map((c) =>
+              c.kind === "climbing_route" ? (
+                <li key={c.id}>
+                  <button onClick={() => onOpen(c.id)} className="w-full rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-line/50">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate font-medium">{c.name ?? "Route"}</span>
+                      <span className="shrink-0 tabular-nums">{c.detail}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-3 text-xs text-ink-faint">
+                      <span className="truncate">{typeLabels(c.types)}</span>
+                      {c.stars !== null && <Stars stars={c.stars} />}
+                    </span>
+                  </button>
+                </li>
+              ) : (
               <li key={c.id}>
                 <button onClick={() => onOpen(c.id)} className="flex w-full items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-left text-sm hover:bg-line/50">
                   <span className="min-w-0 truncate">{c.name ?? KIND[c.kind]?.label}</span>
@@ -166,7 +218,8 @@ export function PlacePanel({
                   </span>
                 </button>
               </li>
-            ))}
+              ),
+            )}
           </ul>
         </section>
       )}

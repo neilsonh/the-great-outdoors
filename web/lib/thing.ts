@@ -1,5 +1,6 @@
 import { STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
+import type { GradeCount } from "@/lib/grades";
 
 export type Night = { night: string; available: number; reserved: number; walk_up: number; closed: number };
 
@@ -22,7 +23,8 @@ export type Thing = {
   avalanche: { zone: string; center: string; danger: string | null; danger_level: number | null; day: string } | null;
   fire: { fire: string; acres: number | null } | null;
   inside: { kind: string; count: number }[];
-  children: { id: string; kind: string; name: string | null; detail: string | null; count: number | null }[];
+  children: { id: string; kind: string; name: string | null; detail: string | null; count: number | null; stars: number | null; types: string[] | null }[];
+  grades: GradeCount[];
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
 };
@@ -64,7 +66,7 @@ const INSIDE = `
 SELECT kind, COUNT(*)::int AS count FROM things WHERE parent_id = $1 AND status = 'active' GROUP BY kind ORDER BY 2 DESC
 `;
 const CHILDREN = `
-SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count,
+SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count, (c.facts->>'stars')::float AS stars, c.facts->'types' AS types,
        COALESCE(c.facts->>'grade_yds', c.facts->>'grade_vscale', c.facts->>'grade_french', c.facts->>'difficulty',
                 c.facts->>'type', c.facts->>'lift_type') AS detail
 FROM things c
@@ -73,6 +75,17 @@ WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind <> 'campsite'
 ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind),
          (c.facts->>'routes')::int DESC NULLS LAST, (c.facts->>'stars')::numeric DESC NULLS LAST, c.name
 LIMIT 400
+`;
+const GRADES = `
+WITH RECURSIVE under AS (
+  SELECT c.id, c.kind, c.facts FROM things c
+  WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind IN ('climbing_area', 'crag', 'climbing_route')
+  UNION ALL
+  SELECT c.id, c.kind, c.facts FROM things c JOIN under u ON c.parent_id = u.id
+  WHERE c.status = 'active' AND c.kind IN ('climbing_area', 'crag', 'climbing_route')
+)
+SELECT facts->>'grade_yds' AS yds, facts->>'grade_vscale' AS v, COUNT(*)::int AS count
+FROM under WHERE kind = 'climbing_route' GROUP BY 1, 2
 `;
 const TRAILS = `
 SELECT t.id, t.name, (t.facts->>'length_m')::int AS length_m
@@ -86,8 +99,9 @@ WHERE thing_id = $1 AND night >= current_date AND night < current_date + 28 ORDE
 
 export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
-  const [thing, snow, avalanche, fire, inside, trails, nights, children] = await Promise.all(
-    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN].map((sql) => db.query(sql, [id])),
+  const climbing = /^(AR|CR)-/.test(id);
+  const [thing, snow, avalanche, fire, inside, trails, nights, children, grades] = await Promise.all(
+    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
   );
   if (thing.rows.length === 0) return null;
   return {
@@ -99,5 +113,6 @@ export async function loadThing(id: string): Promise<Thing | null> {
     trails: trails.rows,
     nights: nights.rows,
     children: children.rows,
+    grades: grades.rows,
   };
 }
