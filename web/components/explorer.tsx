@@ -24,6 +24,10 @@ const SEARCH_DELAY_MS = 180;
 const MOST_FAN_ROOM = 110;
 
 
+function fitPadding() {
+  return window.innerWidth >= 768 ? { top: 90, bottom: 90, right: 90, left: 460 } : { top: 200, bottom: 90, right: 50, left: 50 };
+}
+
 const CLICK_REACH = 8;
 const TOUCH_REACH = 14;
 
@@ -154,7 +158,12 @@ export function Explorer() {
       const found = under(THINGS)[0] ?? (layered ? undefined : park);
       const id = typeof found?.properties?.id === "string" ? found.properties.id : null;
       setMenu(false);
-      if (found?.properties?.kind === "climbing_state" || Number(found?.properties?.parks) > 1) {
+      if (Number(found?.properties?.parks) > 1 && typeof found?.properties?.box === "string") {
+        const [w, s, e, n] = found.properties.box.split(",").map(Number);
+        instance.fitBounds([w, s, e, n], { padding: fitPadding(), maxZoom: 12, duration: 700 });
+        return;
+      }
+      if (found?.properties?.kind === "climbing_state") {
         instance.easeTo({ center: event.lngLat, zoom: instance.getZoom() + 2, duration: 600 });
         return;
       }
@@ -403,7 +412,7 @@ export function Explorer() {
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                     </span>
-                  ) : mode === "camping" || item.mark === "swatch" ? (
+                  ) : item.mark === "plain" || item.mark === "swatch" ? (
                     <span className="size-2.5 rounded-full ring-1 ring-white" style={{ background: color }} />
                   ) : (
                     <span aria-hidden className="size-4 bg-contain" style={{ backgroundImage: `url("${discUrl(MARK_OF[activeMode.kinds.find((k) => MARK_OF[k])!], color, item.mark === "ring")}")` }} />

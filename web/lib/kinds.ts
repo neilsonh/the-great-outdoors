@@ -3,14 +3,15 @@ import { LEVEL } from "./levels.ts";
 
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
-export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line" | "double" | "swatch"; label: string; color?: string }[] }[] = [
+export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "plain" | "ring" | "line" | "double" | "swatch"; label: string; color?: string }[] }[] = [
   {
     id: "camping",
     label: "Camping",
     color: "#2f6b4f",
     kinds: ["campground", "campsite"],
     legend: [
-      { mark: "dot", label: "Campground" },
+      { mark: "dot", label: "Bookable campground" },
+      { mark: "plain", label: "Campground" },
     ],
   },
   {

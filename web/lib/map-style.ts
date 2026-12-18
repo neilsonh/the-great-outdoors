@@ -386,7 +386,7 @@ function overlay(o: StyleOptions): Layer[] {
   const camping = o.mode === "camping";
   const radiusStops: unknown[] = camping ? [5, 2.6, 9, 4.6, 12, 6.5, 15, 8] : steps();
   const dotSize = ["interpolate", ["linear"], ["zoom"], ...radiusStops.map((v, i) => (i % 2 ? ["*", ["case", small, CAMPSITE_SHARE, 1], ["/", v, DOT_RADIUS]] : v))];
-  const marked = HAS_MARK;
+  const marked = camping ? ["all", HAS_MARK, ["==", ["get", "bookable"], true]] : HAS_MARK;
   const isCampground = ["==", ["get", "kind"], "campground"];
   const importance = ["case", ["==", ["get", "bookable"], true], RANK.bookable, small, RANK.minor, RANK.place];
   const picked = ["all", isSelected, ["!", ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]]]];

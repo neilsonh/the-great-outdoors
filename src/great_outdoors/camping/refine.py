@@ -260,7 +260,29 @@ UPDATE things t SET shape = o.shape FROM outlined o WHERE t.id = o.id
 """
 PADUS = "padus"
 PARK_NAME_FILLER = OUTLINE_FILLER + "|monuments?|preserves?|and|&"
-NATIONAL_PARK = "National (Park( and Preserve)?|Preserve|Monument|Recreation Area|Seashore|Lakeshore)$"
+GROUP_GAP_PX = 44
+GROUP_ZOOMS = (4, 8)
+WEB_MERCATOR_M = 40075016.686
+TILE_PX = 512
+STATE_PARK_GROUPS = f"""
+DROP TABLE IF EXISTS state_park_groups;
+CREATE TABLE state_park_groups AS
+WITH parks AS (
+    SELECT id, facts->>'state' AS state,
+           ST_Transform(CASE WHEN shape IS NULL OR shape && geom THEN geom ELSE ST_PointOnSurface(shape) END, 3857) AS spot
+    FROM things WHERE kind = 'recreation_area' AND status = 'active' AND facts->>'park_type' = 'state' AND geom IS NOT NULL
+), clustered AS (
+    SELECT z, p.*, ST_ClusterDBSCAN(p.spot, eps := {GROUP_GAP_PX} * {WEB_MERCATOR_M} / ({TILE_PX} * 2 ^ z), minpoints := 1)
+             OVER (PARTITION BY z, state) AS g
+    FROM parks p, generate_series({GROUP_ZOOMS[0]}, {GROUP_ZOOMS[1]}) z
+)
+SELECT z AS zoom, array_agg(id ORDER BY id) AS members, COUNT(*)::int AS parks, mode() WITHIN GROUP (ORDER BY state) AS state,
+       ST_Transform(ST_Centroid(ST_Collect(spot)), 4326) AS geom, ST_Transform(ST_Envelope(ST_Collect(spot)), 4326) AS box
+FROM clustered GROUP BY z, state, g;
+CREATE INDEX ON state_park_groups USING gist (geom);
+"""
+
+NATIONAL_PARK = "National (Park( and Preserve)?|Preserve|Reserve|Monument|Recreation Area|Seashore|Lakeshore)$"
 MONUMENT = "^(?!.*(Marine|World War|Wwii)).* National (Volcanic )?Monument$"
 SMALLEST_PARK_ACRES = 100
 LAND_PARKS = f"""
@@ -326,7 +348,7 @@ FROM land_parks l WHERE NOT EXISTS (SELECT 1 FROM known_parks k WHERE k.source_i
 PARK_TYPES = f"""
 UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
     WHEN name ~* 'national (forest|grassland)' THEN 'forest'
-    WHEN name ~* 'national (parks?|preserve|(volcanic )?monument|recreation area|seashore|lakeshore|and state parks)\\M'
+    WHEN name ~* 'national (parks?|preserve|reserve|(volcanic )?monument|recreation area|seashore|lakeshore|and state parks)\\M'
         THEN 'national'
     WHEN name ~* '\\mstate\\M' OR facts->>'booking_system' !~* 'recreation.gov|county|metro|regional' THEN 'state'
     ELSE 'other' END)
@@ -480,6 +502,8 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
     counts["relabelled"] = relabelled
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     run(VIEWS)
+    conn.execute(STATE_PARK_GROUPS)
+    counts["state_park_groups"] = conn.execute("SELECT COUNT(*) FROM state_park_groups").fetchone()[0]
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(
             "SELECT COUNT(*) FROM things WHERE kind = %s AND status = 'active'", (kind,)

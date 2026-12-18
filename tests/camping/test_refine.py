@@ -358,6 +358,47 @@ class CampingRulesTests(unittest.TestCase):
                 ],
             )
 
+    def public_land(self, units):
+        self.conn.execute(
+            "CREATE SCHEMA src_padus;"
+            "CREATE TABLE src_padus.fee (fid int, unit_nm text, state_nm text, gis_acres float, mang_name text,"
+            " mang_type text, own_type text, des_tp text, geom geometry(MultiPolygon, 4326));"
+            "CREATE TABLE src_padus.fee_pieces (fid int, geom geometry(Polygon, 4326));"
+            "CREATE TABLE src_padus.designation (LIKE src_padus.fee);"
+        )
+        for fid, (name, state, manager, level, kind, lon, lat) in enumerate(units):
+            self.conn.execute(
+                "INSERT INTO src_padus.fee VALUES (%s, %s, %s, 5000, %s, %s, %s, %s,"
+                " ST_Multi(ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.01)))",
+                (fid, name, state, manager, level, level, kind, lon, lat),
+            )
+
+    def test_a_national_reserve_is_a_national_park_unit(self):
+        self.facility(1, "Upper Pines")
+        self.public_land([("City of Rocks National Reserve", "ID", "NPS", "FED", "NCA", -113.7, 42.07)])
+        self.build()
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT name, facts->>'park_type' FROM things WHERE kind = 'recreation_area' AND name ~ 'Rocks'"
+            ).fetchall(),
+            [("City of Rocks National Reserve", "national")],
+        )
+
+    def test_state_parks_group_within_their_state_zoomed_out_and_part_zoomed_in(self):
+        self.facility(1, "Upper Pines")
+        self.public_land(
+            [
+                ("Goblin Valley State Park", "UT", "SPR", "STAT", "SP", -110.70, 38.57),
+                ("Green River State Park", "UT", "SPR", "STAT", "SP", -110.15, 38.99),
+                ("Bear Lake State Park", "ID", "SPR", "STAT", "SP", -111.30, 42.20),
+            ]
+        )
+        self.build()
+        groups = self.conn.execute(
+            "SELECT zoom, parks, state FROM state_park_groups WHERE zoom IN (4, 8) ORDER BY zoom, state, parks"
+        ).fetchall()
+        self.assertEqual(groups, [(4, 1, "ID"), (4, 2, "UT"), (8, 1, "ID"), (8, 1, "UT"), (8, 1, "UT")])
+
     def test_a_park_whose_listings_all_go_stays_on_the_map_from_the_public_land_map(self):
         self.facility(1, "Grandview Shelter")
         self.conn.execute(

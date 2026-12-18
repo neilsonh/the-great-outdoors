@@ -1,7 +1,6 @@
 import { database } from "@/lib/db";
 import { LEVEL } from "@/lib/levels";
 
-const GROUP_CELLS = 6;
 import { parkLayerOf } from "@/lib/park-layers";
 import { tileAt, tileResponse, type TileParams } from "@/lib/tile";
 
@@ -36,20 +35,17 @@ WITH env AS (
           WHEN 'forest' THEN false
           WHEN 'state' THEN $1 >= ${LEVEL.statePark}
           ELSE $1 >= 9 OR area >= $6 END
-), grouped AS (
-  SELECT p.*, floor((ST_X(p.spot) - ST_XMin(env.e)) / ((ST_XMax(env.e) - ST_XMin(env.e)) / ${GROUP_CELLS})) AS gx,
-         floor((ST_Y(p.spot) - ST_YMin(env.e)) / ((ST_YMax(env.e) - ST_YMin(env.e)) / ${GROUP_CELLS})) AS gy
-  FROM placed p, env
-  WHERE p.frame = 'state' AND $1 < ${LEVEL.stateParksApart} AND ST_Intersects(p.spot, env.e)
 ), badges AS (
-  SELECT id, kind, name, frame, layer, art, vertical, nordic, rank, 1 AS parks, ST_AsMVTGeom(spot, env.e, 4096, 400) AS geom
+  SELECT id, kind, name, frame, layer, art, vertical, nordic, rank, 1 AS parks, NULL AS box, ST_AsMVTGeom(spot, env.e, 4096, 400) AS geom
   FROM placed, env
   WHERE NOT (frame = 'state' AND $1 < ${LEVEL.stateParksApart})
   UNION ALL
-  SELECT CASE WHEN count(*) = 1 THEN min(id) END, 'recreation_area', CASE WHEN count(*) = 1 THEN min(name) ELSE count(*) || ' state parks' END,
-         'state', 'state_parks', mode() WITHIN GROUP (ORDER BY art), 0, false, 4 - LEAST(count(*) / 10.0, 1), count(*)::int,
-         ST_AsMVTGeom(ST_Centroid(ST_Collect(spot)), env.e, 4096, 400)
-  FROM grouped, env GROUP BY gx, gy, env.e
+  SELECT CASE WHEN g.parks = 1 THEN g.members[1] END, 'recreation_area', CASE WHEN g.parks = 1 THEN t.name ELSE g.parks || ' state parks' END,
+         'state', 'state_parks', COALESCE(g.state, ''), 0, false, CASE WHEN g.parks = 1 THEN 4 ELSE 1 - LEAST(g.parks / 100.0, 0.5) END, g.parks,
+         concat_ws(',', ST_XMin(g.box), ST_YMin(g.box), ST_XMax(g.box), ST_YMax(g.box)),
+         ST_AsMVTGeom(ST_Transform(g.geom, 3857), env.e, 4096, 400)
+  FROM state_park_groups g LEFT JOIN things t ON t.id = g.members[1], env
+  WHERE $1 < ${LEVEL.stateParksApart} AND g.zoom = $1 AND g.geom && env.b
 )
 SELECT COALESCE((SELECT ST_AsMVT(outlines, 'outlines', 4096, 'geom') FROM outlines WHERE geom IS NOT NULL), '') ||
        COALESCE((SELECT ST_AsMVT(badges, 'badges', 4096, 'geom') FROM badges WHERE geom IS NOT NULL), '') AS tile`;
