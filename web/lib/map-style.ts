@@ -446,6 +446,7 @@ function overlay(o: StyleOptions): Layer[] {
       type: "symbol",
       source,
       "source-layer": "places",
+      minzoom: o.mode === "climbing" ? 0 : LEVEL.placeName,
       filter: ["all", ["has", "name"], notInBadge, ["any", ["<", ["zoom"], near], ["!", marked]]],
       layout: {
         visibility: o.focus ? "none" : "visible",
@@ -502,7 +503,7 @@ function overlay(o: StyleOptions): Layer[] {
             "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)],
             "icon-padding": 1,
             "symbol-sort-key": importance,
-            "text-field": o.focus ? "" : ["coalesce", ["get", "name"], ""],
+            "text-field": o.focus ? "" : ["step", ["zoom"], "", LEVEL.placeName, ["coalesce", ["get", "name"], ""]],
             "text-font": REGULAR,
             "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
             "text-variable-anchor": ["top", "bottom", "left", "right"],

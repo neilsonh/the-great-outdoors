@@ -8,6 +8,7 @@ export const LEVEL = {
   campground: 7,
   bikePark: 9,
   trail: 10,
+  placeName: 10,
   permitZone: 11,
   snowArea: 11,
   trailhead: 12,
