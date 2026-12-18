@@ -10,7 +10,6 @@
 | Bendigo State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880101) |
 | Black Moshannon State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880102) |
 | Blue Knob State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880302) |
-| Buchanan's Birthplace State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880323) |
 | Buchanan State Forest | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880263) |
 | Caledonia State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880303) |
 | Canoe Creek State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880318) |
@@ -59,7 +58,6 @@
 | Mcconnells Mill State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880209) |
 | Memorial Lake State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880424) |
 | Michaux State Forest | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=883550) |
-| Mont Alto State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880308) |
 | Moraine State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880210) |
 | Moshannon State Forest | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880255) |
 | MT Pisgah State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880132) |
@@ -88,7 +86,6 @@
 | Rothrock State Forest | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880264) |
 | Ryerson Station State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880214) |
 | Salt Springs State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880448) |
-| Samuel S Lewis State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880312) |
 | Shawnee State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880313) |
 | Shikellamy State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880131) |
 | Simon B Elliott State Park | [book](https://pennsylvaniastateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=PA&parkId=880127) |
