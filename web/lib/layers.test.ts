@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avalancheSection, dayText, layersFrom, layersParam, roadSection, seasonText, snowSection } from "./layers.ts";
+import { avalancheSection, dayText, landSection, layersFrom, layersParam, roadSection, seasonText, snowSection } from "./layers.ts";
 
 test("a shared link keeps the layers that were on", () => {
   assert.deepEqual(layersFrom(null), ["parks"]);
@@ -29,4 +29,15 @@ test("danger and depth take their own colours", () => {
   assert.equal(avalancheSection({ level: -1, danger: "no rating" }).title, "No rating");
   assert.equal(avalancheSection({ level: 3, danger: "considerable", url: "javascript:x" }).url, undefined);
   assert.notEqual(snowSection({ depth: 11 }).color, snowSection({ depth: 12 }).color);
+});
+
+test("land named after the office that runs it is called by its owner, with the office as a row", () => {
+  const land = (name: string | null) =>
+    landSection({ fid: 1, owner: "blm", name, manager: "BLM", access: "OA", acres: 10, inside: [] });
+  assert.equal(land("Richfield  Field Office").title, "BLM land");
+  assert.deepEqual(land("Richfield  Field Office").rows.find(([label]) => label === "Field office"), ["Field office", "Richfield Field Office"]);
+  assert.equal(land("National Public Lands").title, "BLM land");
+  assert.equal(land("National Public Lands").rows.some(([label]) => label === "Field office"), false);
+  assert.equal(land("The Hogback").title, "The Hogback");
+  assert.equal(land(null).title, "BLM land");
 });

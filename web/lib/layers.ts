@@ -131,15 +131,20 @@ export function parkSection(p: Props): Section {
   return { key: "park", kicker: "Park", color: PARK_COLOR, title: String(p.name), rows: [], opens: String(p.id) };
 }
 
+const AN_OFFICE = /\b(field|district) office$|^national public lands$/i;
+
 export function landSection(land: Land): Section {
   const owner = ownerOf(land.owner);
+  const name = land.name?.replace(/\s+/g, " ").trim() || null;
+  const office = name && AN_OFFICE.test(name) ? name : null;
   return {
     key: "land",
     kicker: "Public land",
     color: owner.color,
-    title: land.name ?? `${owner.label} land`,
+    title: office || !name ? `${owner.label} land` : name,
     rows: kept([
       ["Managed by", managerName(land.manager)],
+      ["Field office", office && /office$/i.test(office) ? office : null],
       ["Access", accessLabel(land.access) ?? "Not known"],
       ["Size", land.acres ? whole(land.acres, "acres") : null],
       ...land.inside.map((d): [string, string] => [DESIGNATIONS[d.type], d.name]),
