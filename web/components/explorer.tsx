@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
-import { badgeUrl, imageOf, unreadableStateLogo } from "@/lib/badges";
+import { imageOf } from "@/lib/badges";
 import { donutOf } from "@/lib/donut";
 import { MARK_OF, discOf, discUrl, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
@@ -36,15 +36,6 @@ function drawBadge(instance: MapLibre, id: string) {
     canvas.width = canvas.height = size;
     const pen = canvas.getContext("2d")!;
     pen.drawImage(image, 0, 0, size, size);
-    if (unreadableStateLogo(id, pen.getImageData(0, 0, size, size).data, size)) {
-      image.onload = () => {
-        pen.clearRect(0, 0, size, size);
-        pen.drawImage(image, 0, 0, size, size);
-        if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
-      };
-      image.src = badgeUrl("state", "pines");
-      return;
-    }
     if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
   };
   image.src = url;
