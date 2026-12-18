@@ -56,7 +56,7 @@ Each kind has a view with typed columns over `things` (`climbing_routes`, `crags
 
 - **Sources are ranked per field.** A dedicated source beats OpenStreetMap on its speciality (grades, temperatures, bookings); OpenStreetMap is often best for where something is.
 - **Matching is strict.** Records join on a shared ID, or on a close distance with a near-identical name. Anything less is left as its own thing and written to `possible_matches`. Two entries are easy to join later; a wrong join corrupts both. A person can settle a possible match or place a thing with no point; those decisions are kept in `core/hand_matches.csv` and `core/hand_locations.csv` and applied on every build.
-- **Names are compared without articles, apostrophes or spacing**, so "Bookend, The" equals "The Book End", by trigram similarity (`name_likeness`).
+- **Names are compared without articles, apostrophes, accents or spacing**, so "Bookend, The" equals "The Book End", by trigram similarity (`name_likeness`).
 - **Nothing is deleted.** A thing whose source records all disappear is marked `gone` and keeps its ID; one its source says has shut is `closed`; one replaced by another points at it with `replaced_by`.
 - **Builds take turns.** Each build is one transaction holding a database lock, so two builds never hand out IDs at once.
 - **The crosswalk is read first on every rebuild**, which is what keeps IDs permanent.
