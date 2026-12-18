@@ -355,6 +355,7 @@ class CampingRulesTests(unittest.TestCase):
                     ("RA-0000003", "Sand To Snow National Monument", "national", 0.08),
                     ("RA-0000004", "Santa Rosa And San Jacinto National Monument", "national", 0.06),
                     ("RA-0000005", "Goblin Valley State Park", "state", 0.04),
+                    ("RA-0000006", "Tiny State Park", "state", 0.04),
                 ],
             )
 
@@ -382,6 +383,52 @@ class CampingRulesTests(unittest.TestCase):
                 "SELECT name, facts->>'park_type' FROM things WHERE kind = 'recreation_area' AND name ~ 'Rocks'"
             ).fetchall(),
             [("City of Rocks National Reserve", "national")],
+        )
+
+    def test_every_state_park_comes_in_but_a_sliver_over_the_state_line_joins_its_park(self):
+        self.facility(1, "Upper Pines")
+        self.public_land(
+            [
+                ("Jay Cooke State Park", "MN", "SPR", "STAT", "SP", -92.37, 46.65),
+                ("Jay Cooke State Park", "WI", "SPR", "STAT", "SP", -92.355, 46.65),
+                ("Jenness Beach State Park", "NH", "SPR", "STAT", "SP", -70.76, 42.98),
+                ("Big Bay State Park 4", "WI", "SPR", "STAT", "SP", -90.67, 46.79),
+                ("Mayo River State Park", "NC", "SPR", "STAT", "SP", -79.95, 36.52),
+                ("Mayo River State Park", "VA", "SPR", "STAT", "SP", -79.95, 36.535),
+            ]
+        )
+        self.conn.execute(
+            "UPDATE src_padus.fee SET gis_acres = 2, geom = ST_Multi(ST_Expand(ST_Centroid(geom), 0.002))"
+            " WHERE state_nm IN ('WI', 'NH')"
+        )
+        self.build()
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT name, facts->>'state' FROM things WHERE kind = 'recreation_area' AND name ~ 'State' ORDER BY name"
+            ).fetchall(),
+            [
+                ("Jay Cooke State Park", "MN"),
+                ("Jenness Beach State Park", "NH"),
+                ("Mayo River State Park", "NC"),
+                ("Mayo River State Park", "VA"),
+            ],
+        )
+
+    def test_a_booked_state_park_takes_the_outline_of_state_land_of_its_name_without_adding_that_land(self):
+        self.facility(1, "Upper Pines")
+        self.bookings.execute("UPDATE places SET name = 'Koreshan State Park', state = 'FL'")
+        self.public_land(
+            [
+                ("Koreshan State Historic Site", "FL", "SPR", "STAT", "SHCA", YOSEMITE[1], YOSEMITE[0]),
+                ("Tate's Hell State Forest", "FL", "SFR", "STAT", "SRMA", YOSEMITE[1] + 0.2, YOSEMITE[0]),
+            ]
+        )
+        self.build()
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT name, shape IS NOT NULL FROM things WHERE kind = 'recreation_area' AND status = 'active'"
+            ).fetchall(),
+            [("Koreshan State Park", True)],
         )
 
     def test_state_parks_group_within_their_state_zoomed_out_and_part_zoomed_in(self):

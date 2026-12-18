@@ -284,7 +284,9 @@ CREATE INDEX ON state_park_groups USING gist (geom);
 
 NATIONAL_PARK = "National (Park( and Preserve)?|Preserve|Reserve|Monument|Recreation Area|Seashore|Lakeshore)$"
 MONUMENT = "^(?!.*(Marine|World War|Wwii)).* National (Volcanic )?Monument$"
-SMALLEST_PARK_ACRES = 100
+SLIVER_SHARE = 0.05
+STATE_LAND_DESIGNATIONS = ("SHCA", "SREC", "SRMA", "SCA")
+STATE_PARK_NAME = "state ((resort|historic|historical|canal) )?park$|state (beach|recreation area|reservation)$"
 LAND_PARKS = f"""
 DROP TABLE IF EXISTS land_parks;
 CREATE TEMP TABLE land_parks AS
@@ -310,7 +312,11 @@ WITH park_service AS (
     UNION ALL
     SELECT 'state', state_nm, unit_nm, gis_acres, geom, unit_nm FROM src_padus.fee
     WHERE des_tp = 'SP' AND 'STAT' IN (mang_type, CASE WHEN mang_type = 'UNK' THEN own_type END)
-      AND unit_nm ~* 'state park$'
+      AND unit_nm ~* '{STATE_PARK_NAME}'
+    UNION ALL
+    SELECT 'state_land', state_nm, unit_nm, gis_acres, geom, unit_nm FROM src_padus.fee
+    WHERE des_tp = ANY('{{{",".join(STATE_LAND_DESIGNATIONS)}}}')
+      AND 'STAT' IN (mang_type, CASE WHEN mang_type = 'UNK' THEN own_type END)
 )
 SELECT type || '|' || COALESCE(state || '|', '') || base AS source_id, type, state,
        CASE WHEN count(DISTINCT unit_nm) = 1 OR NOT bool_or(unit_nm ~ 'Preserve$')
@@ -318,7 +324,10 @@ SELECT type || '|' || COALESCE(state || '|', '') || base AS source_id, type, sta
             ELSE base || CASE WHEN bool_or(unit_nm ~ 'Park$') THEN ' National Park & Preserve'
                               ELSE ' National Monument & Preserve' END END AS name,
        ST_Multi(ST_Union(geom)) AS shape
-FROM units GROUP BY type, state, base HAVING type = 'national' OR sum(gis_acres) >= {SMALLEST_PARK_ACRES};
+FROM units GROUP BY type, state, base;
+DELETE FROM land_parks s USING land_parks b
+WHERE s.type = 'state' AND b.type = 'state' AND s.state <> b.state AND lower(s.name) = lower(b.name)
+  AND ST_DWithin(s.shape, b.shape, 0.01) AND ST_Area(s.shape) < {SLIVER_SHARE} * ST_Area(b.shape);
 CREATE INDEX ON land_parks USING gist (shape);
 ANALYZE land_parks;
 DROP TABLE IF EXISTS known_parks;
@@ -334,6 +343,21 @@ WHERE t.kind = '{AREA}' AND t.status = 'active'
   AND name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') >= {OUTLINE_LIKENESS}
 ORDER BY t.id, name_likeness(t.name, l.name, '{PARK_NAME_FILLER}') DESC, l.shape <-> t.geom;
 """
+STATE_LAND_FILLER = PARK_NAME_FILLER + "|state|historic(al)?|sites?|recreation|areas?|shs|forest|natural|reservation"
+OUTLINE_FROM_STATE_LAND_AROUND = f"""
+UPDATE things t SET shape = m.shape
+FROM (
+    SELECT DISTINCT ON (t.id) t.id, l.shape
+    FROM things t
+    JOIN land_parks l ON l.type <> 'national' AND ST_Intersects(l.shape, t.geom)
+    WHERE t.kind = '{AREA}' AND t.status = 'active' AND t.shape IS NULL AND t.name !~* 'national'
+      AND EXISTS (SELECT 1 FROM thing_sources x WHERE x.thing_id = t.id AND x.source = 'booking_area')
+      AND NOT EXISTS (SELECT 1 FROM known_parks k WHERE k.source_id = l.source_id)
+      AND name_likeness(t.name, l.name, '{STATE_LAND_FILLER}') >= {OUTLINE_LIKENESS}
+    ORDER BY t.id, name_likeness(t.name, l.name, '{STATE_LAND_FILLER}') DESC, ST_Area(l.shape)
+) m
+WHERE t.id = m.id
+"""
 WHOLE_NATIONAL_PARKS = """
 UPDATE things t SET shape = k.shape FROM known_parks k WHERE t.id = k.id AND (k.type = 'national' OR t.shape IS NULL)
 """
@@ -343,7 +367,7 @@ SELECT '{PADUS}', l.source_id, l.name, ST_PointOnSurface(l.shape), l.shape,
        jsonb_strip_nulls(jsonb_build_object('state', l.state)),
        jsonb_strip_nulls(jsonb_build_object(
            'name', '{PADUS}', 'location', '{PADUS}', 'state', CASE WHEN l.state IS NOT NULL THEN '{PADUS}' END))
-FROM land_parks l WHERE NOT EXISTS (SELECT 1 FROM known_parks k WHERE k.source_id = l.source_id)
+FROM land_parks l WHERE l.type <> 'state_land' AND NOT EXISTS (SELECT 1 FROM known_parks k WHERE k.source_id = l.source_id)
 """
 PARK_TYPES = f"""
 UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
@@ -464,6 +488,7 @@ def parks_from_public_land(conn, build_id):
         return {}
     conn.execute(LAND_PARKS)
     conn.execute(WHOLE_NATIONAL_PARKS)
+    conn.execute(OUTLINE_FROM_STATE_LAND_AROUND)
     things.empty_stage(conn)
     conn.execute(PARKS_NOT_BOOKED)
     return {"parks_from_public_land": things.apply(conn, AREA, build_id)}
