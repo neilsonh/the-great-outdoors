@@ -72,11 +72,11 @@ class StampsTests(unittest.TestCase):
         stamps.build(self.conn, lambda line: None)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM thing_layers").fetchone()[0], 2)
 
-    def burn(self, current):
+    def burn(self, current, attributes="{}"):
         self.conn.execute(
             "INSERT INTO src_wildfire.perimeters (id, name, category, acres, attributes, current, geom)"
-            " VALUES ('f1', 'Alta Fire', 'Wildfire Daily Fire Perimeter', 1200, '{}', %s, %s)",
-            (current, ZONE),
+            " VALUES ('f1', 'Alta Fire', 'Wildfire Daily Fire Perimeter', 1200, %s, %s, %s)",
+            (attributes, current, ZONE),
         )
         stamps.build(self.conn, lambda line: None)
         return self.conn.execute("SELECT thing_id, fire, acres FROM thing_wildfire").fetchall()
@@ -86,6 +86,15 @@ class StampsTests(unittest.TestCase):
 
     def test_a_fire_that_left_the_feed_no_longer_shows(self):
         self.assertEqual(self.burn(current=False), [])
+
+    def test_a_fully_contained_fire_no_longer_shows(self):
+        self.assertEqual(self.burn(current=True, attributes='{"attr_PercentContained": 100}'), [])
+
+    def test_a_partly_contained_fire_still_shows(self):
+        self.assertEqual(self.burn(True, '{"attr_PercentContained": 90}'), [("SK-0000001", "Alta Fire", 1200)])
+
+    def test_a_prescribed_burn_does_not_show(self):
+        self.assertEqual(self.burn(current=True, attributes='{"attr_IncidentTypeCategory": "RX"}'), [])
 
     def test_a_thing_gets_its_state_and_the_smallest_public_land_around_it(self):
         self.conn.execute(LAND)

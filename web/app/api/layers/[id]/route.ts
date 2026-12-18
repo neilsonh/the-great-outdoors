@@ -4,7 +4,7 @@ const FEATURES: Record<string, string> = {
   fires: `
     SELECT jsonb_build_object('name', name, 'category', category, 'acres', round(acres), 'found', discovered_at::date, 'updated', updated_at::date) AS properties,
            ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.0003), 5)::jsonb AS geometry
-    FROM src_wildfire.perimeters WHERE current`,
+    FROM burning_fires`,
   avalanche: `
     SELECT jsonb_build_object('name', z.name, 'center', z.center, 'url', z.link, 'danger', f.danger, 'level', COALESCE(f.danger_level, -1), 'day', f.day) AS properties,
            ST_AsGeoJSON(z.geom, 5)::jsonb AS geometry

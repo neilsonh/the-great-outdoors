@@ -22,6 +22,7 @@ PADUS_STAMP = """
         ORDER BY t.id, f.gis_acres
 """
 SNOW_STATION_REACH_M = 48000
+PRESCRIBED_BURN = "RX"
 STAMPS = {
     SNOW_STATION: f"""
         INSERT INTO thing_layers (thing_id, layer, value)
@@ -85,11 +86,15 @@ LEFT JOIN thing_layers s ON s.thing_id = t.id AND s.layer = '{STATE}'
 LEFT JOIN thing_layers l ON l.thing_id = t.id AND l.layer = '{PUBLIC_LAND}'
 LEFT JOIN thing_layers p ON p.thing_id = t.id AND p.layer = '{PROTECTED_AREA}'
 WHERE t.status <> 'gone';
+CREATE OR REPLACE VIEW burning_fires AS
+SELECT * FROM src_wildfire.perimeters
+WHERE current AND attributes->>'attr_IncidentTypeCategory' IS DISTINCT FROM '{PRESCRIBED_BURN}'
+  AND COALESCE((attributes->>'attr_PercentContained')::numeric, 0) < 100;
 CREATE OR REPLACE VIEW thing_wildfire AS
 SELECT t.id AS thing_id, p.id AS perimeter_id, p.name AS fire, p.category, p.acres, p.discovered_at, p.updated_at
-FROM src_wildfire.perimeters p
+FROM burning_fires p
 JOIN things t ON ST_Contains(p.geom, t.geom)
-WHERE p.current AND t.status <> 'gone';
+WHERE t.status <> 'gone';
 """
 
 
