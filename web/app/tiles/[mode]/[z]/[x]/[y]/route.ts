@@ -1,7 +1,6 @@
 import { IN_PARK, STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import { MODES, kindsAt } from "@/lib/kinds";
-import { LEVEL } from "@/lib/levels";
 
 const TILE = `
 WITH env AS (
@@ -17,7 +16,6 @@ WITH env AS (
   FROM things t, env
   WHERE t.status = 'active' AND t.geom && env.b
     AND t.kind = ANY($4)
-    AND (t.kind <> 'campground' OR $1 >= ${LEVEL.otherCampground} OR t.facts ? 'booking_system')
     AND (t.kind <> 'climbing_area' OR COALESCE((t.facts->>'routes')::int, 0) >= $6)
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)
     AND $8 <> 'climbing'

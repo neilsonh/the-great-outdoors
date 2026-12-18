@@ -19,6 +19,7 @@ export const CHOSEN = "#ff5a36";
 const FEEDS = { fires: "Fires: NIFC", avalanche: "Avalanche.org", snow: "Snow: NRCS SNOTEL" };
 const REGULAR = ["Noto Sans Regular"];
 const BOLD = ["Noto Sans Bold"];
+const CAMPSITE_SHARE = 0.5;
 const ITALIC = ["Noto Sans Italic"];
 
 const DANGER_COLOR = ["match", ["get", "level"], ...DANGER.flatMap((color, level) => (color ? [level, color] : [])), UNRATED];
@@ -383,8 +384,8 @@ function overlay(o: StyleOptions): Layer[] {
   const steps = (scale = 1) => [...(near > 5 ? [5, 2.8 * scale, near - 0.5, 4.6 * scale] : []), near, ["*", scale, sized(10.5)], 15, ["*", scale, sized(13)]];
   const camping = o.mode === "camping";
   const radiusStops: unknown[] = camping ? [5, 2.6, 9, 4.6, 12, 6.5, 15, 8] : steps();
-  const dotSize = ["interpolate", ["linear"], ["zoom"], ...radiusStops.map((v, i) => (i % 2 ? ["/", v, DOT_RADIUS] : v))];
-  const marked = camping ? ["has", "logo"] : HAS_MARK;
+  const dotSize = ["interpolate", ["linear"], ["zoom"], ...radiusStops.map((v, i) => (i % 2 ? ["*", ["case", small, CAMPSITE_SHARE, 1], ["/", v, DOT_RADIUS]] : v))];
+  const marked = HAS_MARK;
   const isCampground = ["==", ["get", "kind"], "campground"];
   const importance = ["case", ["==", ["get", "bookable"], true], RANK.bookable, small, RANK.minor, RANK.place];
   const picked = ["all", isSelected, ["!", ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]]]];
@@ -440,6 +441,25 @@ function overlay(o: StyleOptions): Layer[] {
       paint: { "text-color": satellite ? "#ffffff" : "#3b3027", "text-halo-color": halo, "text-halo-width": 1.5 },
     },
     ...snow(o),
+    {
+      id: "place-name",
+      type: "symbol",
+      source,
+      "source-layer": "places",
+      filter: ["all", ["has", "name"], notInBadge, ["any", ["<", ["zoom"], near], ["!", marked]]],
+      layout: {
+        visibility: o.focus ? "none" : "visible",
+        "text-field": ["get", "name"],
+        "text-font": ["case", ["in", ["get", "kind"], ["literal", ["ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
+        "text-variable-anchor": ["top", "bottom", "left", "right"],
+        "text-radial-offset": o.mode === "climbing" ? ["interpolate", ["linear"], ["get", "count"], 1, 0.7, 100, 1.5, 10000, 2] : ["step", ["zoom"], 0.7, near, camping ? 0.85 : 1.2],
+        "text-max-width": 8,
+        "text-optional": true,
+        "symbol-sort-key": ["-", ["match", ["get", "kind"], ["ski_area", "permit", "climbing_area"], 0, ["campsite", "climbing_route"], 9, 5], ["/", ["get", "count"], 10000]],
+      },
+      paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
+    },
     ...(o.mode === "climbing"
       ? [
         {
@@ -477,29 +497,23 @@ function overlay(o: StyleOptions): Layer[] {
           "source-layer": "places",
           minzoom: near,
           filter: ["all", marked, notInBadge],
-          layout: { "icon-image": logoOr(discImage(mode.color, hollow)), "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)], "icon-padding": 1, "symbol-sort-key": importance },
+          layout: {
+            "icon-image": logoOr(discImage(mode.color, hollow)),
+            "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)],
+            "icon-padding": 1,
+            "symbol-sort-key": importance,
+            "text-field": o.focus ? "" : ["coalesce", ["get", "name"], ""],
+            "text-font": REGULAR,
+            "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
+            "text-variable-anchor": ["top", "bottom", "left", "right"],
+            "text-radial-offset": camping ? 0.85 : 1.2,
+            "text-max-width": 8,
+            "text-optional": true,
+          },
+          paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
         },
         ]),
     { id: "place-selected", type: "circle", source, "source-layer": "places", filter: ["all", picked, ["!", isCampground]], paint: { "circle-radius": 10, "circle-color": CHOSEN, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
-    {
-      id: "place-name",
-      type: "symbol",
-      source,
-      "source-layer": "places",
-      filter: ["all", ["has", "name"], notInBadge],
-      layout: {
-        visibility: o.focus ? "none" : "visible",
-        "text-field": ["get", "name"],
-        "text-font": ["case", ["in", ["get", "kind"], ["literal", ["ski_area", "climbing_area"]]], ["literal", BOLD], ["literal", REGULAR]],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 12, 12.5],
-        "text-variable-anchor": ["top", "bottom", "left", "right"],
-        "text-radial-offset": o.mode === "climbing" ? ["interpolate", ["linear"], ["get", "count"], 1, 0.7, 100, 1.5, 10000, 2] : ["step", ["zoom"], 0.7, near, camping ? 0.85 : 1.2],
-        "text-max-width": 8,
-        "text-optional": true,
-        "symbol-sort-key": ["-", ["match", ["get", "kind"], ["ski_area", "permit", "climbing_area"], 0, ["campsite", "climbing_route"], 9, 5], ["/", ["get", "count"], 10000]],
-      },
-      paint: { "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.5 },
-    },
     { id: "place-picked", type: "symbol", source, "source-layer": "places", filter: ["all", picked, isCampground], layout: { "icon-image": `tent|${CHOSEN}`, "icon-size": focusMarkSize("camping"), "icon-allow-overlap": true, "icon-ignore-placement": true } },
   ];
 }

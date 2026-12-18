@@ -82,7 +82,7 @@ export const PARK_COLOR = "#2f6b4f";
 export const KIND: Record<string, { label: string; minZoom: number }> = {
   recreation_area: { label: "Park", minZoom: LEVEL.monument },
   permit: { label: "Permit", minZoom: 4 },
-  campground: { label: "Campground", minZoom: LEVEL.bookableCampground },
+  campground: { label: "Campground", minZoom: LEVEL.campground },
   permit_zone: { label: "Permit zone", minZoom: LEVEL.permitZone },
   campsite: { label: "Campsite", minZoom: LEVEL.campsite },
   trailhead: { label: "Trailhead", minZoom: LEVEL.trailhead },

@@ -5,15 +5,14 @@ export const LEVEL = {
   forestName: 7,
   statePark: 7,
   hotSpring: 6,
-  bookableCampground: 8,
+  campground: 7,
   bikePark: 9,
   trail: 10,
-  otherCampground: 11,
   permitZone: 11,
   snowArea: 11,
   trailhead: 12,
   hotSpringPool: 12,
-  campsite: 14,
+  campsite: 15,
 } as const;
 
 export const RANK = { bookable: 0, place: 1, minor: 2 } as const;
