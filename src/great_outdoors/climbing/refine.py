@@ -45,6 +45,27 @@ SELECT 'openbeta_crag', concat_ws('|', state, region, area, crag), crag, ST_Cent
        'openbeta_area', concat_ws('|', state, region, area)
 FROM src_openbeta.climbs LEFT JOIN state_codes sc ON sc.name = lower(state) WHERE crag IS NOT NULL GROUP BY state, region, area, crag
 """
+CRAG_DEPTH = 5
+WALLS = f"""
+WITH RECURSIVE wall_climbs AS (
+    SELECT ac.area_id AS wall_id, ac.climb_id FROM src_openbeta.area_climbs ac
+    UNION ALL
+    SELECT a.parent_id, w.climb_id FROM wall_climbs w JOIN src_openbeta.areas a ON a.area_id = w.wall_id
+    WHERE cardinality(a.path) > {CRAG_DEPTH + 1}
+), counted AS (
+    SELECT w.wall_id, COUNT(*) AS routes, ST_Centroid(ST_Collect(c.geom)) AS geom
+    FROM wall_climbs w JOIN src_openbeta.climbs c USING (climb_id) GROUP BY w.wall_id
+)
+INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
+SELECT 'openbeta_wall', a.area_id::text, a.name, n.geom,
+       jsonb_build_object('state', COALESCE(sc.code, a.path[2]), 'routes', n.routes), '{OPENBETA_ONLY}'::jsonb,
+       CASE WHEN cardinality(a.path) = {CRAG_DEPTH + 1} THEN 'openbeta_crag' ELSE 'openbeta_wall' END,
+       CASE WHEN cardinality(a.path) = {CRAG_DEPTH + 1} THEN array_to_string(a.path[2:{CRAG_DEPTH}], '|')
+            ELSE a.parent_id::text END
+FROM src_openbeta.areas a JOIN counted n ON n.wall_id = a.area_id
+LEFT JOIN state_codes sc ON sc.name = lower(a.path[2])
+WHERE a.path[1] = 'USA' AND cardinality(a.path) = %s
+"""
 ROUTES = """
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id, links)
 SELECT 'openbeta', c.climb_id::text, c.name,
@@ -69,14 +90,18 @@ SELECT 'openbeta', c.climb_id::text, c.name,
            'pitches', CASE WHEN m.pitches IS NOT NULL THEN 'mountainproject' END,
            'stars', CASE WHEN m.stars IS NOT NULL THEN 'mountainproject' END,
            'votes', CASE WHEN m.votes IS NOT NULL THEN 'mountainproject' END)),
-       CASE WHEN c.crag IS NOT NULL THEN 'openbeta_crag' ELSE 'openbeta_area' END,
-       concat_ws('|', c.state, c.region, c.area, c.crag),
+       CASE WHEN w.area_id IS NOT NULL THEN 'openbeta_wall' WHEN c.crag IS NOT NULL THEN 'openbeta_crag' ELSE 'openbeta_area' END,
+       COALESCE(w.area_id::text, concat_ws('|', c.state, c.region, c.area, c.crag)),
        CASE WHEN m.mp_id IS NULL THEN '[]'::jsonb ELSE jsonb_build_array(jsonb_build_object(
            'source', 'mountainproject', 'source_id', m.mp_id::text, 'matched_by', 'shared id')) END
 FROM src_openbeta.climbs c
 LEFT JOIN src_mountainproject.routes m ON m.climb_id = c.climb_id
 LEFT JOIN state_codes sc ON sc.name = lower(c.state)
+{walls}
 """
+ROUTE_WALL = f"""LEFT JOIN (SELECT ac.climb_id, ac.area_id FROM src_openbeta.area_climbs ac
+           JOIN src_openbeta.areas a USING (area_id) WHERE cardinality(a.path) > {CRAG_DEPTH}) w ON w.climb_id = c.climb_id"""
+NO_WALL = "LEFT JOIN (SELECT NULL::uuid AS climb_id, NULL::uuid AS area_id) w ON false"
 VIEWS = """
 CREATE OR REPLACE VIEW climbing_routes AS
 SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'state' AS state,
@@ -264,17 +289,33 @@ def osm_routes(conn, build):
     }
 
 
+def stage_walls(conn, build_id):
+    deepest = conn.execute("SELECT max(cardinality(path)) FROM src_openbeta.areas").fetchone()[0] or 0
+    added = 0
+    for depth in range(CRAG_DEPTH + 1, deepest + 1):
+        things.empty_stage(conn)
+        conn.execute(WALLS, (depth,))
+        added += things.apply(conn, CRAG, build_id)
+    return added
+
+
 def build(conn, log=print):
     for kind in KINDS:
         things.register_kind(conn, *kind)
     build_id = things.start_build(conn, BUILD)
     things.state_codes(conn)
     counts = {}
-    for kind, staging in ((AREA, AREAS), (CRAG, CRAGS), (ROUTE, ROUTES)):
+    has_walls = conn.execute("SELECT to_regclass('src_openbeta.area_climbs') IS NOT NULL").fetchone()[0]
+    for kind, staging in ((AREA, AREAS), (CRAG, CRAGS)):
         things.empty_stage(conn)
         conn.execute(staging)
         counts[f"{kind}s_added"] = things.apply(conn, kind, build_id)
         log(f"{BUILD}: {kind} staged")
+    counts["walls_added"] = stage_walls(conn, build_id) if has_walls else 0
+    things.empty_stage(conn)
+    conn.execute(ROUTES.format(walls=ROUTE_WALL if has_walls else NO_WALL))
+    counts[f"{ROUTE}s_added"] = things.apply(conn, ROUTE, build_id)
+    log(f"{BUILD}: {ROUTE} staged")
     counts |= osm_crags(conn, build_id)
     counts |= osm_routes(conn, build_id)
     counts["gone"] = things.retire(conn, (AREA, CRAG, ROUTE), build_id)

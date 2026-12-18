@@ -1,8 +1,9 @@
 import json
 import os
 import unittest
+import uuid
 
-from great_outdoors.climbing import refine
+from great_outdoors.climbing import openbeta, openbeta_walls, refine
 from great_outdoors.core import pg, things
 from tests.core.test_pg import URL
 
@@ -91,3 +92,64 @@ class ClimbingMapTests(unittest.TestCase):
         shown = self.map()
         self.assertEqual(shown["Big Cottonwood"][8], refine.NEVER)
         self.assertNotIn("Boulder Problem", shown)
+
+
+@unittest.skipUnless(URL or os.environ.get("GREAT_OUTDOORS_REQUIRE_PG"), "no PostGIS running: docker compose up -d")
+class WallTests(unittest.TestCase):
+    CLIMB = "INSERT INTO src_openbeta.climbs (climb_id, name, types, state, region, area, crag, lat, lon) VALUES (%s, %s, '{trad}', 'Utah', 'Wasatch Range', 'Central Wasatch', 'Little Cottonwood Canyon', 40.57, %s)"
+    AREA = "INSERT INTO src_openbeta.areas (area_id, name, parent_id, path) VALUES (%s, %s, %s, %s)"
+    PATH = ["USA", "Utah", "Wasatch Range", "Central Wasatch", "Little Cottonwood Canyon"]
+    IDS = {
+        name: str(uuid.uuid5(uuid.NAMESPACE_URL, name)) for name in ("crag", "gate", "slab", "egg", "r1", "r2", "r3")
+    }
+
+    def setUp(self):
+        self.conn = pg.connect(URL)
+        for (schema,) in self.conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'src\\_%'").fetchall():
+            self.conn.execute(f"DROP SCHEMA {schema} CASCADE")
+        self.conn.execute("DROP SCHEMA public CASCADE")
+        self.conn.execute("CREATE SCHEMA public")
+        self.conn.commit()
+        pg.migrate(self.conn)
+        self.conn.execute("CREATE SCHEMA IF NOT EXISTS src_openbeta")
+        self.conn.execute(openbeta.TABLE)
+        self.conn.execute(openbeta_walls.TABLES)
+        self.conn.execute("CREATE SCHEMA IF NOT EXISTS src_osm")
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS src_osm.places (osm_type text, osm_id bigint, kind text, name text,"
+            " tags jsonb DEFAULT '{}', geom geometry(Point, 4326), shape geometry)"
+        )
+        i = self.IDS
+        for name, lon in (("r1", -111.76), ("r2", -111.761), ("r3", -111.75)):
+            self.conn.execute(self.CLIMB, (i[name], name.upper(), lon))
+        self.conn.execute(self.AREA, (i["crag"], "Little Cottonwood Canyon", None, self.PATH))
+        self.conn.execute(self.AREA, (i["gate"], "Gate Buttress", i["crag"], [*self.PATH, "Gate Buttress"]))
+        self.conn.execute(
+            self.AREA,
+            (i["slab"], "Green Adjective Slab", i["gate"], [*self.PATH, "Gate Buttress", "Green Adjective Slab"]),
+        )
+        self.conn.execute(self.AREA, (i["egg"], "Egg, The", i["crag"], [*self.PATH, "Egg, The"]))
+        for area, climb in (("slab", "r1"), ("slab", "r2"), ("crag", "r3")):
+            self.conn.execute("INSERT INTO src_openbeta.area_climbs VALUES (%s, %s)", (i[area], i[climb]))
+
+    def tearDown(self):
+        self.conn.close()
+
+    def parent_of(self, name):
+        return self.conn.execute(
+            "SELECT p.name FROM things t JOIN things p ON p.id = t.parent_id WHERE t.name = %s AND t.status = 'active'",
+            (name,),
+        ).fetchone()
+
+    def test_walls_sit_between_the_crag_and_its_routes(self):
+        refine.build(self.conn, lambda line: None)
+        self.assertEqual(self.parent_of("R1"), ("Green Adjective Slab",))
+        self.assertEqual(self.parent_of("Green Adjective Slab"), ("Gate Buttress",))
+        self.assertEqual(self.parent_of("Gate Buttress"), ("Little Cottonwood Canyon",))
+        self.assertEqual(self.parent_of("R3"), ("Little Cottonwood Canyon",))
+
+    def test_a_wall_with_no_routes_is_left_out(self):
+        refine.build(self.conn, lambda line: None)
+        self.assertIsNone(self.parent_of("Egg, The"))
+        routes = self.conn.execute("SELECT (facts->>'routes')::int FROM things WHERE name = 'Gate Buttress'").fetchone()
+        self.assertEqual(routes, (2,))

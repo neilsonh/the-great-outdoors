@@ -61,6 +61,7 @@ def main(argv=None):
     d.add_argument("file", nargs="?", help="a backup file, for check-restore or restore")
     mp = sub.add_parser("climbs", help="fill climbing route gaps from Mountain Project, one page a minute")
     mp.add_argument("--seconds", type=int, default=3300)
+    sub.add_parser("walls", help="read the walls inside each big OpenBeta crag")
     rf = sub.add_parser("refine", help="rebuild the clean things, with permanent IDs, from the source layers")
     rf.add_argument("what", choices=["all", *ACTIVITIES, "layers"])
     sub.add_parser("conditions", help="read current wildfire perimeters and avalanche forecasts")
@@ -102,6 +103,11 @@ def dispatch(args):
         from great_outdoors.climbing import mountainproject
 
         mountainproject.run(args.seconds, log)
+        return 0
+    if args.cmd == "walls":
+        from great_outdoors.climbing import openbeta_walls
+
+        openbeta_walls.run(log)
         return 0
     if args.cmd == "refine":
         from great_outdoors.core import pg
