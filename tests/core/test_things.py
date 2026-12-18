@@ -119,4 +119,5 @@ class ThingsTests(unittest.TestCase):
         like = lambda a, b: self.conn.execute("SELECT name_likeness(%s, %s)", (a, b)).fetchone()[0]
         self.assertEqual(like("Titan, The", "The Titan"), 1)
         self.assertEqual(like("Killer's Crack", "Killers Crack"), 1)
+        self.assertEqual(like("Río Grande del Norte", "Rio Grande Del Norte"), 1)
         self.assertLess(like("West Buttress", "East Buttress"), 0.75)
