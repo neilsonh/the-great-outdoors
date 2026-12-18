@@ -1,8 +1,9 @@
 import { DESIGNATIONS, OWNERS, ownerOf, type Land } from "./land.ts";
 import { accessLabel, managerName } from "./facts.ts";
 import { PARK_COLOR } from "./kinds.ts";
+import { PARK_LAYERS, type ParkLayer } from "./park-layers.ts";
 
-export type LayerId = "land" | "parks" | "ski" | "roads" | "fires" | "avalanche" | "snow";
+export type LayerId = ParkLayer | "land" | "ski" | "roads" | "fires" | "avalanche" | "snow";
 export type Swatch = { color: string; label: string };
 export type Section = { key: string; kicker: string; color: string; title: string; rows: [string, string][]; url?: string; opens?: string };
 export type Spot = { sections: Section[]; landId: number | null; roadId: number | null };
@@ -20,8 +21,12 @@ export const VEHICLES: Record<string, Swatch> = {
 };
 
 export const LAYERS: { id: LayerId; label: string; legend: Swatch[]; minZoom?: number }[] = [
+  { id: "national_parks", label: "National parks", legend: [] },
+  { id: "monuments", label: "Monuments and other national sites", legend: [] },
+  { id: "state_parks", label: "State parks", legend: [] },
+  { id: "forests", label: "National forests", legend: [] },
+  { id: "other_areas", label: "Lakes and other public areas", legend: [] },
   { id: "land", label: "Public land", legend: OWNERS },
-  { id: "parks", label: "Parks and forests", legend: [] },
   { id: "ski", label: "Ski areas", legend: [] },
   { id: "roads", label: "Forest roads", legend: Object.values(VEHICLES), minZoom: 9 },
   { id: "fires", label: "Wildfires", legend: [] },
@@ -33,11 +38,11 @@ export const LAYERS: { id: LayerId; label: string; legend: Swatch[]; minZoom?: n
   { id: "snow", label: "Snow depth", legend: ["Under 1 ft", "1 to 3 ft", "3 to 6 ft", "Over 6 ft"].map((label, i) => ({ label, color: SNOW[i] })) },
 ];
 
-const FIRST: LayerId[] = ["parks"];
+const FIRST: LayerId[] = [...PARK_LAYERS];
 
 export function layersFrom(asked: string | null): LayerId[] {
   if (asked === null) return FIRST;
-  const wanted = asked.split(",");
+  const wanted = asked.split(",").flatMap((id) => (id === "parks" ? FIRST : [id]));
   return LAYERS.map((l) => l.id).filter((id) => wanted.includes(id));
 }
 

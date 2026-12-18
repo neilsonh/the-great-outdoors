@@ -1,5 +1,5 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { BADGE_IMAGE, FRAMES, logoOr, type Frame } from "@/lib/badges";
+import { BADGE_IMAGE, FRAMES, logoOr } from "@/lib/badges";
 import { fanned, type Focus } from "@/lib/focus";
 import { HARD, MODES, PARK_COLOR, VERY_HARD, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
@@ -260,12 +260,12 @@ function colorOfLine(o: StyleOptions) {
   return ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4", ...VERY_HARD], HARD[o.basemap], satellite ? "#e9d5ff" : color];
 }
 
-function framesShown(o: StyleOptions): Frame[] {
-  return [...(o.layers.includes("parks") ? (["national", "state", "forest", "other"] as Frame[]) : []), ...(o.layers.includes("ski") || o.mode === "skiing" ? (["ski", "snow"] as Frame[]) : [])];
+function areaLayersShown(o: StyleOptions): string[] {
+  return [...o.layers, ...(o.mode === "skiing" ? ["ski"] : [])];
 }
 
 const AREA_COLOR = ["match", ["get", "frame"], ...Object.entries(FRAMES).flatMap(([id, f]) => [id, f.color]), PARK_COLOR];
-const inFrames = (o: StyleOptions) => ["in", ["get", "frame"], ["literal", framesShown(o)]];
+const inFrames = (o: StyleOptions) => ["in", ["get", "layer"], ["literal", areaLayersShown(o)]];
 
 function outlines(o: StyleOptions): Layer[] {
   const shown = { source: "areas", "source-layer": "outlines", filter: inFrames(o) };
@@ -375,9 +375,9 @@ function overlay(o: StyleOptions): Layer[] {
   const lineColor = colorOfLine(o);
   const veryHard = ["in", ["get", "difficulty"], ["literal", VERY_HARD]];
   const hollow = ["==", ["get", "hunting"], true];
-  const inPark = ["==", ["get", "in_park"], true];
+  const inPark = ["in", ["coalesce", ["get", "in_park"], ""], ["literal", o.layers]];
   const asTents = ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]];
-  const notInBadge = ["all", ["!", asTents], o.layers.includes("parks") ? ["any", ["!", inPark], [">=", ["zoom"], PARK_DOTS_ZOOM]] : true];
+  const notInBadge = ["all", ["!", asTents], ["any", ["!", inPark], [">=", ["zoom"], PARK_DOTS_ZOOM]]];
   const small = ["in", ["get", "kind"], ["literal", ["campsite", "climbing_route", "permit_zone", "hot_spring_pool"]]];
   const near = MARK_ZOOM[o.mode];
   const sized = (least: number) => ["case", small, 4, least];

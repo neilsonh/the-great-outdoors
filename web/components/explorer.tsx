@@ -15,6 +15,7 @@ import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
 import { CHOSEN, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
 import type { Thing } from "@/lib/thing";
+import { PARK_LAYERS } from "@/lib/park-layers";
 
 type Hit = { id: string; kind: string; name: string; lon: number; lat: number; state: string | null };
 
@@ -318,7 +319,7 @@ export function Explorer() {
   const shownThing = selected && thing?.id === selected ? thing : null;
 
   const cardOpen = Boolean(selected || spot || menu);
-  const extra = layers.filter((l) => l !== "parks").length;
+  const extra = layers.filter((l) => !(PARK_LAYERS as readonly string[]).includes(l)).length;
   const menuPanel = (
     <LayersPanel basemap={basemap} tilted={tilted} layers={layers} zoom={zoom} onBasemap={setBasemap} onTilt={setTilted} onLayer={switchLayer} onClose={() => setMenu(false)} />
   );

@@ -1,4 +1,4 @@
-import { IN_PARK, STATE_LOGO } from "@/lib/booking";
+import { PARK_LAYER_AROUND, STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import { MODES, kindsAt } from "@/lib/kinds";
 
@@ -10,7 +10,7 @@ WITH env AS (
 ), places AS (
   SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, (t.facts ? 'hunting') AS hunting, ${STATE_LOGO} AS logo,
          COALESCE((t.facts->>'routes')::int, 0) AS count,
-         ${IN_PARK} AS in_park,
+         ${PARK_LAYER_AROUND} AS in_park,
          NULL::int AS trad, NULL::int AS sport, NULL::int AS top_rope, NULL::int AS boulder, NULL::int AS alpine,
          ST_AsMVTGeom(ST_Transform(t.geom, 3857), env.e, 4096, 256) AS geom
   FROM things t, env
@@ -20,7 +20,7 @@ WITH env AS (
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)
     AND $8 <> 'climbing'
   UNION ALL
-  SELECT c.thing_id, c.kind, c.name, false, false, NULL, c.total, false,
+  SELECT c.thing_id, c.kind, c.name, false, false, NULL, c.total, NULL,
          c.trad, c.sport, c.top_rope, c.boulder, c.alpine,
          ST_AsMVTGeom(ST_Transform(c.geom, 3857), env.e, 4096, 256)
   FROM climbing_map c, env

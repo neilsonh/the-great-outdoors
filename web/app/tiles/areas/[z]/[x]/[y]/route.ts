@@ -1,5 +1,6 @@
 import { database } from "@/lib/db";
 import { LEVEL } from "@/lib/levels";
+import { parkLayerOf } from "@/lib/park-layers";
 import { tileAt, tileResponse, type TileParams } from "@/lib/tile";
 
 const AREAS = `
@@ -10,6 +11,7 @@ WITH env AS (
   SELECT t.id, t.kind, t.name, t.geom, t.shape,
          CASE WHEN t.facts ? 'resort' THEN 'ski' WHEN t.kind = 'ski_area' THEN 'snow' ELSE COALESCE(t.facts->>'park_type', 'other') END AS frame,
          CASE WHEN t.facts->>'park_type' = 'state' THEN COALESCE(t.facts->>'state', '') ELSE t.id END AS art,
+         CASE WHEN t.kind = 'ski_area' THEN 'ski' ELSE ${parkLayerOf("t")} END AS layer,
          COALESCE((t.facts->>'max_elevation_m')::float - (t.facts->>'min_elevation_m')::float, 0) AS vertical,
          t.facts ? 'activities' AND NOT t.facts->'activities' ? 'downhill' AS nordic,
          COALESCE(ST_Area(t.shape), 0) AS area
@@ -17,10 +19,10 @@ WITH env AS (
   WHERE t.status = 'active' AND t.kind IN ('recreation_area', 'ski_area') AND (t.shape && env.b OR t.geom && env.b)
     AND (t.kind = 'ski_area' OR (t.shape IS NOT NULL AND t.name !~* 'field office|district office'))
 ), outlines AS (
-  SELECT id, kind, name, frame, area, ST_AsMVTGeom(ST_Transform(ST_Simplify(shape, env.step), 3857), env.e, 4096, 64) AS geom
+  SELECT id, kind, name, frame, layer, area, ST_AsMVTGeom(ST_Transform(ST_Simplify(shape, env.step), 3857), env.e, 4096, 64) AS geom
   FROM found, env WHERE shape && env.b AND area >= $4
 ), badges AS (
-  SELECT id, kind, name, frame, art, vertical, nordic,
+  SELECT id, kind, name, frame, layer, art, vertical, nordic,
          CASE frame WHEN 'national' THEN 0 WHEN 'ski' THEN 2 WHEN 'forest' THEN 3 WHEN 'state' THEN 4 WHEN 'snow' THEN 8 ELSE 6 END
            - LEAST(area, 1) - LEAST(vertical / 1000, 1) + CASE WHEN nordic THEN 2 ELSE 0 END AS rank,
          ST_AsMVTGeom(ST_Transform(CASE WHEN shape IS NULL OR shape && geom THEN geom ELSE ST_PointOnSurface(shape) END, 3857), env.e, 4096, 400) AS geom

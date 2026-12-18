@@ -3,12 +3,14 @@ import { test } from "node:test";
 import { avalancheSection, dayText, landSection, layersFrom, layersParam, roadSection, seasonText, snowSection } from "./layers.ts";
 
 test("a shared link keeps the layers that were on", () => {
-  assert.deepEqual(layersFrom(null), ["parks"]);
+  const parks = ["national_parks", "monuments", "state_parks", "forests", "other_areas"];
+  assert.deepEqual(layersFrom(null), parks);
   assert.deepEqual(layersFrom("none"), []);
   assert.deepEqual(layersFrom("snow,land,junk"), ["land", "snow"]);
-  assert.equal(layersParam(["parks"]), null);
+  assert.equal(layersParam(layersFrom(null)), null);
   assert.equal(layersParam([]), "none");
-  assert.deepEqual(layersFrom(layersParam(["roads", "parks"])), ["parks", "roads"]);
+  assert.deepEqual(layersFrom(layersParam(["roads", "state_parks"])), ["state_parks", "roads"]);
+  assert.deepEqual(layersFrom("parks,snow"), [...parks, "snow"]);
 });
 
 test("seasons read as dates", () => {
