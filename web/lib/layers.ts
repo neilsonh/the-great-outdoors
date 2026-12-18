@@ -20,22 +20,25 @@ export const VEHICLES: Record<string, Swatch> = {
   motorcycle: { color: "#b02a78", label: "Motorcycle" },
 };
 
-export const LAYERS: { id: LayerId; label: string; legend: Swatch[]; minZoom?: number }[] = [
-  { id: "national_parks", label: "National parks", legend: [] },
-  { id: "monuments", label: "Monuments and other national sites", legend: [] },
-  { id: "state_parks", label: "State parks", legend: [] },
-  { id: "forests", label: "National forests", legend: [] },
-  { id: "other_areas", label: "Lakes and other public areas", legend: [] },
-  { id: "land", label: "Public land", legend: OWNERS },
-  { id: "ski", label: "Ski areas", legend: [] },
-  { id: "roads", label: "Forest roads", legend: Object.values(VEHICLES), minZoom: 9 },
-  { id: "fires", label: "Wildfires", legend: [] },
+export const LAYER_GROUPS = ["Parks and land", "Roads", "Conditions"] as const;
+
+export const LAYERS: { id: LayerId; label: string; group: (typeof LAYER_GROUPS)[number]; legend: Swatch[]; minZoom?: number }[] = [
+  { id: "national_parks", label: "National parks", group: "Parks and land", legend: [] },
+  { id: "monuments", label: "Monuments and other national sites", group: "Parks and land", legend: [] },
+  { id: "state_parks", label: "State parks", group: "Parks and land", legend: [] },
+  { id: "forests", label: "National forests", group: "Parks and land", legend: [] },
+  { id: "other_areas", label: "Lakes and other public areas", group: "Parks and land", legend: [] },
+  { id: "land", label: "Public land", group: "Parks and land", legend: OWNERS },
+  { id: "ski", label: "Ski areas", group: "Parks and land", legend: [] },
+  { id: "roads", label: "Forest roads", group: "Roads", legend: Object.values(VEHICLES), minZoom: 9 },
+  { id: "fires", label: "Wildfires", group: "Conditions", legend: [] },
   {
     id: "avalanche",
+    group: "Conditions",
     label: "Avalanche danger",
     legend: ["Low", "Moderate", "Considerable", "High", "Extreme"].map((label, i) => ({ label, color: DANGER[i + 1] })).concat({ label: "No rating", color: UNRATED }),
   },
-  { id: "snow", label: "Snow depth", legend: ["Under 1 ft", "1 to 3 ft", "3 to 6 ft", "Over 6 ft"].map((label, i) => ({ label, color: SNOW[i] })) },
+  { id: "snow", label: "Snow depth", group: "Conditions", legend: ["Under 1 ft", "1 to 3 ft", "3 to 6 ft", "Over 6 ft"].map((label, i) => ({ label, color: SNOW[i] })) },
 ];
 
 const FIRST: LayerId[] = [...PARK_LAYERS];

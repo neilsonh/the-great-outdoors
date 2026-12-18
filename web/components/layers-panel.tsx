@@ -1,7 +1,7 @@
 "use client";
 
 import { CloseButton } from "@/components/close-button";
-import { LAYERS, type LayerId } from "@/lib/layers";
+import { LAYER_GROUPS, LAYERS, type LayerId } from "@/lib/layers";
 import type { Basemap } from "@/lib/map-style";
 
 const BASEMAPS: { id: Basemap; label: string }[] = [
@@ -59,33 +59,37 @@ export function LayersPanel({
         3D terrain
         <Switch on={tilted} />
       </button>
-      <h2 className="mt-3 border-t border-line pl-1 pt-3.5 text-sm font-semibold">Layers</h2>
-      <ul className="mt-1">
-        {LAYERS.map((l) => {
-          const on = layers.includes(l.id);
-          return (
-            <li key={l.id}>
-              <button role="switch" aria-checked={on} onClick={() => onLayer(l.id)} className={row}>
-                <span>
-                  {l.label}
-                  {on && l.minZoom && zoom < l.minZoom && <span className="ml-2 text-xs text-ink-faint">Zoom in to see</span>}
-                </span>
-                <Switch on={on} />
-              </button>
-              {on && l.legend.length > 0 && (
-                <ul className="flex flex-wrap gap-x-3 gap-y-1 px-2 pb-2 pt-0.5 text-xs text-ink-muted">
-                  {l.legend.map((s) => (
-                    <li key={s.label} className="flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
-                      {s.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {LAYER_GROUPS.map((group) => (
+        <section key={group} aria-label={group}>
+          <h2 className="mt-3 border-t border-line pl-1 pt-3.5 text-sm font-semibold">{group}</h2>
+          <ul className="mt-1">
+            {LAYERS.filter((l) => l.group === group).map((l) => {
+              const on = layers.includes(l.id);
+              return (
+                <li key={l.id}>
+                  <button role="switch" aria-checked={on} onClick={() => onLayer(l.id)} className={row}>
+                    <span>
+                      {l.label}
+                      {on && l.minZoom && zoom < l.minZoom && <span className="ml-2 text-xs text-ink-faint">Zoom in to see</span>}
+                    </span>
+                    <Switch on={on} />
+                  </button>
+                  {on && l.legend.length > 0 && (
+                    <ul className="flex flex-wrap gap-x-3 gap-y-1 px-2 pb-2 pt-0.5 text-xs text-ink-muted">
+                      {l.legend.map((s) => (
+                        <li key={s.label} className="flex items-center gap-1.5">
+                          <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
+                          {s.label}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </section>
   );
 }
