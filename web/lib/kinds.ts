@@ -1,6 +1,6 @@
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
-export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line"; label: string; color?: string }[] }[] = [
+export const MODES: { id: Mode; label: string; color: string; kinds: string[]; legend: { mark: "dot" | "ring" | "line" | "double"; label: string; color?: string }[] }[] = [
   {
     id: "camping",
     label: "Camping",
@@ -29,6 +29,7 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
       { mark: "line", label: "Easy", color: "#2f9a5f" },
       { mark: "line", label: "Medium", color: "#2c6aa8" },
       { mark: "line", label: "Hard", color: "hard" },
+      { mark: "double", label: "Very hard", color: "hard" },
       { mark: "line", label: "Not rated" },
       { mark: "dot", label: "Bike park" },
     ],
@@ -69,6 +70,8 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     ],
   },
 ];
+
+export const VERY_HARD = ["5", "6"];
 
 export const HARD = { terrain: "#1f2225", satellite: "#f4f4f5" };
 export const PARK_COLOR = "#2f6b4f";

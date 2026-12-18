@@ -388,6 +388,11 @@ export function Explorer() {
                 <li key={item.label} className="flex items-center gap-1.5">
                   {item.mark === "line" ? (
                     <span className="h-[3px] w-3.5 rounded-full ring-1 ring-ink-faint/30" style={{ background: color }} />
+                  ) : item.mark === "double" ? (
+                    <span className="flex w-3.5 flex-col gap-[2px]">
+                      <span className="h-[1.5px] rounded-full" style={{ background: color }} />
+                      <span className="h-[1.5px] rounded-full" style={{ background: color }} />
+                    </span>
                   ) : mode === "camping" ? (
                     <span className="size-2.5 rounded-full ring-1 ring-white" style={{ background: color }} />
                   ) : (

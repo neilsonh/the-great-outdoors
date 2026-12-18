@@ -1,7 +1,7 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { BADGE_IMAGE, FRAMES, logoOr, type Frame } from "@/lib/badges";
 import { fanned, type Focus } from "@/lib/focus";
-import { HARD, MODES, PARK_COLOR, type Mode } from "@/lib/kinds";
+import { HARD, MODES, PARK_COLOR, VERY_HARD, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
 import { DISC_SIZE, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/marks";
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
@@ -254,7 +254,7 @@ function colorOfLine(o: StyleOptions) {
   const satellite = o.basemap === "satellite";
   const color = MODES.find((m) => m.id === o.mode)!.color;
   if (o.mode === "hiking") return satellite ? "#ffd9a8" : color;
-  return ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4"], HARD[o.basemap], satellite ? "#e9d5ff" : color];
+  return ["match", ["get", "difficulty"], ["novice", "easy", "0", "1"], "#2f9a5f", ["intermediate", "2"], "#2c6aa8", ["advanced", "expert", "extreme", "3", "4", ...VERY_HARD], HARD[o.basemap], satellite ? "#e9d5ff" : color];
 }
 
 function framesShown(o: StyleOptions): Frame[] {
@@ -353,6 +353,7 @@ function overlay(o: StyleOptions): Layer[] {
   const ink = satellite ? "#ffffff" : "#1f2225";
   const halo = satellite ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.95)";
   const lineColor = colorOfLine(o);
+  const veryHard = ["in", ["get", "difficulty"], ["literal", VERY_HARD]];
   const hollow = ["==", ["get", "hunting"], true];
   const inPark = ["==", ["get", "in_park"], true];
   const asTents = ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]];
@@ -384,10 +385,27 @@ function overlay(o: StyleOptions): Layer[] {
       type: "line",
       source,
       "source-layer": "lines",
-      filter: ["!=", ["get", "kind"], "ski_lift"],
+      filter: o.mode === "biking" ? ["all", ["!=", ["get", "kind"], "ski_lift"], ["!", veryHard]] : ["!=", ["get", "kind"], "ski_lift"],
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": lineColor, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 14, 2.6] },
     },
+    ...(o.mode === "biking"
+      ? [
+          {
+            id: "line-very-hard",
+            type: "line",
+            source,
+            "source-layer": "lines",
+            filter: veryHard,
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": HARD[o.basemap],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.7, 14, 1.4],
+              "line-gap-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 1.8],
+            },
+          },
+        ]
+      : []),
     { id: "lift", type: "line", source, "source-layer": "lines", filter: ["==", ["get", "kind"], "ski_lift"], paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.3, "line-dasharray": [1, 2.5] } },
     { id: "line-selected", type: "line", source, "source-layer": "lines", filter: isSelected, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ff5a36", "line-width": 4.5 } },
     { id: "line-hit", type: "line", source, "source-layer": "lines", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },

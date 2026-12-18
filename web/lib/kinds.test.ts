@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { feet, miles } from "./facts.ts";
-import { KIND, MODES, colorOf, kindsAt, modeFor } from "./kinds.ts";
+import { KIND, MODES, VERY_HARD, colorOf, kindsAt, modeFor } from "./kinds.ts";
 
 test("a mode shows only its own kinds, more of them as you zoom in", () => {
   assert.deepEqual(kindsAt(5, "skiing", false), ["ski_area"]);
@@ -31,4 +31,12 @@ test("distances read in miles and feet", () => {
   assert.equal(miles(1609.344), "1.0 mi");
   assert.equal(miles(32186.88), "20 mi");
   assert.equal(feet(1000), "3,281 ft");
+});
+
+test("biking trails rated 5 or 6 are very hard, shown as a double black line", () => {
+  assert.deepEqual(VERY_HARD, ["5", "6"]);
+  assert.deepEqual(
+    MODES.find((m) => m.id === "biking")!.legend.find((l) => l.mark === "double"),
+    { mark: "double", label: "Very hard", color: "hard" },
+  );
 });
