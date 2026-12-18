@@ -1,4 +1,5 @@
 import { CLIMB_TYPES } from "./donut.ts";
+import { LEVEL } from "./levels.ts";
 
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
@@ -79,24 +80,24 @@ export const HARD = { terrain: "#1f2225", satellite: "#f4f4f5" };
 export const PARK_COLOR = "#2f6b4f";
 
 export const KIND: Record<string, { label: string; minZoom: number }> = {
-  recreation_area: { label: "Park", minZoom: 5 },
+  recreation_area: { label: "Park", minZoom: LEVEL.monument },
   permit: { label: "Permit", minZoom: 4 },
-  campground: { label: "Campground", minZoom: 6 },
-  permit_zone: { label: "Permit zone", minZoom: 11 },
-  campsite: { label: "Campsite", minZoom: 14 },
-  trailhead: { label: "Trailhead", minZoom: 10 },
-  trail: { label: "Trail", minZoom: 8 },
-  bike_park: { label: "Bike park", minZoom: 5 },
-  pump_track: { label: "Pump track", minZoom: 9 },
-  bmx_track: { label: "BMX track", minZoom: 9 },
+  campground: { label: "Campground", minZoom: LEVEL.bookableCampground },
+  permit_zone: { label: "Permit zone", minZoom: LEVEL.permitZone },
+  campsite: { label: "Campsite", minZoom: LEVEL.campsite },
+  trailhead: { label: "Trailhead", minZoom: LEVEL.trailhead },
+  trail: { label: "Trail", minZoom: LEVEL.trail },
+  bike_park: { label: "Bike park", minZoom: LEVEL.bikePark },
+  pump_track: { label: "Pump track", minZoom: LEVEL.bikePark },
+  bmx_track: { label: "BMX track", minZoom: LEVEL.bikePark },
   climbing_area: { label: "Climbing area", minZoom: 5 },
   crag: { label: "Crag", minZoom: 9 },
   climbing_route: { label: "Climbing route", minZoom: 15 },
-  ski_area: { label: "Ski area", minZoom: 5 },
+  ski_area: { label: "Ski area", minZoom: LEVEL.skiResort },
   ski_run: { label: "Ski run", minZoom: 10 },
   ski_lift: { label: "Ski lift", minZoom: 10 },
-  hot_spring: { label: "Hot spring", minZoom: 5 },
-  hot_spring_pool: { label: "Hot spring pool", minZoom: 11 },
+  hot_spring: { label: "Hot spring", minZoom: LEVEL.hotSpring },
+  hot_spring_pool: { label: "Hot spring pool", minZoom: LEVEL.hotSpringPool },
 };
 
 export const LINE_KINDS = ["trail", "ski_run", "ski_lift"];

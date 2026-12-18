@@ -4,8 +4,8 @@ import { feet, miles } from "./facts.ts";
 import { KIND, MODES, VERY_HARD, colorOf, kindsAt, modeFor } from "./kinds.ts";
 
 test("a mode shows only its own kinds, more of them as you zoom in", () => {
-  assert.deepEqual(kindsAt(5, "skiing", false), ["ski_area"]);
-  assert.deepEqual(kindsAt(5, "skiing", true), []);
+  assert.deepEqual(kindsAt(6, "skiing", false), ["ski_area"]);
+  assert.deepEqual(kindsAt(6, "skiing", true), []);
   assert.deepEqual(kindsAt(12, "skiing", true), ["ski_run", "ski_lift"]);
 });
 

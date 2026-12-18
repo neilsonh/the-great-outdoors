@@ -42,3 +42,13 @@ export function discOf(id: string) {
 export const HAS_MARK = ["in", ["get", "kind"], ["literal", Object.keys(MARK_OF)]];
 
 export const discImage = (color: string, hollow: unknown) => ["concat", "mark|", ["match", ["get", "kind"], ...Object.entries(MARK_OF).flat(), "tent"], `|${color}|`, ["case", hollow, "hollow", "solid"]];
+
+export const DOT_RADIUS = 8;
+
+export function dotOf(id: string) {
+  const [, color, look] = id.split("|");
+  const hollow = look === "hollow";
+  const side = DOT_RADIUS * 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" width="${side * 2}" height="${side * 2}"><circle cx="${DOT_RADIUS}" cy="${DOT_RADIUS}" r="${DOT_RADIUS - 1.5}" fill="${hollow ? "#ffffff" : color}" stroke="${hollow ? color : "#ffffff"}" stroke-width="2.5"/></svg>`;
+  return { size: side, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
+}

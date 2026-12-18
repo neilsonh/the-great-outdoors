@@ -4,7 +4,8 @@ import { fanned, type Focus } from "@/lib/focus";
 import { HARD, MODES, PARK_COLOR, VERY_HARD, type Mode } from "@/lib/kinds";
 import { OWNERS } from "@/lib/land";
 import { donutImage } from "@/lib/donut";
-import { DISC_SIZE, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/marks";
+import { LEVEL, RANK } from "@/lib/levels";
+import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/marks";
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
@@ -275,6 +276,23 @@ function outlines(o: StyleOptions): Layer[] {
       type: "line",
       paint: { "line-color": AREA_COLOR, "line-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.35, 9, 0.7], "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 10, 1.4] },
     },
+    {
+      source: "areas",
+      "source-layer": "outlines",
+      id: "outline-name",
+      type: "symbol",
+      minzoom: LEVEL.forestName,
+      filter: ["all", inFrames(o), ["==", ["get", "frame"], "forest"]],
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ITALIC,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 7, 11, 11, 13],
+        "text-max-width": 8,
+        "symbol-sort-key": ["-", 0, ["get", "area"]],
+        "text-padding": 40,
+      },
+      paint: { "text-color": o.basemap === "satellite" ? "#d9f2d9" : "#3f7a46", "text-halo-color": o.basemap === "satellite" ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.9)", "text-halo-width": 1.4 },
+    },
   ];
 }
 
@@ -364,9 +382,11 @@ function overlay(o: StyleOptions): Layer[] {
   const sized = (least: number) => ["case", small, 4, least];
   const steps = (scale = 1) => [...(near > 5 ? [5, 2.8 * scale, near - 0.5, 4.6 * scale] : []), near, ["*", scale, sized(10.5)], 15, ["*", scale, sized(13)]];
   const camping = o.mode === "camping";
-  const radius = ["interpolate", ["linear"], ["zoom"], ...(camping ? [5, 2.6, 9, 4.6, 12, 6.5, 15, 8] : steps())];
+  const radiusStops: unknown[] = camping ? [5, 2.6, 9, 4.6, 12, 6.5, 15, 8] : steps();
+  const dotSize = ["interpolate", ["linear"], ["zoom"], ...radiusStops.map((v, i) => (i % 2 ? ["/", v, DOT_RADIUS] : v))];
   const marked = camping ? ["has", "logo"] : HAS_MARK;
   const isCampground = ["==", ["get", "kind"], "campground"];
+  const importance = ["case", ["==", ["get", "bookable"], true], RANK.bookable, small, RANK.minor, RANK.place];
   const picked = ["all", isSelected, ["!", ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]]]];
   return [
     ...aboveGround(o),
@@ -439,15 +459,15 @@ function overlay(o: StyleOptions): Layer[] {
       : [
         {
           id: "place-dot",
-          type: "circle",
+          type: "symbol",
           source,
           "source-layer": "places",
           filter: ["all", notInBadge, ["any", ["<", ["zoom"], near], ["!", marked]]],
-          paint: {
-            "circle-radius": radius,
-            "circle-color": ["case", hollow, "#ffffff", mode.color],
-            "circle-stroke-color": ["case", hollow, mode.color, "#ffffff"],
-            "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 12, 1.6],
+          layout: {
+            "icon-image": ["case", hollow, `dot|${mode.color}|hollow`, `dot|${mode.color}|solid`],
+            "icon-size": dotSize,
+            "icon-padding": 1,
+            "symbol-sort-key": importance,
           },
         },
         {
@@ -457,7 +477,7 @@ function overlay(o: StyleOptions): Layer[] {
           "source-layer": "places",
           minzoom: near,
           filter: ["all", marked, notInBadge],
-          layout: { "icon-image": logoOr(discImage(mode.color, hollow)), "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)], "icon-allow-overlap": true, "icon-ignore-placement": true },
+          layout: { "icon-image": logoOr(discImage(mode.color, hollow)), "icon-size": ["interpolate", ["linear"], ["zoom"], ...steps(2 / DISC_SIZE)], "icon-padding": 1, "symbol-sort-key": importance },
         },
         ]),
     { id: "place-selected", type: "circle", source, "source-layer": "places", filter: ["all", picked, ["!", isCampground]], paint: { "circle-radius": 10, "circle-color": CHOSEN, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },

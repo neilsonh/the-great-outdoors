@@ -1,4 +1,5 @@
 import { database } from "@/lib/db";
+import { LEVEL } from "@/lib/levels";
 import { tileAt, tileResponse, type TileParams } from "@/lib/tile";
 
 const AREAS = `
@@ -16,7 +17,7 @@ WITH env AS (
   WHERE t.status = 'active' AND t.kind IN ('recreation_area', 'ski_area') AND (t.shape && env.b OR t.geom && env.b)
     AND (t.kind = 'ski_area' OR (t.shape IS NOT NULL AND t.name !~* 'field office|district office'))
 ), outlines AS (
-  SELECT id, kind, name, frame, ST_AsMVTGeom(ST_Transform(ST_Simplify(shape, env.step), 3857), env.e, 4096, 64) AS geom
+  SELECT id, kind, name, frame, area, ST_AsMVTGeom(ST_Transform(ST_Simplify(shape, env.step), 3857), env.e, 4096, 64) AS geom
   FROM found, env WHERE shape && env.b AND area >= $4
 ), badges AS (
   SELECT id, kind, name, frame, art, vertical, nordic,
@@ -25,10 +26,11 @@ WITH env AS (
          ST_AsMVTGeom(ST_Transform(CASE WHEN shape IS NULL OR shape && geom THEN geom ELSE ST_PointOnSurface(shape) END, 3857), env.e, 4096, 400) AS geom
   FROM found, env
   WHERE CASE frame
-          WHEN 'national' THEN $1 >= 7 OR name ~ 'National Park' OR area > 0.3
+          WHEN 'national' THEN name ~ 'National Park' OR $1 >= ${LEVEL.monument + 2} OR ($1 >= ${LEVEL.monument} AND area > 0.02)
           WHEN 'ski' THEN $1 >= 9 OR vertical >= $5
-          WHEN 'snow' THEN $1 >= 12
-          WHEN 'forest' THEN $1 >= 6
+          WHEN 'snow' THEN $1 >= ${LEVEL.snowArea}
+          WHEN 'forest' THEN false
+          WHEN 'state' THEN $1 >= ${LEVEL.statePark}
           ELSE $1 >= 9 OR area >= $6 END
 )
 SELECT COALESCE((SELECT ST_AsMVT(outlines, 'outlines', 4096, 'geom') FROM outlines WHERE geom IS NOT NULL), '') ||

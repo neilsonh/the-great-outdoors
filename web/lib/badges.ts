@@ -150,3 +150,23 @@ export const BADGE_IMAGE = [
   ["concat", "art|", ["get", "frame"], "|", ["get", "art"]],
   SHARED,
 ];
+
+export const READABLE_INK = 0.32;
+
+export function inkShare(pixels: Uint8ClampedArray, side: number) {
+  const middle = (side - 1) / 2;
+  const reach = side * 0.44;
+  let inside = 0;
+  let ink = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const x = ((i / 4) % side) - middle;
+    const y = Math.floor(i / 4 / side) - middle;
+    if (x * x + y * y > reach * reach) continue;
+    inside++;
+    if (pixels[i + 3] > 128 && Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 200) ink++;
+  }
+  return inside ? ink / inside : 0;
+}
+
+export const unreadableStateLogo = (id: string, pixels: Uint8ClampedArray, side: number) =>
+  id.startsWith("art|state|") && inkShare(pixels, side) < READABLE_INK;

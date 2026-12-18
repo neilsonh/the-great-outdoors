@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
-import { imageOf } from "@/lib/badges";
+import { badgeUrl, imageOf, unreadableStateLogo } from "@/lib/badges";
 import { donutOf } from "@/lib/donut";
-import { MARK_OF, discOf, discUrl } from "@/lib/marks";
+import { MARK_OF, discOf, discUrl, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
 import { HARD, KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
@@ -24,7 +24,7 @@ const MOST_FAN_ROOM = 110;
 
 
 function drawBadge(instance: MapLibre, id: string) {
-  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("donut|") ? donutOf(id) : imageOf(id);
+  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("donut|") ? donutOf(id) : id.startsWith("dot|") ? dotOf(id) : imageOf(id);
   const size = shown * 2;
   const image = new Image(size, size);
   image.onload = () => {
@@ -32,6 +32,15 @@ function drawBadge(instance: MapLibre, id: string) {
     canvas.width = canvas.height = size;
     const pen = canvas.getContext("2d")!;
     pen.drawImage(image, 0, 0, size, size);
+    if (unreadableStateLogo(id, pen.getImageData(0, 0, size, size).data, size)) {
+      image.onload = () => {
+        pen.clearRect(0, 0, size, size);
+        pen.drawImage(image, 0, 0, size, size);
+        if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
+      };
+      image.src = badgeUrl("state", "pines");
+      return;
+    }
     if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
   };
   image.src = url;
@@ -130,7 +139,7 @@ export function Explorer() {
     const drawing = new Set<string>();
     instance.on("styleimagemissing", ({ id }) => {
       if (id.startsWith("tent|")) return addTent(instance, id.split("|")[1]);
-      if (!/^(badge|art|mark|donut)\|/.test(id) || drawing.has(id)) return;
+      if (!/^(badge|art|mark|donut|dot)\|/.test(id) || drawing.has(id)) return;
       drawing.add(id);
       drawBadge(instance, id);
     });
