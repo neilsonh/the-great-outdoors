@@ -374,6 +374,16 @@ class CampingRulesTests(unittest.TestCase):
                 (fid, name, state, manager, level, level, kind, lon, lat),
             )
 
+    def test_a_wheelchair_rental_listed_on_a_booking_site_is_not_a_campground(self):
+        self.facility(1, "Upper Pines")
+        self.facility(2, "TerrainHopper")
+        self.unit(1, 2, "Chair 1", YOSEMITE)
+        self.build()
+        self.assertEqual(
+            self.conn.execute("SELECT name FROM things WHERE kind IN ('campground', 'campsite')").fetchall(),
+            [("Upper Pines",)],
+        )
+
     def test_a_national_reserve_is_a_national_park_unit(self):
         self.facility(1, "Upper Pines")
         self.public_land([("City of Rocks National Reserve", "ID", "NPS", "FED", "NCA", -113.7, 42.07)])

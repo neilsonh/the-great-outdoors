@@ -35,6 +35,7 @@ PARK_SURE = 0.8
 PARK_TIE = 0.05
 PARK_SAME_PLACE_M = 5000
 OSM_TAGS = ("fee", "access", "website", "operator", "backcountry", "capacity", "reservation")
+NOT_CAMPING = "^terrainhopper$"
 BOOKABLE = "COALESCE({0}.tier, '') <> 'off'"
 RETIRED_PERMIT = f"({LISTED_AS} = 'permit' AND f.active = 0)"
 REAL = "{0}.lat IS NOT NULL AND {0}.lon IS NOT NULL AND abs({0}.lat) > 1"
@@ -73,7 +74,7 @@ LEFT JOIN (
     SELECT u.facility_id, ST_Centroid(ST_Collect(ST_SetSRID(ST_MakePoint(u.lon, u.lat), 4326))) AS geom
     FROM {S}.units u WHERE {REAL.format("u")} GROUP BY u.facility_id
 ) u ON u.facility_id = f.id
-WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
+WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT} AND f.name !~* '{NOT_CAMPING}'
 """
 UNITS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
@@ -92,7 +93,7 @@ FROM {S}.units u
 JOIN {S}.facilities f ON f.id = u.facility_id
 LEFT JOIN thing_sources x ON x.source = 'booking' AND x.source_id = f.provider_id || ':' || f.ext_id
 LEFT JOIN things t ON t.id = x.thing_id
-WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT}
+WHERE {LISTED_AS} = %s AND {BOOKABLE.format("f")} AND NOT {RETIRED_PERMIT} AND f.name !~* '{NOT_CAMPING}'
 """
 NOT_OPEN_TO_ALL = ("private", "no", "members")
 A_BUSINESS_OR_CAMP = (
