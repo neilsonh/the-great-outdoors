@@ -23,6 +23,9 @@ const SEARCH_DELAY_MS = 180;
 const MOST_FAN_ROOM = 110;
 
 
+const CLICK_REACH = 8;
+const TOUCH_REACH = 14;
+
 function drawBadge(instance: MapLibre, id: string) {
   const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("donut|") ? donutOf(id) : id.startsWith("dot|") ? dotOf(id) : imageOf(id);
   const size = shown * 2;
@@ -144,15 +147,16 @@ export function Explorer() {
       drawBadge(instance, id);
     });
     instance.on("click", (event) => {
+      const reach = event.originalEvent instanceof PointerEvent && event.originalEvent.pointerType === "touch" ? TOUCH_REACH : CLICK_REACH;
       const box: [maplibregl.PointLike, maplibregl.PointLike] = [
-        [event.point.x - 5, event.point.y - 5],
-        [event.point.x + 5, event.point.y + 5],
+        [event.point.x - reach, event.point.y - reach],
+        [event.point.x + reach, event.point.y + reach],
       ];
       const under = (ids: string[], area: typeof box | maplibregl.Point = box) =>
         ids.filter((layer) => instance.getLayer(layer)).flatMap((layer) => instance.queryRenderedFeatures(area, { layers: [layer] }).slice(0, 1));
       const [snow, road, fire] = SPOTS.map((layer) => under([layer])[0]);
       const onSpot = snow ?? road ?? fire;
-      const park = under(OUTLINES, event.point)[0];
+      const park = under(["outline-name"])[0] ?? under(OUTLINES, event.point).find((f) => f.properties?.frame !== "forest");
       const zone = under(["avalanche"], event.point)[0];
       const layered = onSpot || zone || instance.getLayer(LAND_LAYER);
       const found = under(THINGS)[0] ?? (layered ? undefined : park);
@@ -179,7 +183,7 @@ export function Explorer() {
       for (const color of [colorOf("campground"), CHOSEN]) addTent(instance, color);
       if (window.innerWidth < 768) container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     });
-    for (const layer of [...THINGS, ...SPOTS]) {
+    for (const layer of [...THINGS, ...SPOTS, "outline-name"]) {
       instance.on("mouseenter", layer, () => (instance.getCanvas().style.cursor = "pointer"));
       instance.on("mouseleave", layer, () => (instance.getCanvas().style.cursor = ""));
     }
