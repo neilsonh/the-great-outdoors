@@ -24,13 +24,13 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
     id: "biking",
     label: "Biking",
     color: "#7a3fa0",
-    kinds: ["trail", "trailhead", "bike_park", "pump_track", "bmx_track"],
+    kinds: ["trail", "bike_park", "pump_track", "bmx_track"],
     legend: [
       { mark: "line", label: "Easy", color: "#2f9a5f" },
       { mark: "line", label: "Medium", color: "#2c6aa8" },
       { mark: "line", label: "Hard", color: "hard" },
       { mark: "line", label: "Not rated" },
-      { mark: "dot", label: "Bike park, trailhead" },
+      { mark: "dot", label: "Bike park" },
     ],
   },
   {
@@ -114,5 +114,5 @@ export function kindsAt(zoom: number, mode: Mode, lines: boolean) {
 
 export function colorOf(kind: string) {
   if (kind === "recreation_area") return PARK_COLOR;
-  return MODES.find((m) => m.kinds.includes(kind) && !(m.id === "biking" && ["trail", "trailhead"].includes(kind)))?.color ?? "#52525b";
+  return MODES.find((m) => m.kinds.includes(kind) && !(m.id === "biking" && kind === "trail"))?.color ?? "#52525b";
 }
