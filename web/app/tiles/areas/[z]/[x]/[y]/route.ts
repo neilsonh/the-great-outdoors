@@ -21,7 +21,7 @@ WITH env AS (
     AND (t.kind = 'ski_area' OR (t.shape IS NOT NULL AND t.name !~* 'field office|district office'))
 ), outlines AS (
   SELECT id, kind, name, frame, layer, area, ST_AsMVTGeom(ST_Transform(ST_Simplify(shape, env.step), 3857), env.e, 4096, 64) AS geom
-  FROM found, env WHERE shape && env.b AND area >= $4
+  FROM found, env WHERE shape && env.b AND (area >= $4 OR (frame = 'state' AND $1 >= ${LEVEL.statePark + 3}))
 ), placed AS (
   SELECT id, kind, name, frame, layer, art, vertical, nordic,
          CASE frame WHEN 'national' THEN 0 WHEN 'ski' THEN 2 WHEN 'forest' THEN 3 WHEN 'state' THEN 4 WHEN 'snow' THEN 8 ELSE 6 END
