@@ -19,6 +19,13 @@ OSM_OUTLINES_A_CRAG = "tags->>'climbing' IN ('crag', 'area')"
 MP_LINK = re.compile(r"mountainproject\.com/(?:v|route)/(?:[^/]*/)?(\d+)")
 CRAG_MATCH = {"reach_m": 2000, "sure_m": 250, "sure_likeness": 0.75, "maybe_likeness": 0.3, "unnamed_by_distance": True}
 ROUTE_MATCH = {"reach_m": 500, "sure_m": 500, "sure_likeness": 0.8, "maybe_likeness": 0.45}
+TYPES = ("trad", "sport", "top_rope", "boulder", "alpine")
+SPREAD_PX = 56
+ROUTE_GAP_PX = 12
+SPREAD_SHARE = 0.9
+TILE_PX = 512
+EARTH_M = 40075016
+NEVER = 99
 OPENBETA_ONLY = '{"name": "openbeta", "location": "openbeta", "state": "openbeta", "routes": "openbeta"}'
 AREAS = f"""
 INSERT INTO stage (source, source_id, name, geom, facts, field_sources, parent_source, parent_source_id)
@@ -89,6 +96,76 @@ SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'state' AS state, t.facts-
        (t.facts->>'routes')::integer AS routes, t.geom
 FROM things t WHERE t.kind = 'climbing_area';
 """
+
+
+def spread_zoom(extent, lat, children, gap):
+    return f"""CASE WHEN {extent} <= 1 THEN {NEVER}
+        ELSE GREATEST(0, round(log(2.0, ({EARTH_M} * cos(radians({lat})) * {gap} * sqrt(GREATEST({children}, 1))
+                                          / ({TILE_PX} * {extent}))::numeric))) END"""
+
+
+def climbing_map_sql(has_states):
+    state = "COALESCE(t.facts->>'state', s.stusps)" if has_states else "(t.facts->>'state')"
+    states = (
+        "LEFT JOIN src_census.states s ON t.facts->>'state' IS NULL AND ST_Contains(s.geom, t.geom)"
+        if has_states
+        else ""
+    )
+    counts = ", ".join(f"COUNT(*) FILTER (WHERE m.types ? '{t}') AS {t}" for t in TYPES)
+    picked = ", ".join(f"COALESCE(st.{t}, 0) AS {t}" for t in TYPES)
+    route_types = ", ".join(f"(r.types ? '{t}')::int" for t in TYPES)
+    return f"""
+DROP TABLE IF EXISTS climbing_map;
+CREATE TABLE climbing_map AS
+WITH RECURSIVE climbing AS (
+    SELECT t.id, t.kind, t.name, t.geom, t.facts->'types' AS types, {state} AS state,
+           COALESCE(t.parent_id, 'state:' || {state}) AS parent_node
+    FROM things t {states}
+    WHERE t.kind IN ('{AREA}', '{CRAG}', '{ROUTE}') AND t.status = 'active'
+), up AS (
+    SELECT r.id AS route_id, r.parent_node AS node_id, r.geom, r.types FROM climbing r WHERE r.kind = '{ROUTE}'
+    UNION ALL
+    SELECT up.route_id, p.parent_node, up.geom, up.types FROM up JOIN climbing p ON p.id = up.node_id
+), members AS MATERIALIZED (
+    SELECT node_id, geom, types FROM up WHERE node_id IS NOT NULL
+), centers AS MATERIALIZED (
+    SELECT m.node_id, COUNT(*) AS total, {counts}, ST_Centroid(ST_Collect(m.geom)) AS center
+    FROM members m GROUP BY m.node_id
+), stats AS (
+    SELECT c.*, s.extent_m FROM centers c JOIN (
+        SELECT m.node_id, 2 * percentile_cont({SPREAD_SHARE}) WITHIN GROUP (ORDER BY ST_DistanceSphere(m.geom, c.center)) AS extent_m
+        FROM members m JOIN centers c USING (node_id) GROUP BY m.node_id
+    ) s USING (node_id)
+), children AS (
+    SELECT parent_node, COUNT(*) AS children, bool_or(kind <> '{ROUTE}') AS has_places FROM climbing GROUP BY parent_node
+), nodes AS (
+    SELECT c.id AS node_id, c.id AS thing_id, c.kind, c.name, c.parent_node,
+           COALESCE(st.center, c.geom) AS geom, COALESCE(st.total, 0) AS total, {picked}, COALESCE(st.extent_m, 0) AS extent_m
+    FROM climbing c LEFT JOIN stats st ON st.node_id = c.id
+    WHERE c.kind <> '{ROUTE}' AND c.parent_node IS NOT NULL
+    UNION ALL
+    SELECT st.node_id, NULL, 'climbing_state', NULL, NULL, st.center, st.total, {", ".join(f"st.{t}" for t in TYPES)}, st.extent_m
+    FROM stats st WHERE starts_with(st.node_id, 'state:')
+), zoomed AS (
+    SELECT n.*, {spread_zoom("n.extent_m", "ST_Y(n.geom)", "ch.children", f"CASE WHEN ch.has_places THEN {SPREAD_PX} ELSE {ROUTE_GAP_PX} END")} AS show_until
+    FROM nodes n LEFT JOIN children ch ON ch.parent_node = n.node_id
+)
+SELECT z.thing_id, z.kind, z.name, z.total, {", ".join(f"z.{t}" for t in TYPES)},
+       COALESCE(p.show_until, 0) AS show_from, z.show_until, z.geom
+FROM zoomed z LEFT JOIN zoomed p ON p.node_id = z.parent_node
+WHERE (p.node_id IS NOT NULL OR z.kind = 'climbing_state') AND COALESCE(p.show_until, 0) < z.show_until
+UNION ALL
+SELECT r.id, r.kind, r.name, 1, {route_types}, p.show_until, {NEVER}, r.geom
+FROM climbing r JOIN zoomed p ON p.node_id = r.parent_node
+WHERE r.kind = '{ROUTE}' AND p.show_until < {NEVER};
+CREATE INDEX ON climbing_map USING gist (geom);
+"""
+
+
+def build_climbing_map(conn):
+    has_states = conn.execute("SELECT to_regclass('src_census.states') IS NOT NULL").fetchone()[0]
+    conn.execute(climbing_map_sql(has_states))
+    return conn.execute("SELECT COUNT(*) FROM climbing_map").fetchone()[0]
 
 
 def mountain_project_id(tags):
@@ -202,6 +279,7 @@ def build(conn, log=print):
     counts |= osm_routes(conn, build_id)
     counts["gone"] = things.retire(conn, (AREA, CRAG, ROUTE), build_id)
     conn.execute(VIEWS)
+    counts["on_the_map"] = build_climbing_map(conn)
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(
             "SELECT COUNT(*) FROM things WHERE kind = %s AND status = 'active'", (kind,)

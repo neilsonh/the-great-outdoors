@@ -6,6 +6,7 @@ import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
+import { donutOf } from "@/lib/donut";
 import { MARK_OF, discOf, discUrl } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
@@ -23,7 +24,7 @@ const MOST_FAN_ROOM = 110;
 
 
 function drawBadge(instance: MapLibre, id: string) {
-  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : imageOf(id);
+  const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("donut|") ? donutOf(id) : imageOf(id);
   const size = shown * 2;
   const image = new Image(size, size);
   image.onload = () => {
@@ -129,7 +130,7 @@ export function Explorer() {
     const drawing = new Set<string>();
     instance.on("styleimagemissing", ({ id }) => {
       if (id.startsWith("tent|")) return addTent(instance, id.split("|")[1]);
-      if (!/^(badge|art|mark)\|/.test(id) || drawing.has(id)) return;
+      if (!/^(badge|art|mark|donut)\|/.test(id) || drawing.has(id)) return;
       drawing.add(id);
       drawBadge(instance, id);
     });
@@ -148,6 +149,10 @@ export function Explorer() {
       const found = under(THINGS)[0] ?? (layered ? undefined : park);
       const id = typeof found?.properties?.id === "string" ? found.properties.id : null;
       setMenu(false);
+      if (found?.properties?.kind === "climbing_state") {
+        instance.easeTo({ center: event.lngLat, zoom: instance.getZoom() + 2, duration: 600 });
+        return;
+      }
       open(id);
       if (id) return;
       const sections: Section[] = [
@@ -393,7 +398,7 @@ export function Explorer() {
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                     </span>
-                  ) : mode === "camping" ? (
+                  ) : mode === "camping" || item.mark === "swatch" ? (
                     <span className="size-2.5 rounded-full ring-1 ring-white" style={{ background: color }} />
                   ) : (
                     <span aria-hidden className="size-4 bg-contain" style={{ backgroundImage: `url("${discUrl(MARK_OF[activeMode.kinds.find((k) => MARK_OF[k])!], color, item.mark === "ring")}")` }} />

@@ -11,6 +11,7 @@ WITH env AS (
   SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, (t.facts ? 'hunting') AS hunting, ${STATE_LOGO} AS logo,
          COALESCE((t.facts->>'routes')::int, 0) AS count,
          ${IN_PARK} AS in_park,
+         NULL::int AS trad, NULL::int AS sport, NULL::int AS top_rope, NULL::int AS boulder, NULL::int AS alpine,
          ST_AsMVTGeom(ST_Transform(t.geom, 3857), env.e, 4096, 256) AS geom
   FROM things t, env
   WHERE t.status = 'active' AND t.geom && env.b
@@ -18,6 +19,13 @@ WITH env AS (
     AND (t.kind <> 'campground' OR $1 >= 9 OR t.facts ? 'booking_system')
     AND (t.kind <> 'climbing_area' OR COALESCE((t.facts->>'routes')::int, 0) >= $6)
     AND (t.kind <> 'crag' OR $1 >= 10 OR COALESCE((t.facts->>'routes')::int, 0) >= 10)
+    AND $8 <> 'climbing'
+  UNION ALL
+  SELECT c.thing_id, c.kind, c.name, false, false, NULL, c.total, false,
+         c.trad, c.sport, c.top_rope, c.boulder, c.alpine,
+         ST_AsMVTGeom(ST_Transform(c.geom, 3857), env.e, 4096, 256)
+  FROM climbing_map c, env
+  WHERE $8 = 'climbing' AND c.geom && env.b AND c.show_from <= $1 AND c.show_until > $1
 ), lines AS (
   SELECT t.id, t.kind, t.name,
          COALESCE(t.facts->>'difficulty', t.facts->>'mtb_scale_imba', t.facts->>'mtb_scale') AS difficulty,
