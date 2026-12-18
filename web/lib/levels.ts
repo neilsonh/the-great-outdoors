@@ -3,7 +3,7 @@ export const LEVEL = {
   monument: 5,
   skiResort: 6,
   forestName: 7,
-  statePark: 5,
+  statePark: 4,
   hotSpring: 6,
   campground: 7,
   bikePark: 9,
