@@ -65,7 +65,6 @@ export function factRows(thing: Thing): { label: string; value: string }[] {
     rows.push(["Use", text(f.use)]);
     rows.push(["Surface", text(f.surface)]);
     rows.push(["Bike difficulty", text(f.mtb_scale_imba) ?? text(f.mtb_scale)]);
-    rows.push(["Hiking difficulty", text(f.sac_scale)?.replaceAll("_", " ") ?? null]);
   }
   if (thing.kind === "climbing_route") {
     rows.push(["Grade", text(f.grade_yds) ?? text(f.grade_vscale) ?? text(f.grade_french)]);
