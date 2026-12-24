@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CloseButton } from "@/components/close-button";
 import { ElevationProfile } from "@/components/elevation-profile";
+import { HikeDetails } from "@/components/hike-details";
 import { Mark } from "@/components/mark";
 import { Skyline } from "@/components/skyline";
 import { Stats } from "@/components/stats";
@@ -11,12 +12,16 @@ import { accessLabel, factRows, link, managerName, miles, splitFacts, summary } 
 import { badgeOf } from "@/lib/badges";
 import { MARK_OF } from "@/lib/marks";
 import { KIND, brightOf, type Mode } from "@/lib/kinds";
+import { hikeLine, type HikeSort } from "@/lib/hike";
 import { DANGER } from "@/lib/layers";
 import { gradeSpread, typeLabels, type GradeCount } from "@/lib/grades";
 import { nounOf, type Listed } from "@/lib/listing";
 import type { Night, Thing } from "@/lib/thing";
 
 export const SCENE_PX = 80;
+const SWIPE_PX = 60;
+
+export type Steps = { at: number; of: number; before: string | null; after: string | null };
 
 const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs and lifts" };
 
@@ -99,6 +104,10 @@ export function PlacePanel({
   area,
   inside,
   modes,
+  steps,
+  sort,
+  onSort,
+  onStep,
   onClose,
   onOpen,
   onTrace,
@@ -110,11 +119,16 @@ export function PlacePanel({
   area: { id: string; name: string | null } | null;
   inside: Partial<Record<Mode, Listed[]>> | null;
   modes: Mode[];
+  steps: Steps | null;
+  sort: HikeSort;
+  onSort: (sort: HikeSort) => void;
+  onStep: (id: string) => void;
   onClose?: () => void;
   onOpen: (id: string) => void;
   onTrace: (point: [number, number] | null) => void;
 }) {
   const [climb, setClimb] = useState<string | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   if (!thing && phone) {
     return loading ? (
       <div aria-busy="true" aria-label="Loading" className="min-h-[60dvh]">
@@ -168,11 +182,26 @@ export function PlacePanel({
       .map((mode) => {
         const items = inside[mode] ?? null;
         const title = !items ? `Finding ${nounOf(mode, 2)}` : items.length ? `${items.length.toLocaleString("en-US")} ${nounOf(mode, items.length)}` : `No ${nounOf(mode, 2)} here`;
-        return { mode, title, items };
+        return { mode, title, items, ...(mode === "hiking" && { sort, onSort }) };
       });
   const where = `${label}${thing.state ? `, ${thing.state}` : ""}`;
+  const swiped = (event: React.TouchEvent) => {
+    const from = touch.current;
+    touch.current = null;
+    if (!from || !steps) return;
+    const across = event.changedTouches[0].clientX - from.x;
+    if (Math.abs(across) < Math.max(SWIPE_PX, 2 * Math.abs(event.changedTouches[0].clientY - from.y))) return;
+    const next = across < 0 ? steps.after : steps.before;
+    if (next) onStep(next);
+  };
   return (
-    <article key={thing.id} className={phone ? "relative" : "card panel relative flex max-h-full flex-col overflow-hidden rounded-2xl"} style={{ "--tone": tone } as React.CSSProperties}>
+    <article
+      onTouchStart={(event) => {
+        const single = event.touches.length === 1 && !(event.target as Element).closest("[data-chart]");
+        touch.current = single ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      }}
+      onTouchEnd={swiped}
+      key={thing.id} className={phone ? "relative" : "card panel relative flex max-h-full flex-col overflow-hidden rounded-2xl"} style={{ "--tone": tone } as React.CSSProperties}>
       {!phone && onClose && <CloseButton onClose={onClose} floating />}
       {area && !small && (
         <button onClick={() => onOpen(area.id)} className="press absolute left-3 top-3 z-10 flex h-9 max-w-[65%] items-center md:max-w-[70%] gap-1.5 rounded-full bg-surface/85 px-3.5 text-[13px] font-medium text-ink hover:bg-surface">
@@ -195,7 +224,7 @@ export function PlacePanel({
           )}
           <div className="min-w-0">
             <h2 className={`font-display text-xl font-bold leading-[1.15] ${small ? "truncate" : "text-balance"}`}>{name}</h2>
-            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{listing && (small ? listing.length > 0 : listing.length > 1) ? listing.map((l) => l.title).join(", ") : small ? summary(label, thing, climb) : where}</p>
+            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{listing && (small ? listing.length > 0 : listing.length > 1) ? listing.map((l) => l.title).join(", ") : small ? (thing.hike ? hikeLine(thing.hike) : summary(label, thing, climb)) : where}</p>
           </div>
         </header>
       ) : (
@@ -219,6 +248,21 @@ export function PlacePanel({
         </button>
       )}
 
+      {steps && !small && (
+        <nav aria-label="Other hikes here" className="mt-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center rounded-xl bg-raised text-center text-sm">
+          {([["Previous hike", steps.before, "M7.5 2 3.5 6l4 4"], ["Next hike", steps.after, "M4.5 2l4 4-4 4"]] as const).map(([title, id, arrow], i) => (
+            <button key={title} aria-label={title} disabled={!id} onClick={() => id && onStep(id)} className={`press row-start-1 grid h-11 place-items-center rounded-xl disabled:opacity-35 ${i ? "col-start-3" : "col-start-1"}`}>
+              <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={arrow} />
+              </svg>
+            </button>
+          ))}
+          <span className="col-start-2 row-start-1 tabular-nums text-ink-muted">
+            Hike {steps.at} of {steps.of}
+          </span>
+        </nav>
+      )}
+
       {listing && listing.length > 0 && (
         <div className="mt-4">
           <ListSections sections={listing} onOpen={onOpen} />
@@ -232,9 +276,9 @@ export function PlacePanel({
         </p>
       )}
 
-      {thing.path ? <ElevationProfile key={thing.id} path={thing.path} color={tone} lead={stats} onTrace={onTrace} onClimb={setClimb} /> : <Stats stats={stats} />}
+      {thing.hike ? <HikeDetails hike={thing.hike} color={tone} onOpen={onOpen} onTrace={onTrace} /> : thing.path ? <ElevationProfile key={thing.id} path={thing.path} color={tone} lead={stats} onTrace={onTrace} onClimb={setClimb} /> : <Stats stats={stats} />}
 
-      {rest.length > 0 && (
+      {!thing.hike && rest.length > 0 && (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           {rest.map((r) => (
             <div key={r.label} className="contents">

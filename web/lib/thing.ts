@@ -1,6 +1,7 @@
 import { STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import type { GradeCount } from "@/lib/grades";
+import type { Hike } from "@/lib/hike";
 
 export type Night = { night: string; available: number; reserved: number; walk_up: number; closed: number };
 
@@ -27,6 +28,7 @@ export type Thing = {
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
   path: { meters: number; points: [number, number][] } | null;
+  hike: Hike | null;
 };
 
 const THING = `
@@ -103,6 +105,29 @@ SELECT meters, json_agg(json_build_array(ROUND(ST_X(p)::numeric, 6), ROUND(ST_Y(
 FROM steps, generate_series(0, n) i, ST_LineInterpolatePoint(g, i::float / n) p
 GROUP BY meters
 `;
+const HIKE = `
+SELECT h.trip, h.trip_m, (h.facts->>'climb_m')::float AS climb_m, h.facts ? 'permit' AS permit, h.facts ? 'ropes' AS ropes,
+       h.facts->>'dogs' AS dogs, h.facts->>'description' AS description, COALESCE(h.facts->'sights', '[]') AS sights, h.facts->'profile' AS profile,
+       ST_AsGeoJSON(ST_Simplify(h.path, 0.00002), 6)::jsonb->'coordinates' AS path,
+       CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name) END AS start,
+       CASE WHEN e.id IS NOT NULL THEN jsonb_build_object('id', e.id, 'name', e.name) END AS "end",
+       COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) ORDER BY p.id) FROM things p
+         WHERE h.facts ? 'permit' AND p.kind = 'permit' AND p.status = 'active' AND ST_DWithin(p.geom, t.geom, 0.5)
+           AND starts_with(p.name, regexp_replace(t.name, ' Trail$', ''))
+       ), '[]') AS permits,
+       COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'meters', c.meters) ORDER BY c.meters) FROM (
+           SELECT c.id, c.name, ST_Distance(c.geom::geography, ST_StartPoint(h.path)::geography) AS meters FROM things c
+           WHERE c.kind = 'campground' AND c.status = 'active' AND c.facts ? 'booking_system' AND ST_DWithin(c.geom, ST_StartPoint(h.path), 0.4)
+           ORDER BY 3 LIMIT 3
+         ) c
+       ), '[]') AS camps
+FROM hikes h JOIN things t ON t.id = h.trail_id
+LEFT JOIN things s ON s.id = h.start_id
+LEFT JOIN things e ON e.id = h.end_id
+WHERE h.trail_id = $1
+`;
 const NIGHTS = `
 SELECT night::text, available, reserved, walk_up, closed FROM booking_nights
 WHERE thing_id = $1 AND night >= current_date AND night < current_date + 28 ORDER BY night
@@ -112,8 +137,8 @@ export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
   const climbing = /^(AR|CR)-/.test(id);
   const trail = id.startsWith("TR-");
-  const [thing, avalanche, fire, inside, trails, nights, children, grades, path] = await Promise.all(
-    [THING, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
+  const [thing, avalanche, fire, inside, trails, nights, children, grades, path, hike] = await Promise.all(
+    [THING, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null, trail ? HIKE : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
   );
   if (thing.rows.length === 0) return null;
   return {
@@ -125,6 +150,7 @@ export async function loadThing(id: string): Promise<Thing | null> {
     nights: nights.rows,
     children: children.rows,
     grades: grades.rows,
+    hike: hike.rows[0] ?? null,
     path: path.rows[0] ? { meters: Number(path.rows[0].meters), points: path.rows[0].points.map((p: [string, string]) => p.map(Number)) } : null,
   };
 }

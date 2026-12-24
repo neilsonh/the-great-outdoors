@@ -1,8 +1,9 @@
 import type { Feature } from "geojson";
 import { miles } from "./facts.ts";
+import type { HikeLine } from "./hike.ts";
 import { KIND, type Mode } from "./kinds.ts";
 
-export type Listed = { id: string; kind: string; name: string | null; length_m?: number | null; count?: number | null; difficulty?: string | null };
+export type Listed = { id: string; kind: string; name: string | null; length_m?: number | null; count?: number | null; difficulty?: string | null; hike?: HikeLine | null; scrap?: boolean };
 export type Near = { total: number; items: Listed[] };
 
 export const LISTED: Record<Mode, string[]> = {
@@ -45,6 +46,6 @@ export function detailOf(item: Listed) {
 }
 
 export function listedIn(mode: Mode, features: Feature[]): Listed[] {
-  const items = features.filter((f) => f.properties?.mode === mode).map((f) => f.properties as Listed).filter((p) => LISTED[mode].includes(p.kind));
+  const items = features.filter((f) => f.properties?.mode === mode).map((f) => f.properties as Listed).filter((p) => LISTED[mode].includes(p.kind) && !p.scrap);
   return [...items.filter((i) => i.name), ...items.filter((i) => !i.name)];
 }

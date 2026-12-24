@@ -10,6 +10,10 @@ test("a hiking list has trails, not trailheads, with unnamed ones last", () => {
   assert.deepEqual(items.map((i) => i.id), ["c", "b"]);
 });
 
+test("pieces that are not a hike stay out of the list", () => {
+  assert.deepEqual(listedIn("hiking", [place({ id: "a", kind: "trail", name: "Exit", scrap: true })]), []);
+});
+
 test("a list row shows miles or routes", () => {
   assert.equal(detailOf({ id: "a", kind: "trail", name: "Rim", length_m: 5794 }), "3.6 mi");
   assert.equal(detailOf({ id: "a", kind: "crag", name: "Wall", count: 1 }), "1 route");

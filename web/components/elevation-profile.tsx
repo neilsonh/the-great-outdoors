@@ -16,7 +16,6 @@ type State = { heights: number[]; points: [number, number][] } | "loading" | "fa
 
 export function ElevationProfile({ path, color, lead, onTrace, onClimb }: { path: Path; color: string; lead: Fact[]; onClimb: (climb: string) => void; onTrace: (point: [number, number] | null) => void }) {
   const [state, setState] = useState<State>("loading");
-  const [at, setAt] = useState<number | null>(null);
 
   useEffect(() => {
     let gone = false;
@@ -52,6 +51,17 @@ export function ElevationProfile({ path, color, lead, onTrace, onClimb }: { path
   }
 
   const { heights, points } = state;
+  return (
+    <>
+      <Stats stats={[...lead, { label: "Climb", value: feet(climbOf(heights)) }, { label: "Highest", value: feet(Math.max(...heights)) }, { label: "Lowest", value: feet(Math.min(...heights)) }]} />
+      <ElevationChart heights={heights} points={points} meters={path.meters} color={color} onTrace={onTrace} />
+    </>
+  );
+}
+
+export function ElevationChart({ heights, points, meters, finish, color, onTrace }: { heights: number[]; points: [number, number][]; meters: number; finish?: string; color: string; onTrace: (point: [number, number] | null) => void }) {
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => () => onTrace(null), [onTrace]);
   const last = heights.length - 1;
   const low = Math.min(...heights);
   const high = Math.max(...heights);
@@ -76,11 +86,9 @@ export function ElevationProfile({ path, color, lead, onTrace, onClimb }: { path
     event.preventDefault();
     move(Math.min(last, Math.max(0, (at ?? 0) + way * Math.ceil(last / KEY_STEPS))));
   };
-  const spot = at === null ? null : `${miles((at / last) * path.meters)}, ${feet(heights[at])}`;
+  const spot = at === null ? null : `${miles((at / last) * meters)}, ${feet(heights[at])}`;
 
   return (
-    <>
-      <Stats stats={[...lead, { label: "Climb", value: feet(climbOf(heights)) }, { label: "Highest", value: feet(high) }, { label: "Lowest", value: feet(low) }]} />
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT + 18}`}
         className="mt-4 block w-full cursor-crosshair touch-pan-y overflow-visible rounded"
@@ -123,9 +131,9 @@ export function ElevationProfile({ path, color, lead, onTrace, onClimb }: { path
           </text>
         )}
         <text x={WIDTH} y={HEIGHT + 15} textAnchor="end" fontSize={11} className="fill-ink-faint">
-          {miles(path.meters)}
+          {miles(meters)}
+          {finish && !spot ? `, ${finish}` : ""}
         </text>
       </svg>
-    </>
   );
 }

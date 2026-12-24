@@ -1,3 +1,4 @@
+import type { FeatureCollection } from "geojson";
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { BADGE_IMAGE, FRAMES, logoOr } from "@/lib/badges";
 import { fanned, type Focus } from "@/lib/focus";
@@ -9,7 +10,7 @@ import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/mar
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; tilted: boolean; modes: Mode[]; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; tilted: boolean; modes: Mode[]; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; trip: [number, number][] | null; origin: string };
 
 type ModeOptions = StyleOptions & { mode: Mode };
 
@@ -18,6 +19,7 @@ const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImager
 export const EXAGGERATION = 1.35;
 type Layer = Record<string, unknown>;
 const PARK_DOTS_ZOOM = 12;
+const FADED = 0.35;
 export const CHOSEN = "#ff5a36";
 const FEEDS = { fires: "Fires: NIFC", avalanche: "Avalanche.org", snow: "Snow: NRCS SNOTEL" };
 const REGULAR = ["Noto Sans Regular"];
@@ -260,6 +262,29 @@ function base(o: StyleOptions): Layer[] {
   ];
 }
 
+const faded = (o: StyleOptions, l: Layer): Layer => {
+  if (!o.trip || l.type !== "line" || String(l.id).endsWith("-hit")) return l;
+  return { ...l, paint: { ...(l.paint as Layer), "line-opacity": FADED } };
+};
+
+function trip(o: StyleOptions): Layer[] {
+  if (!o.trip) return [];
+  const round = { "line-cap": "round", "line-join": "round" };
+  const line = { type: "line", source: "trip", filter: ["==", ["geometry-type"], "LineString"], layout: round };
+  const start = { source: "trip", filter: ["==", ["geometry-type"], "Point"] };
+  return [
+    { ...line, id: "trip-casing", paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5, 14, 9] } },
+    { ...line, id: "trip-line", paint: { "line-color": CHOSEN, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.6, 14, 5] } },
+    { ...start, id: "trip-start", type: "circle", paint: { "circle-radius": 8, "circle-color": "#ffffff", "circle-stroke-color": CHOSEN, "circle-stroke-width": 4 } },
+    { ...start, id: "trip-start-name", type: "symbol", layout: { "text-field": "Start", "text-font": BOLD, "text-size": 13, "text-anchor": "left", "text-offset": [1.1, 0], "text-allow-overlap": true }, paint: { "text-color": "#1f2225", "text-halo-color": "#ffffff", "text-halo-width": 2 } },
+  ];
+}
+
+function tripData(path: [number, number][]) {
+  const feature = (geometry: object) => ({ type: "Feature", properties: {}, geometry });
+  return { type: "FeatureCollection", features: [feature({ type: "LineString", coordinates: path }), feature({ type: "Point", coordinates: path[0] })] } as FeatureCollection;
+}
+
 const layerOf = (id: string, mode: Mode) => `${id}~${mode}`;
 const BESIDE = ["interpolate", ["linear"], ["zoom"], 8, 1.4, 14, 3.6];
 
@@ -271,7 +296,7 @@ function beside(o: ModeOptions, layers: Layer[]): Layer[] {
 const campingOnTop = (o: StyleOptions) => ({ ...o, modes: [...o.modes].reverse() });
 
 function eachMode(o: StyleOptions, draw: (o: ModeOptions) => Layer[]): Layer[] {
-  return o.modes.flatMap((mode) => beside({ ...o, mode }, draw({ ...o, mode })).map((l) => ({ ...l, id: layerOf(String(l.id), mode) })));
+  return o.modes.flatMap((mode) => beside({ ...o, mode }, draw({ ...o, mode })).map((l) => ({ ...faded(o, l), id: layerOf(String(l.id), mode) })));
 }
 
 function colorOfLine(o: ModeOptions) {
@@ -592,6 +617,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       ...Object.fromEntries(o.modes.map((mode) => [`things-${mode}`, { type: "vector", tiles: [`${o.origin}/tiles/${mode}/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: mode === "climbing" ? 18 : 15 }])),
       areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 14 },
       ...(o.focus && { "focus-things": { type: "geojson", data: o.focus.things } }),
+      ...(o.trip && { trip: { type: "geojson", data: tripData(o.trip) } }),
       ...(o.focus?.mask && o.focus.area && { "focus-mask": { type: "geojson", data: o.focus.mask }, "focus-area": { type: "geojson", data: o.focus.area } }),
       ...(o.layers.includes("land") && {
         land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
@@ -614,7 +640,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: climbOnTop([...base(o), ...aboveGround(o), ...outlines(o), ...eachMode(o, (one) => overlay(one).lines), ...snow(o), ...eachMode(campingOnTop(o), (one) => overlay(one).places), ...badges(o), ...spotlight(o)]) as unknown as LayerSpecification[],
+    layers: climbOnTop([...base(o), ...aboveGround(o), ...outlines(o), ...eachMode(o, (one) => overlay(one).lines), ...snow(o), ...eachMode(campingOnTop(o), (one) => overlay(one).places), ...badges(o), ...spotlight(o), ...trip(o)]) as unknown as LayerSpecification[],
   };
 }
 

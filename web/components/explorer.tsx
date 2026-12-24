@@ -19,7 +19,8 @@ import { BRIGHT, KIND, MODES, brightOf, colorOf, modesFor, modesOf, shows, toggl
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
-import { listedIn, nearZoom, type Near } from "@/lib/listing";
+import { beside, boundsOf, sorted, type HikeSort } from "@/lib/hike";
+import { listedIn, nearZoom, type Listed, type Near } from "@/lib/listing";
 import { mediumOf, type Snap } from "@/lib/sheet";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
@@ -32,6 +33,7 @@ type Hit = { id: string; kind: string; name: string; lon: number; lat: number; s
 const START = { center: [-111.2, 39.6] as [number, number], zoom: 5.6 };
 const SEARCH_DELAY_MS = 180;
 const MOST_FAN_ROOM = 110;
+const KEPT_THINGS = 12;
 
 
 function fitPadding() {
@@ -123,6 +125,10 @@ export function Explorer() {
   const [view, setView] = useState<string | null>(null);
   const [near, setNear] = useState<NearByMode>({});
   const [searching, setSearching] = useState(false);
+  const [sort, setSort] = useState<HikeSort>("shortest");
+  const [options, setOptions] = useState(false);
+  const onHike = useRef(false);
+  const loaded = useRef(new Map<string, Promise<Thing | null>>());
   const phone = usePhone();
 
   const open = useCallback((id: string | null) => {
@@ -136,6 +142,16 @@ export function Explorer() {
     if (id) url.searchParams.set("place", id);
     else url.searchParams.delete("place");
     window.history.replaceState(null, "", url);
+  }, []);
+
+  const load = useCallback((id: string) => {
+    const known = loaded.current.get(id);
+    if (known) return known;
+    const loading = fetch(`/api/thing/${id}`).then((response) => (response.ok ? (response.json() as Promise<Thing>) : null));
+    loaded.current.set(id, loading);
+    loading.catch(() => loaded.current.delete(id));
+    if (loaded.current.size > KEPT_THINGS) loaded.current.delete(loaded.current.keys().next().value!);
+    return loading;
   }, []);
 
   const trace = useCallback((point: [number, number] | null) => {
@@ -170,13 +186,20 @@ export function Explorer() {
     setLayers((now) => (now.includes(id) ? now.filter((l) => l !== id) : [...now, id]));
   };
 
+  const switchParks = () => {
+    asking.current?.abort();
+    setSpot(null);
+    const parks = PARK_LAYERS as readonly LayerId[];
+    setLayers((now) => (now.some((l) => parks.includes(l)) ? now.filter((l) => !parks.includes(l)) : [...now, ...parks]));
+  };
+
   useEffect(() => {
     const first = selectedFromUrl();
     const firstLayers = layersFrom(new URLSearchParams(window.location.search).get("layers"));
     const firstModes = modesOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", tilted: false, modes: firstModes, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", tilted: false, modes: firstModes, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, trip: null, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -274,20 +297,21 @@ export function Explorer() {
 
   const landSelected = spot?.landId ?? null;
   const roadSelected = spot?.roadId ?? null;
+  const trip = (selected && thing?.id === selected && thing.hike?.path) || null;
   const shownFocus = focus && focus.id === area?.id ? focus : null;
   useEffect(() => {
     if (!styled.current) {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, tilted, modes, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
+    map.current?.setStyle(mapStyle({ basemap, tilted, modes, layers, landSelected, roadSelected, focus: shownFocus, selected, trip, origin: window.location.origin }), { diff: true });
     const url = new URL(window.location.href);
     url.searchParams.set("mode", modes.join());
     const shown = layersParam(layers);
     if (shown) url.searchParams.set("layers", shown);
     else url.searchParams.delete("layers");
     window.history.replaceState(null, "", url);
-  }, [basemap, tilted, modes, layers, landSelected, roadSelected, shownFocus, selected]);
+  }, [basemap, tilted, modes, layers, landSelected, roadSelected, shownFocus, selected, trip]);
 
   useEffect(() => {
     const instance = map.current;
@@ -326,11 +350,11 @@ export function Explorer() {
 
   useEffect(() => {
     if (!selected) return;
-    const stop = new AbortController();
-    queueMicrotask(() => setLoading(true));
-    fetch(`/api/thing/${selected}`, { signal: stop.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((found: Thing | null) => {
+    let gone = false;
+    queueMicrotask(() => gone || setLoading(true));
+    load(selected)
+      .then((found) => {
+        if (gone) return;
         setThing(found);
         setLoading(false);
         if (!found) return;
@@ -339,6 +363,14 @@ export function Explorer() {
         const within = inside.current.area !== null && (found.parent?.id === inside.current.area || inside.current.ids.has(found.id));
         if (AREA_KINDS.includes(found.kind)) setArea({ id: found.id, name: found.name });
         else if (!within) setArea(null);
+        const wasOnHike = onHike.current;
+        onHike.current = Boolean(found.hike?.path);
+        if (found.hike?.path || (wasOnHike && found.bounds && AREA_KINDS.includes(found.kind))) {
+          const [w, s, e, n] = found.hike?.path ? boundsOf(found.hike.path) : found.bounds!;
+          const around = window.innerWidth >= 768 ? { top: 80, bottom: 80, right: 80, left: 460 } : phonePadding();
+          instance.fitBounds([w, s, e, n], { padding: around, maxZoom: 15.5, duration: 700 });
+          return;
+        }
         if (within && instance.getBounds().contains([found.lon, found.lat])) return;
         const wide = window.innerWidth >= 768;
         const padding = wide ? { top: 80, bottom: 80, right: 80, left: 460 } : phonePadding();
@@ -350,8 +382,10 @@ export function Explorer() {
         }
       })
       .catch(() => {});
-    return () => stop.abort();
-  }, [selected]);
+    return () => {
+      gone = true;
+    };
+  }, [selected, load]);
 
   const areaId = area?.id ?? null;
   useEffect(() => {
@@ -427,7 +461,7 @@ export function Explorer() {
 
   const extra = layers.filter((l) => !(PARK_LAYERS as readonly string[]).includes(l)).length;
   const menuPanel = (
-    <LayersPanel phone={phone} basemap={basemap} tilted={tilted} layers={layers} zoom={zoom} onBasemap={setBasemap} onTilt={setTilted} onLayer={switchLayer} onClose={closeMenu} />
+    <LayersPanel phone={phone} basemap={basemap} tilted={tilted} layers={layers} zoom={zoom} onBasemap={setBasemap} onTilt={setTilted} onLayer={switchLayer} onParks={switchParks} onClose={closeMenu} />
   );
   const badge = extra > 0 && <span className={`grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] tabular-nums ${menu ? "bg-bg text-ink" : "bg-accent text-bg"}`}>{extra}</span>;
   const menuButton = (
@@ -452,7 +486,18 @@ export function Explorer() {
   );
   const closeCard = () => open(area && area.id !== selected ? area.id : null);
   const cardShown = selected ? Boolean(shownThing) || loading : true;
-  const insideLists = Object.fromEntries((shownFocus?.modes ?? []).map((mode) => [mode, listedIn(mode, shownFocus!.things.features)]));
+  const insideLists = Object.fromEntries((shownFocus?.modes ?? []).map((mode) => [mode, listedIn(mode, shownFocus!.things.features)])) as Partial<Record<Mode, Listed[]>>;
+  if (insideLists.hiking) insideLists.hiking = sorted(insideLists.hiking, sort);
+  const hikeIds = (insideLists.hiking ?? []).filter((i) => i.hike).map((i) => i.id);
+  const steps = selected ? beside(hikeIds, selected) : null;
+  const step = (id: string) => {
+    open(id);
+    setSnap(snap);
+  };
+  const [before, after] = [steps?.before, steps?.after];
+  useEffect(() => {
+    for (const id of [after, before]) if (id) load(id).catch(() => {});
+  }, [before, after, load]);
   const card =
     spot && !selected ? (
       <SpotPanel phone={phone} spot={spot} onClose={() => open(null)} onOpen={open} />
@@ -468,6 +513,10 @@ export function Explorer() {
         area={area && area.id !== selected ? area : null}
         inside={area && area.id === selected ? insideLists : null}
         modes={modes}
+        steps={steps}
+        sort={sort}
+        onSort={setSort}
+        onStep={step}
         onClose={area ? undefined : closeCard}
         onOpen={open}
         onTrace={trace}
@@ -606,7 +655,15 @@ export function Explorer() {
         <button onClick={closeMenu} className="press mt-4 h-11 w-full rounded-xl bg-accent text-sm font-semibold text-bg">
           Done
         </button>
-        <div className="mt-4 border-t border-line pt-3.5">{phone && menuPanel}</div>
+        <div className="mt-4 border-t border-line pt-2">
+          <button aria-expanded={options} onClick={() => setOptions(!options)} className="press flex h-12 w-full items-center justify-between rounded-lg px-1 text-left font-display text-base font-semibold">
+            Map options
+            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${options ? "rotate-180" : ""}`} aria-hidden>
+              <path d="M2 4l4 4 4-4" />
+            </svg>
+          </button>
+          {phone && options && <div className="pt-2">{menuPanel}</div>}
+        </div>
       </Drawer>
 
       <button
