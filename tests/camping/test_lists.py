@@ -45,6 +45,11 @@ class ListsTests(unittest.TestCase):
         self.conn.execute("UPDATE facilities SET active = 1")
         self.assertEqual(self.check().state, OK)
 
+    def test_places_we_stop_following_are_not_lost_from_the_list(self):
+        self.conn.execute("UPDATE facilities SET tier = 'off' WHERE provider_id = 'recgov' AND ext_id::int < 10")
+        check = self.check()
+        self.assertEqual((check.state, check.summary), (OK, "0 campgrounds and 11 permits"))
+
     def test_one_permit_closing_is_not_a_warning(self):
         self.conn.execute("UPDATE facilities SET active = 0 WHERE provider_id = 'recgov' AND ext_id = '1'")
         self.assertEqual(self.check().state, OK)

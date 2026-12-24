@@ -79,6 +79,25 @@ class ReserveAmericaTests(unittest.TestCase):
         self.assertEqual(ra.parse_calendar(page, date(2026, 12, 8)), [])
         self.assertEqual(ra.parse_calendar(ra_calendar(8, 0, []), date(2026, 12, 8)), [])
 
+    def test_a_park_that_lists_no_sites_is_empty_unless_we_know_of_something_to_book(self):
+        page = "<div class='matchSummary'>No matching site found</div><div>ALL (0)</div>"
+        conn = setup_db()
+        upsert_provider(conn, "reserveamerica:OR", "Oregon", "reserveamerica", "https://or.test")
+        fid = upsert_facility(conn, "reserveamerica:OR", "7506", "campground", "calendar", "TouVelle")
+        provider = conn.execute("SELECT * FROM providers WHERE id='reserveamerica:OR'").fetchone()
+        facility = {"id": fid, "ext_id": "7506"}
+
+        def read():
+            return ra.fetch_month(conn, provider, facility, "2027-02", TODAY, lambda *a, **k: page)[0]
+
+        add = "INSERT INTO night_counts (facility_id, night, closed, available, checked_at) VALUES (?, ?, ?, ?, '')"
+        self.assertEqual(read(), [])
+        conn.execute(add, (fid, "2027-02-01", 4, 0))
+        self.assertEqual(read(), [])
+        conn.execute(add, (fid, "2027-02-02", 0, 6))
+        with self.assertRaisesRegex(IOError, "layout changed or no sites listed"):
+            read()
+
     def test_status_letter_is_found_whatever_classes_surround_it(self):
         row = ra_row("101", "A01", "Loop", "a").replace("'td status a'", "'td status sat r'")
         self.assertEqual(ra.parse_calendar(ra_calendar(8, 1, [row]), date(2026, 12, 8))[0]["status"], "reserved")

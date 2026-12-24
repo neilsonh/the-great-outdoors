@@ -40,6 +40,10 @@ class FeedHealthTests(unittest.TestCase):
 
     def test_one_off_loads_are_listed_as_not_scheduled_with_when_they_ran(self):
         pg.record_load(self.conn, "osm", 3859708)
+        self.conn.execute(
+            "INSERT INTO import_runs (source, finished_at, status, rows_written)"
+            " VALUES ('openskimap', now(), 'complete', 212), ('mvum', now(), 'failed', 5)"
+        )
         loads = {
             c.name: c
             for c in activities.health_checks(self.conn, datetime.now(timezone.utc), self.pacing.schema)
@@ -47,4 +51,6 @@ class FeedHealthTests(unittest.TestCase):
         }
         self.assertEqual({c.state for c in loads.values()}, {IDLE})
         self.assertIn("3859708", loads["osm"].summary)
+        self.assertIn("212", loads["openskimap"].summary)
+        self.assertEqual(loads["mvum"].summary, "not loaded yet")
         self.assertEqual(loads["padus"].summary, "not loaded yet")

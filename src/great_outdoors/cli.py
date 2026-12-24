@@ -95,11 +95,11 @@ def refresh_status():
 
 def dispatch(args):
     if args.cmd == "health":
-        checks = activities.write_status(log)
-        for c in sorted(checks, key=lambda c: (health.ORDER[c.state], c.group, c.name)):
+        found = activities.write_status(log)
+        for c in sorted(found, key=lambda c: (health.ORDER[c.state], c.group, c.name)):
             if c.state in (health.DOWN, health.WARN):
                 log(f"{health.WORDS[c.state].upper()}: {c.group} / {c.name}: {c.summary}")
-        return 1 if any(c.state == health.DOWN for c in checks) else 0
+        return 1 if any(c.state == health.DOWN for c in found) else 0
     if args.cmd == "climbs":
         from great_outdoors.climbing import mountainproject
 

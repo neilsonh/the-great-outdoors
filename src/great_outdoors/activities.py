@@ -6,6 +6,13 @@ from great_outdoors.core import health, pg
 
 ACTIVITIES = ("camping", "climbing", "hot_springs", "skiing", "trails")
 SHARED = "layers"
+LOADED = """
+SELECT DISTINCT ON (source) source, loaded_at, result FROM (
+    SELECT source, loaded_at, result FROM loads
+    UNION ALL
+    SELECT source, finished_at, rows_written::text FROM import_runs WHERE status = 'complete' AND finished_at IS NOT NULL
+) done ORDER BY source, loaded_at DESC
+"""
 
 
 def loaders():
@@ -33,7 +40,7 @@ def health_checks(conn, now, schema=None):
         if importlib.util.find_spec(f"great_outdoors.{package}.health"):
             module = importlib.import_module(f"great_outdoors.{package}.health")
             found += module.checks(conn, now, schema) if schema else module.checks(conn, now)
-    done = {r[0]: r for r in conn.execute("SELECT source, loaded_at, result FROM loads").fetchall()}
+    done = {r[0]: r for r in conn.execute(LOADED).fetchall()}
     for source in sorted(loaders()):
         row = done.get(source)
         summary = f"loaded {row[1]:%b %-d}: {row[2]}" if row else "not loaded yet"

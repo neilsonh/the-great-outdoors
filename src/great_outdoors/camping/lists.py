@@ -13,6 +13,9 @@ NOW_LISTED = f"""
 SELECT f.provider_id, pr.name, {LISTED_AS} AS kind, COUNT(*) AS places, MAX(f.listed_at) AS listed_at
 FROM S.facilities f JOIN S.providers pr ON pr.id = f.provider_id WHERE {FOLLOWED} GROUP BY 1, 2, 3
 """
+STILL_LISTED = f"""
+SELECT f.provider_id, {LISTED_AS} AS kind, COUNT(*) AS places FROM S.facilities f WHERE f.active = 1 GROUP BY 1, 2
+"""
 PEAKS = """
 SELECT c.provider_id, pr.name, c.kind, MAX(c.places) AS places
 FROM S.list_counts c JOIN S.providers pr ON pr.id = c.provider_id WHERE c.counted_at >= %(since)s GROUP BY 1, 2, 3
@@ -23,14 +26,14 @@ UNKNOWN = "SELECT label, places FROM S.unknown_types ORDER BY label"
 def count(conn, at=None):
     conn.execute(
         "INSERT INTO list_counts (provider_id, kind, counted_at, places)"
-        f" SELECT f.provider_id, {LISTED_AS}, ?, COUNT(*) FROM facilities f WHERE {FOLLOWED} GROUP BY 1, 2",
+        f" SELECT f.provider_id, {LISTED_AS}, ?, COUNT(*) FROM facilities f WHERE f.active = 1 GROUP BY 1, 2",
         (at or stamp_now(),),
     )
     conn.commit()
 
 
 def fallen(rows, now):
-    today = {(r["provider_id"], r["kind"]): r["places"] for r in rows(NOW_LISTED)}
+    today = {(r["provider_id"], r["kind"]): r["places"] for r in rows(STILL_LISTED)}
     since = (now - timedelta(days=PEAK_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     found = []
     for peak in rows(PEAKS, {"since": since}):

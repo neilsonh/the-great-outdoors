@@ -35,6 +35,8 @@ DAY_USE = re.compile(
     r"pavilion|picnic|party tent|tent shelter|day use|boat slip|marina|dock|mooring|parking|golf|banquet|hall|room",
     re.I,
 )
+NO_SITES = "No matching site found"
+ALL_ZERO = "ALL (0)"
 DAYS = 14
 PAGE = 25
 EDGE_DAYS = 150
@@ -97,6 +99,10 @@ class DayUseOnly(Exception):
     pass
 
 
+class NoMatchingSites(Unreadable):
+    pass
+
+
 def site_types(doc):
     found = (a.attrib.get("href", "") for a in doc.css(".site_type_item_redesigned a[href*='sitefilter=']"))
     return [re.search(r"sitefilter=([^&]*)", href).group(1) for href in found]
@@ -111,6 +117,8 @@ def parse_calendar(page, start):
     if first is None:
         if (doc.css("#resulttotal_dr_top::text").get() or "").strip() == "0":
             return []
+        if NO_SITES in page and ALL_ZERO in page:
+            raise NoMatchingSites(f"{API}: layout changed or no sites listed from {start.isoformat()}", page)
         raise Unreadable(f"{API}: layout changed: no #day01date calendar header from {start.isoformat()}", page)
     if int(first) != start.day:
         raise WrongDates(f"calendar starts on day {first}, asked for {start.isoformat()}")
@@ -152,6 +160,14 @@ def windows(month, today):
     return out
 
 
+def had_sites(conn, facility, month):
+    return conn.execute(
+        "SELECT 1 FROM night_counts WHERE facility_id=? AND night LIKE ?"
+        " AND available + reserved + not_released + walk_up > 0 LIMIT 1",
+        (facility["id"], f"{month}%"),
+    ).fetchone()
+
+
 def fetch_month(conn, provider, facility, month, today, fetcher):
     code = provider["id"].split(":")[1]
     nights, pages, urls = [], [], []
@@ -175,6 +191,11 @@ def fetch_month(conn, provider, facility, month, today, fetcher):
                 conn.execute("UPDATE facilities SET tier = 'off' WHERE id = ?", (facility["id"],))
                 done()
                 return [], [page]
+            except NoMatchingSites:
+                if idx or nights or had_sites(conn, facility, month):
+                    conn.forget(url, None)
+                    raise
+                found = []
             except WrongDates:
                 conn.forget(url, None)
                 page, _ = reuse(conn, provider["id"], url, None, read, seconds)
