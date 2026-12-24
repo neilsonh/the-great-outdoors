@@ -3,7 +3,7 @@ import { BRIGHT, HARD, MODES, type Mode } from "@/lib/kinds";
 import type { Basemap } from "@/lib/map-style";
 import { MARK_OF, MODE_MARK, discUrl } from "@/lib/marks";
 
-export function Activities({ mode, onMode, className, wide = false }: { mode: Mode; onMode: (mode: Mode) => void; className: string; wide?: boolean }) {
+export function Activities({ mode, onMode, className, counts = null, wide = false }: { counts?: Partial<Record<Mode, number>> | null; mode: Mode; onMode: (mode: Mode) => void; className: string; wide?: boolean }) {
   return (
     <div role="tablist" aria-label="Activity" className={className}>
       {MODES.map((m) => (
@@ -11,14 +11,16 @@ export function Activities({ mode, onMode, className, wide = false }: { mode: Mo
           key={m.id}
           role="tab"
           aria-selected={mode === m.id}
+          disabled={Boolean(counts && !counts[m.id])}
           onClick={() => onMode(m.id)}
           style={{ "--tone": BRIGHT[m.id] } as React.CSSProperties}
-          className={`press group flex flex-col items-center gap-1.5 rounded-xl py-1.5 font-medium leading-none whitespace-nowrap ${wide ? "text-xs" : "text-[11px]"} ${mode === m.id ? "text-ink" : "text-ink-muted hover:text-ink"}`}
+          className={`press group flex disabled:opacity-35 flex-col items-center gap-1.5 rounded-xl py-1.5 font-medium leading-none whitespace-nowrap ${wide ? "text-xs" : "text-[11px]"} ${mode === m.id ? "text-ink" : "text-ink-muted hover:text-ink"}`}
         >
           <span className={`grid place-items-center rounded-full transition-colors duration-150 ${wide ? "size-12" : "size-10"} ${mode === m.id ? "bg-(--tone) text-bg" : "bg-raised text-(--tone) group-hover:bg-line"}`}>
             <Mark name={MODE_MARK[m.id]} className="size-[22px]" />
           </span>
           {m.label}
+          {counts && <span className="text-[11px] font-normal tabular-nums text-ink-muted">{(counts[m.id] ?? 0).toLocaleString("en-US")}</span>}
         </button>
       ))}
     </div>

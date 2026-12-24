@@ -6,6 +6,7 @@ import { Activities, Legend } from "@/components/activities";
 import { Drawer } from "@/components/drawer";
 import { Mark } from "@/components/mark";
 import { LayersPanel } from "@/components/layers-panel";
+import { NearPanel } from "@/components/near-panel";
 import { PlacePanel, SCENE_PX } from "@/components/place-panel";
 import { Sheet } from "@/components/sheet";
 import { SpotPanel } from "@/components/spot-panel";
@@ -18,6 +19,7 @@ import { BRIGHT, KIND, MODES, brightOf, colorOf, modeFor, modeOf, type Mode } fr
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
+import { listedIn, nearZoom, type Near } from "@/lib/listing";
 import { mediumOf, type Snap } from "@/lib/sheet";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
@@ -117,13 +119,16 @@ export function Explorer() {
   const [found, setFound] = useState<{ query: string; hits: Hit[] }>({ query: "", hits: [] });
   const tracer = useRef<maplibregl.Marker | null>(null);
   const [failed, setFailed] = useState(false);
-  const [snap, setSnap] = useState<Snap>("medium");
+  const [snap, setSnap] = useState<Snap>("small");
+  const [view, setView] = useState<string | null>(null);
+  const [near, setNear] = useState<{ mode: Mode; found: Near } | null>(null);
+  const [searching, setSearching] = useState(false);
   const phone = usePhone();
 
   const open = useCallback((id: string | null) => {
     asking.current?.abort();
     setSpot(null);
-    setSnap("medium");
+    setSnap(id ? "medium" : "small");
     if (id) setMenu(false);
     else setArea(null);
     setSelected(id);
@@ -152,7 +157,9 @@ export function Explorer() {
     fetch(`/api/land?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`, { signal: stop.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((land: Land | null) => {
-        if (land) setSpot((now) => ({ sections: withLand(now?.sections ?? [], landSection(land)), landId: land.fid, roadId: now?.roadId ?? null }));
+        if (!land) return;
+        setSnap("medium");
+        setSpot((now) => ({ sections: withLand(now?.sections ?? [], landSection(land)), landId: land.fid, roadId: now?.roadId ?? null }));
       })
       .catch(() => {});
   }, []);
@@ -218,11 +225,18 @@ export function Explorer() {
         ...(zone ? [avalancheSection(zone.properties)] : []),
         ...(park ? [parkSection(park.properties)] : []),
       ];
-      if (sections.length) setSpot({ sections, landId: null, roadId: road ? Number(road.id) : null });
+      if (sections.length) {
+        setSnap("medium");
+        setSpot({ sections, landId: null, roadId: road ? Number(road.id) : null });
+      }
       if (instance.getLayer(LAND_LAYER)) askLand(event.lngLat.wrap().lng, event.lngLat.lat);
     });
     instance.on("dragstart", () => setSnap("small"));
-    instance.on("zoomend", () => setZoom(instance.getZoom()));
+    const look = () => {
+      setZoom(instance.getZoom());
+      setView(instance.getBounds().toArray().flat().map((n) => n.toFixed(3)).join());
+    };
+    instance.on("moveend", look);
     instance.once("load", () => {
       for (const color of [colorOf("campground"), CHOSEN]) addTent(instance, color);
       if (window.innerWidth < 768) container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
@@ -247,7 +261,8 @@ export function Explorer() {
       setSelected(first);
       setMode(firstMode);
       setLayers(firstLayers);
-      setZoom(instance.getZoom());
+      if (first) setSnap("medium");
+      look();
     });
     return () => {
       styled.current = false;
@@ -354,6 +369,23 @@ export function Explorer() {
     return () => stop.abort();
   }, [areaId, mode]);
 
+  const browsing = !selected && !spot && !area;
+  const listable = browsing && view !== null && zoom >= nearZoom(mode);
+  useEffect(() => {
+    if (!listable) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/near?mode=${mode}&box=${view}`, { signal: stop.signal })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((found: Near | null) => found && setNear({ mode, found }))
+        .catch(() => {});
+    }, SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [listable, view, mode]);
+
   useEffect(() => {
     if (query.trim().length < 3) return;
     const stop = new AbortController();
@@ -376,8 +408,15 @@ export function Explorer() {
   const nothing = asked.length >= 3 && found.query === asked && found.hits.length === 0;
   const choose = (hit: Hit) => {
     setQuery("");
+    setSearching(false);
     setFound({ query: "", hits: [] });
     open(hit.id);
+  };
+  const counts = shownFocus?.counts ?? null;
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    if (selected && selected !== area?.id) open(area?.id ?? null);
+    else if (area) setSnap("medium");
   };
   const shownThing = selected && thing?.id === selected ? thing : null;
 
@@ -399,11 +438,21 @@ export function Explorer() {
       {badge}
     </button>
   );
+  const leaveButton = (
+    <button aria-label={`Leave ${area?.name ?? "this area"}`} onClick={() => open(null)} className="press grid size-12 shrink-0 place-items-center rounded-xl bg-raised text-ink md:size-9">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        <path d="M2 2l10 10M12 2L2 12" />
+      </svg>
+    </button>
+  );
   const closeCard = () => open(area && area.id !== selected ? area.id : null);
-  const cardShown = Boolean(selected ? shownThing || loading : spot);
+  const cardShown = selected ? Boolean(shownThing) || loading : true;
+  const insideList = shownFocus?.mode === mode ? listedIn(mode, shownFocus.things.features) : null;
   const card =
     spot && !selected ? (
       <SpotPanel phone={phone} spot={spot} onClose={() => open(null)} onOpen={open} />
+    ) : !selected ? (
+      <NearPanel phone={phone} mode={mode} zoom={zoom} near={near?.mode === mode ? near.found : null} onOpen={open} />
     ) : (
       <PlacePanel
         key={selected}
@@ -412,10 +461,9 @@ export function Explorer() {
         thing={shownThing}
         loading={Boolean(selected) && loading}
         area={area && area.id !== selected ? area : null}
-        counts={shownFocus && shownFocus.id === selected ? shownFocus.counts : null}
+        inside={area && area.id === selected ? { items: insideList } : null}
         mode={mode}
-        onMode={setMode}
-        onClose={closeCard}
+        onClose={area ? undefined : closeCard}
         onOpen={open}
         onTrace={trace}
       />
@@ -433,34 +481,74 @@ export function Explorer() {
             <Mark name="peak" className="size-6 text-accent" />
             The Great Outdoors
           </h1>
-          <div className="flex gap-2">
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onFocus={() => setSnap("small")}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && found.query === asked && shownHits[0]) choose(shownHits[0]);
-                if (event.key === "Escape") setQuery("");
-              }}
-              placeholder="Search parks, trails, permits"
-              aria-label="Search places"
-              className="h-11 w-full min-w-0 rounded-xl bg-bg px-3.5 text-ellipsis text-base text-ink placeholder:text-ink-faint md:text-sm"
-            />
+          {area && (
+            <div className="mb-3 hidden items-center gap-2 rounded-xl bg-raised py-1 pl-3.5 pr-1 md:flex">
+              <p className="min-w-0 flex-1 truncate text-sm font-medium">Inside {area.name ?? "this area"}</p>
+              {leaveButton}
+            </div>
+          )}
+          <div className="flex gap-1.5 md:gap-2">
+            {phone && !searching && (
+              <>
+                <button
+                  aria-label={`${modeLabel}, ${area ? `inside ${area.name}` : "whole map"}. Change activity`}
+                  aria-expanded={menu}
+                  onClick={() => setMenu(true)}
+                  style={{ "--tone": BRIGHT[mode] } as React.CSSProperties}
+                  className="press flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-raised pl-1.5 pr-3 text-left"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--tone) text-bg">
+                    <Mark name={MODE_MARK[mode]} className="size-[22px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold leading-tight">{modeLabel}</span>
+                    <span className="block truncate text-xs leading-tight text-ink-muted">{area ? `in ${area.name ?? "this area"}` : "Whole map"}</span>
+                  </span>
+                  {badge}
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-muted" aria-hidden>
+                    <path d="M2 4l4 4 4-4" />
+                  </svg>
+                </button>
+                {area && leaveButton}
+                <button aria-label="Search places" onClick={() => setSearching(true)} className="press grid size-12 shrink-0 place-items-center rounded-xl text-ink">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                    <circle cx="7.8" cy="7.8" r="5.3" />
+                    <path d="M11.8 11.8 16 16" />
+                  </svg>
+                </button>
+              </>
+            )}
+            {(!phone || searching) && (
+              <input
+                type="search"
+                value={query}
+                autoFocus={phone}
+                onChange={(event) => setQuery(event.target.value)}
+                onFocus={() => setSnap("small")}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && found.query === asked && shownHits[0]) choose(shownHits[0]);
+                  if (event.key === "Escape") {
+                    setQuery("");
+                    setSearching(false);
+                  }
+                }}
+                placeholder="Search parks, trails, permits"
+                aria-label="Search places"
+                className="h-12 w-full min-w-0 rounded-xl bg-bg px-3.5 text-ellipsis text-base text-ink placeholder:text-ink-faint md:h-11 md:text-sm"
+              />
+            )}
+            {phone && searching && (
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setSearching(false);
+                }}
+                className="press h-12 shrink-0 rounded-xl px-3 text-sm font-medium"
+              >
+                Cancel
+              </button>
+            )}
             {menuButton}
-            <button
-              aria-label={`Showing ${modeLabel.toLowerCase()}. Change what to show`}
-              aria-expanded={menu}
-              onClick={() => setMenu(true)}
-              style={{ "--tone": BRIGHT[mode] } as React.CSSProperties}
-              className="press flex h-11 shrink-0 items-center gap-2 rounded-xl bg-raised pl-1.5 pr-3 text-sm font-medium md:hidden"
-            >
-              <span className="grid size-8 place-items-center rounded-full bg-(--tone) text-bg">
-                <Mark name={MODE_MARK[mode]} className="size-5" />
-              </span>
-              {modeLabel}
-              {badge}
-            </button>
           </div>
           {shownHits.length > 0 && (
             <ul className="scroller mt-2 max-h-72 overflow-y-auto">
@@ -484,7 +572,7 @@ export function Explorer() {
             </ul>
           )}
           {nothing && <p className="px-2 pt-3 text-sm text-ink-muted">Nothing named &ldquo;{asked}&rdquo;.</p>}
-          <Activities mode={mode} onMode={setMode} className="mt-3 hidden justify-between md:flex" />
+          <Activities mode={mode} counts={counts} onMode={switchMode} className="mt-3 hidden justify-between md:flex" />
           <Legend mode={mode} basemap={basemap} className="mt-3 hidden border-t border-line px-1 pt-3 md:flex" />
         </div>
 
@@ -492,17 +580,18 @@ export function Explorer() {
       </div>
 
       {phone && cardShown && (
-        <Sheet snap={snap} lift={spot && !selected ? 0 : SCENE_PX} onSnap={setSnap} onClose={closeCard}>
+        <Sheet snap={snap} lift={selected ? SCENE_PX : 0} onSnap={setSnap} onClose={browsing || area ? undefined : closeCard}>
           {card}
         </Sheet>
       )}
 
       <Drawer open={menu && phone} onClose={closeMenu}>
-        <h2 className="pl-1 font-display text-base font-semibold">Activity</h2>
+        <h2 className="truncate pl-1 pr-10 font-display text-base font-semibold">{area ? `In ${area.name ?? "this area"}` : "Activity"}</h2>
         <Activities
           mode={mode}
+          counts={counts}
           onMode={(next) => {
-            setMode(next);
+            switchMode(next);
             closeMenu();
           }}
           wide

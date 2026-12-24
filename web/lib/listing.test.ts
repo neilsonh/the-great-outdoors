@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Feature } from "geojson";
+import { detailOf, listedIn, nearZoom, nounOf } from "./listing.ts";
+
+const place = (properties: object): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties });
+
+test("a hiking list has trails, not trailheads, with unnamed ones last", () => {
+  const items = listedIn("hiking", [place({ id: "a", kind: "trailhead", name: "Start" }), place({ id: "b", kind: "trail", name: null }), place({ id: "c", kind: "trail", name: "Rim" })]);
+  assert.deepEqual(items.map((i) => i.id), ["c", "b"]);
+});
+
+test("a list row shows miles or routes", () => {
+  assert.equal(detailOf({ id: "a", kind: "trail", name: "Rim", length_m: 5794 }), "3.6 mi");
+  assert.equal(detailOf({ id: "a", kind: "crag", name: "Wall", count: 1 }), "1 route");
+  assert.equal(detailOf({ id: "a", kind: "campground", name: "Camp", count: 0 }), "");
+});
+
+test("the map lists ski areas while a ski area lists its runs", () => {
+  assert.equal(nounOf("skiing", 2, true), "ski areas");
+  assert.equal(nounOf("skiing", 2), "ski runs");
+});
+
+test("the list starts where the map starts drawing", () => {
+  assert.equal(nearZoom("hiking"), 10);
+  assert.equal(nearZoom("camping"), 7);
+});

@@ -18,7 +18,7 @@ WITH small AS (
 )
 SELECT ST_AsGeoJSON(g, 5)::jsonb AS area, ST_AsGeoJSON(ST_Difference(ST_MakeEnvelope(-179.9, -80, 179.9, 84, 4326), g), 5)::jsonb AS mask FROM small`;
 const THINGS = `${AREA}
-SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, COALESCE((t.facts->>'routes')::int, 0) AS count,
+SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, COALESCE((t.facts->>'routes')::int, 0) AS count, (t.facts->>'length_m')::float AS length_m,
        COALESCE(t.facts->>'difficulty', t.facts->>'mtb_scale_imba', t.facts->>'mtb_scale') AS difficulty,
        ST_AsGeoJSON(CASE WHEN t.kind = ANY($4) THEN ST_Simplify(t.shape, 0.00005) ELSE t.geom END, 5)::jsonb AS geometry
 FROM (${INSIDE}) t
@@ -50,6 +50,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return Response.json(
     {
       id,
+      mode,
       area: outline.rows[0]?.area ?? null,
       mask: outline.rows[0]?.mask ?? null,
       counts,

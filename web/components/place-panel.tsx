@@ -6,12 +6,14 @@ import { ElevationProfile } from "@/components/elevation-profile";
 import { Mark } from "@/components/mark";
 import { Skyline } from "@/components/skyline";
 import { Stats } from "@/components/stats";
+import { ListSkeleton, ThingList } from "@/components/thing-list";
 import { accessLabel, factRows, link, managerName, miles, splitFacts, summary } from "@/lib/facts";
 import { badgeOf } from "@/lib/badges";
-import { MARK_OF, MODE_MARK } from "@/lib/marks";
-import { BRIGHT, KIND, MODES, brightOf, type Mode } from "@/lib/kinds";
+import { MARK_OF } from "@/lib/marks";
+import { KIND, brightOf, type Mode } from "@/lib/kinds";
 import { DANGER } from "@/lib/layers";
 import { gradeSpread, typeLabels, type GradeCount } from "@/lib/grades";
+import { nounOf, type Listed } from "@/lib/listing";
 import type { Night, Thing } from "@/lib/thing";
 
 export const SCENE_PX = 80;
@@ -85,22 +87,8 @@ function Stars({ stars }: { stars: number }) {
   );
 }
 
-const INSIDE: Record<Mode, [string, string]> = {
-  camping: ["campground", "campgrounds"],
-  hiking: ["hiking trail", "hiking trails"],
-  biking: ["bike trail", "bike trails"],
-  climbing: ["climbing spot", "climbing spots"],
-  skiing: ["ski run", "ski runs"],
-  hot_springs: ["hot spring", "hot springs"],
-  permits: ["permit", "permits"],
-};
-
 function spreadShown(thing: Thing) {
   return thing.grades.reduce((sum, g) => sum + g.count, 0) >= 3;
-}
-
-function insideLabel(mode: Mode, count: number) {
-  return `${count.toLocaleString("en-US")} ${INSIDE[mode][count === 1 ? 0 : 1]}`;
 }
 
 export function PlacePanel({
@@ -109,9 +97,8 @@ export function PlacePanel({
   thing,
   loading,
   area,
-  counts,
+  inside,
   mode,
-  onMode,
   onClose,
   onOpen,
   onTrace,
@@ -121,10 +108,9 @@ export function PlacePanel({
   thing: Thing | null;
   loading: boolean;
   area: { id: string; name: string | null } | null;
-  counts: Partial<Record<Mode, number>> | null;
+  inside: { items: Listed[] | null } | null;
   mode: Mode;
-  onMode: (mode: Mode) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onOpen: (id: string) => void;
   onTrace: (point: [number, number] | null) => void;
 }) {
@@ -165,7 +151,7 @@ export function PlacePanel({
     ) : null;
   }
   const kind = KIND[thing.kind];
-  const rows = factRows(thing).filter(({ label }) => label !== "Runs" || !counts?.skiing);
+  const rows = factRows(thing);
   const { stats, rest } = splitFacts(rows);
   const tone = brightOf(thing.kind);
   const url = link(thing);
@@ -174,10 +160,13 @@ export function PlacePanel({
   const mark = MARK_OF[thing.kind] ?? (thing.kind.startsWith("ski") ? "snowflake" : thing.kind === "trail" ? "signpost" : "peak");
   const name = thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`;
   const label = kind?.label ?? thing.kind;
+  const listing = inside && !(thing.kind === "ski_area" && mode === "skiing") ? inside : null;
+  const found = listing?.items?.length ?? 0;
+  const foundLabel = found ? `${found.toLocaleString("en-US")} ${nounOf(mode, found)}` : `No ${nounOf(mode, 2)} here`;
   const where = `${label}${thing.state ? `, ${thing.state}` : ""}`;
   return (
     <article key={thing.id} className={phone ? "relative" : "card panel relative flex max-h-full flex-col overflow-hidden rounded-2xl"} style={{ "--tone": tone } as React.CSSProperties}>
-      {!phone && <CloseButton onClose={onClose} floating />}
+      {!phone && onClose && <CloseButton onClose={onClose} floating />}
       {area && !small && (
         <button onClick={() => onOpen(area.id)} className="press absolute left-3 top-3 z-10 flex h-9 max-w-[65%] items-center md:max-w-[70%] gap-1.5 rounded-full bg-surface/85 px-3.5 text-[13px] font-medium text-ink hover:bg-surface">
           <span aria-hidden>←</span> <span className="truncate">{area.name ?? "Back to the area"}</span>
@@ -199,7 +188,7 @@ export function PlacePanel({
           )}
           <div className="min-w-0">
             <h2 className={`font-display text-xl font-bold leading-[1.15] ${small ? "truncate" : "text-balance"}`}>{name}</h2>
-            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{small ? summary(label, thing, climb) : where}</p>
+            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{small ? (listing?.items ? foundLabel : summary(label, thing, climb)) : where}</p>
           </div>
         </header>
       ) : (
@@ -217,26 +206,23 @@ export function PlacePanel({
       </p>
       </>
       )}
-      {counts && Object.keys(counts).length > 0 && (
-        <ul aria-label="What is inside" className="mt-3.5 flex flex-wrap gap-1.5">
-          {MODES.filter((m) => counts[m.id]).map((m) => (
-            <li key={m.id} style={{ "--chip": BRIGHT[m.id] } as React.CSSProperties}>
-              <button
-                aria-pressed={mode === m.id}
-                onClick={() => onMode(m.id)}
-                className={`press flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] ${mode === m.id ? "border-(--chip) bg-(--chip) text-bg" : "border-line text-ink-muted hover:text-ink"}`}
-              >
-                <Mark name={MODE_MARK[m.id]} className="size-4" />
-                {insideLabel(m.id, counts[m.id]!)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {thing.parent && !area && (
         <button onClick={() => onOpen(thing.parent!.id)} className="mt-1 text-left text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline">
           in {thing.parent.name ?? KIND[thing.parent.kind]?.label}
         </button>
+      )}
+
+      {listing && (
+        <section aria-label="What is inside" className="mt-4">
+          {listing.items ? (
+            <>
+              <h3 className="font-display text-base font-semibold">{foundLabel}</h3>
+              {found > 0 ? <ThingList key={mode} items={listing.items} onOpen={onOpen} /> : <p className="mt-1 text-sm text-ink-muted">Pick another activity at the top.</p>}
+            </>
+          ) : (
+            <ListSkeleton />
+          )}
+        </section>
       )}
 
       {thing.fire && (
@@ -261,7 +247,7 @@ export function PlacePanel({
 
       {spreadShown(thing) && <Grades grades={thing.grades} />}
 
-      {thing.children.length > 0 && (
+      {!listing && thing.children.length > 0 && (
         <section className="mt-5 border-t border-line pt-4">
           <h3 className="font-display text-base font-semibold">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
           <ul className="mt-2 space-y-0.5 md:max-h-64 md:overflow-y-auto md:pr-1">
@@ -294,7 +280,7 @@ export function PlacePanel({
         </section>
       )}
 
-      {thing.children.length === 0 && thing.inside.length > 0 && (
+      {!listing && thing.children.length === 0 && thing.inside.length > 0 && (
         <p className="mt-4 text-sm text-ink-muted">
           {thing.inside
             .map((i) => `${i.count.toLocaleString("en-US")} ${(KIND[i.kind]?.label ?? i.kind).toLowerCase()}${i.count === 1 ? "" : "s"}`)

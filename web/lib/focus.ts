@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from "geojson";
 import type { Mode } from "./kinds.ts";
 
-export type Focus = { id: string; area: Polygon | MultiPolygon | null; mask: Polygon | MultiPolygon | null; things: FeatureCollection; counts: Partial<Record<Mode, number>> };
+export type Focus = { id: string; area: Polygon | MultiPolygon | null; mask: Polygon | MultiPolygon | null; things: FeatureCollection; counts: Partial<Record<Mode, number>>; mode: Mode };
 
 export const AREA_KINDS = ["recreation_area", "ski_area"];
 

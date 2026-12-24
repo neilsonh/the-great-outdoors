@@ -7,7 +7,7 @@ import { resist, settle, sizesOf, type Sizes, type Snap } from "@/lib/sheet";
 const NEXT: Record<Snap, Snap> = { small: "medium", medium: "full", full: "small" };
 const DECIDE_PX = 3;
 
-export function Sheet({ snap, lift, onSnap, onClose, children }: { snap: Snap; lift: number; onSnap: (snap: Snap) => void; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ snap, lift, onSnap, onClose, children }: { snap: Snap; lift: number; onSnap: (snap: Snap) => void; onClose?: () => void; children: React.ReactNode }) {
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -117,7 +117,7 @@ export function Sheet({ snap, lift, onSnap, onClose, children }: { snap: Snap; l
       <button aria-label={snap === "full" ? "Shrink the card" : "Show more"} onClick={() => onSnap(NEXT[snap])} className="absolute left-1/2 top-0 z-10 grid h-6 w-24 -translate-x-1/2 place-items-start justify-center pt-2">
         <span className="h-1 w-9 rounded-full bg-ink/70" />
       </button>
-      <CloseButton onClose={onClose} floating />
+      {onClose && <CloseButton onClose={onClose} floating />}
       <div ref={scroller} className={`h-full overscroll-contain ${snap === "full" ? "overflow-y-auto" : "touch-none overflow-hidden"}`}>
         <div ref={content} className="sheet-body" style={{ transform: snap === "small" && lift ? `translateY(-${lift}px)` : undefined }}>
           {children}
