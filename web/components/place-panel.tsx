@@ -23,7 +23,7 @@ const SWIPE_PX = 60;
 
 export type Steps = { at: number; of: number; before: string | null; after: string | null };
 
-const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs and lifts" };
+const CHILDREN_TITLE: Record<string, string> = { climbing_area: "Crags and areas", crag: "Routes", recreation_area: "Campgrounds and permits", ski_area: "Runs" };
 
 function Nights({ nights }: { nights: Night[] }) {
   const open = nights.filter((n) => n.available > 0).length;

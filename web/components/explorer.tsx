@@ -126,7 +126,6 @@ export function Explorer() {
   const [near, setNear] = useState<NearByMode>({});
   const [searching, setSearching] = useState(false);
   const [sort, setSort] = useState<HikeSort>("shortest");
-  const [options, setOptions] = useState(false);
   const onHike = useRef(false);
   const loaded = useRef(new Map<string, Promise<Thing | null>>());
   const phone = usePhone();
@@ -184,13 +183,6 @@ export function Explorer() {
     asking.current?.abort();
     setSpot(null);
     setLayers((now) => (now.includes(id) ? now.filter((l) => l !== id) : [...now, id]));
-  };
-
-  const switchParks = () => {
-    asking.current?.abort();
-    setSpot(null);
-    const parks = PARK_LAYERS as readonly LayerId[];
-    setLayers((now) => (now.some((l) => parks.includes(l)) ? now.filter((l) => !parks.includes(l)) : [...now, ...parks]));
   };
 
   useEffect(() => {
@@ -461,7 +453,7 @@ export function Explorer() {
 
   const extra = layers.filter((l) => !(PARK_LAYERS as readonly string[]).includes(l)).length;
   const menuPanel = (
-    <LayersPanel phone={phone} basemap={basemap} tilted={tilted} layers={layers} zoom={zoom} onBasemap={setBasemap} onTilt={setTilted} onLayer={switchLayer} onParks={switchParks} onClose={closeMenu} />
+    <LayersPanel phone={phone} basemap={basemap} tilted={tilted} layers={layers} zoom={zoom} onBasemap={setBasemap} onTilt={setTilted} onLayer={switchLayer} onClose={closeMenu} />
   );
   const badge = extra > 0 && <span className={`grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] tabular-nums ${menu ? "bg-bg text-ink" : "bg-accent text-bg"}`}>{extra}</span>;
   const menuButton = (
@@ -660,15 +652,7 @@ export function Explorer() {
           className="mt-3 grid grid-cols-4 gap-y-2"
         />
         <Legend modes={modes} basemap={basemap} className="mt-3 px-1" />
-        <div className="mt-4 border-t border-line pt-2">
-          <button aria-expanded={options} onClick={() => setOptions(!options)} className="press flex h-12 w-full items-center justify-between rounded-lg px-1 text-left font-display text-base font-semibold">
-            Map options
-            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${options ? "rotate-180" : ""}`} aria-hidden>
-              <path d="M2 4l4 4 4-4" />
-            </svg>
-          </button>
-          {phone && options && <div className="pt-2">{menuPanel}</div>}
-        </div>
+        <div className="mt-4 border-t border-line pt-3.5">{phone && menuPanel}</div>
       </Drawer>
 
       <button

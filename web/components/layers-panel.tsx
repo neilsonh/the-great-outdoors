@@ -2,7 +2,6 @@
 
 import { CloseButton } from "@/components/close-button";
 import { LAYER_GROUPS, LAYERS, type LayerId } from "@/lib/layers";
-import { PARK_LAYERS } from "@/lib/park-layers";
 import type { Basemap } from "@/lib/map-style";
 
 const BASEMAPS: { id: Basemap; label: string }[] = [
@@ -27,7 +26,6 @@ export function LayersPanel({
   onBasemap,
   onTilt,
   onLayer,
-  onParks,
   onClose,
 }: {
   phone: boolean;
@@ -38,11 +36,8 @@ export function LayersPanel({
   onBasemap: (id: Basemap) => void;
   onTilt: (on: boolean) => void;
   onLayer: (id: LayerId) => void;
-  onParks: () => void;
   onClose: () => void;
 }) {
-  const isPark = (id: string) => (PARK_LAYERS as readonly string[]).includes(id);
-  const parks = layers.some(isPark);
   const row = "flex min-h-11 w-full md:min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-raised";
   return (
     <section aria-label="Map layers" className={phone ? undefined : "card panel scroller max-h-full overflow-y-auto rounded-2xl p-4"}>
@@ -70,15 +65,7 @@ export function LayersPanel({
         <section key={group} aria-label={group}>
           <h2 className="mt-3 border-t border-line pl-1 pt-3.5 font-display text-base font-semibold">{group}</h2>
           <ul className="mt-1">
-            {group === "Parks and land" && (
-              <li>
-                <button role="switch" aria-checked={parks} onClick={onParks} className={row}>
-                  Parks and forests
-                  <Switch on={parks} />
-                </button>
-              </li>
-            )}
-            {LAYERS.filter((l) => l.group === group && !isPark(l.id)).map((l) => {
+            {LAYERS.filter((l) => l.group === group).map((l) => {
               const on = layers.includes(l.id);
               return (
                 <li key={l.id}>

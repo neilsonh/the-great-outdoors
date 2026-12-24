@@ -71,7 +71,7 @@ SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count, (c.facts->>'sta
        COALESCE(c.facts->>'grade_yds', c.facts->>'grade_vscale', c.facts->>'grade_french', c.facts->>'difficulty',
                 c.facts->>'type', c.facts->>'lift_type') AS detail
 FROM things c
-WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind <> 'campsite'
+WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind NOT IN ('campsite', 'ski_lift')
   AND (c.name IS NOT NULL OR c.kind <> 'permit_zone')
 ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind),
          (c.facts->>'routes')::int DESC NULLS LAST, (c.facts->>'stars')::numeric DESC NULLS LAST, c.name
