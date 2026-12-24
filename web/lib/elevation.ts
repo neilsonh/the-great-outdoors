@@ -24,8 +24,8 @@ export function tilesFor(points: [number, number][], zoom: number) {
   return tiles;
 }
 
-export function zoomFor(points: [number, number][]) {
-  for (let zoom = MAX_ZOOM; zoom > 8; zoom--) if (tilesFor(points, zoom).size <= MAX_TILES) return zoom;
+export function zoomFor(points: [number, number][], most = MAX_TILES) {
+  for (let zoom = MAX_ZOOM; zoom > 8; zoom--) if (tilesFor(points, zoom).size <= most) return zoom;
   return 8;
 }
 
@@ -61,8 +61,8 @@ export function climbOf(heights: number[]) {
   return climb;
 }
 
-export function lowEndFirst(heights: number[]) {
-  return heights.length > 1 && heights[heights.length - 1] < heights[0] ? [...heights].reverse() : heights;
+export function startsHigh(heights: number[]) {
+  return heights.length > 1 && heights[heights.length - 1] < heights[0];
 }
 
 export function gridLines(low: number, high: number) {

@@ -12,7 +12,7 @@ const BASEMAPS: { id: Basemap; label: string }[] = [
 function Switch({ on }: { on: boolean }) {
   return (
     <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors duration-150 ${on ? "bg-accent" : "bg-ink-faint/40"}`}>
-      <span className={`switch-knob absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow-sm ${on ? "translate-x-4" : ""}`} />
+      <span className={`switch-knob absolute left-0.5 top-0.5 size-4 rounded-full ${on ? "bg-bg" : "bg-ink"} ${on ? "translate-x-4" : ""}`} />
     </span>
   );
 }
@@ -36,20 +36,20 @@ export function LayersPanel({
   onLayer: (id: LayerId) => void;
   onClose: () => void;
 }) {
-  const row = "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-line/50";
+  const row = "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-raised";
   return (
-    <section aria-label="Map layers" className="card panel max-h-full overflow-y-auto rounded-2xl p-4">
+    <section aria-label="Map layers" className="card panel scroller max-h-full overflow-y-auto rounded-2xl p-4">
       <div className="flex items-center justify-between pl-1">
-        <h2 className="text-sm font-semibold">Base map</h2>
+        <h2 className="font-display text-base font-semibold">Base map</h2>
         <CloseButton onClose={onClose} />
       </div>
-      <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-line/50 p-1">
+      <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-bg p-1">
         {BASEMAPS.map((b) => (
           <button
             key={b.id}
             aria-pressed={basemap === b.id}
             onClick={() => onBasemap(b.id)}
-            className={`press h-9 rounded-lg text-[13px] font-medium ${basemap === b.id ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}
+            className={`press h-9 rounded-lg text-[13px] font-medium ${basemap === b.id ? "bg-raised text-ink" : "text-ink-muted hover:text-ink"}`}
           >
             {b.label}
           </button>
@@ -61,7 +61,7 @@ export function LayersPanel({
       </button>
       {LAYER_GROUPS.map((group) => (
         <section key={group} aria-label={group}>
-          <h2 className="mt-3 border-t border-line pl-1 pt-3.5 text-sm font-semibold">{group}</h2>
+          <h2 className="mt-3 border-t border-line pl-1 pt-3.5 font-display text-base font-semibold">{group}</h2>
           <ul className="mt-1">
             {LAYERS.filter((l) => l.group === group).map((l) => {
               const on = layers.includes(l.id);

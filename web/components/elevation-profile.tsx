@@ -1,103 +1,129 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { feet, miles } from "@/lib/facts";
-import { ELEVATION_TILES, climbOf, gridLines, lowEndFirst, pixelAt, sample, tilesFor, zoomFor } from "@/lib/elevation";
+import { Stats } from "@/components/stats";
+import { climbOf, gridLines, startsHigh } from "@/lib/elevation";
+import { feet, miles, type Fact } from "@/lib/facts";
+import { heightsAt } from "@/lib/terrain-tiles";
 
-const WIDTH = 332;
-const HEIGHT = 96;
+const WIDTH = 360;
+const HEIGHT = 104;
 const FOOT = 3.28084;
+const KEY_STEPS = 40;
 
-async function tilePixels(tile: string, signal: AbortSignal) {
-  const response = await fetch(`${ELEVATION_TILES}/${tile}.png`, { signal });
-  if (!response.ok) throw new Error(tile);
-  const image = await createImageBitmap(await response.blob());
-  const canvas = new OffscreenCanvas(256, 256);
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(image, 0, 0);
-  return context.getImageData(0, 0, 256, 256).data;
-}
+type Path = { meters: number; points: [number, number][] };
+type State = { heights: number[]; points: [number, number][] } | "loading" | "failed";
 
-async function heightsAlong(points: [number, number][], signal: AbortSignal) {
-  const zoom = zoomFor(points);
-  const tiles = [...tilesFor(points, zoom)];
-  const pixels = new Map(await Promise.all(tiles.map(async (t) => [t, await tilePixels(t, signal)] as const)));
-  return points.map(([lon, lat]) => {
-    const p = pixelAt(lon, lat, zoom);
-    return sample(pixels.get(p.tile)!, p.x, p.y);
-  });
-}
-
-type State = { heights: number[] } | "loading" | "failed";
-
-export function ElevationProfile({ path, color }: { path: { meters: number; points: [number, number][] }; color: string }) {
+export function ElevationProfile({ path, color, lead, onTrace }: { path: Path; color: string; lead: Fact[]; onTrace: (point: [number, number] | null) => void }) {
   const [state, setState] = useState<State>("loading");
+  const [at, setAt] = useState<number | null>(null);
 
   useEffect(() => {
-    const abort = new AbortController();
-    heightsAlong(path.points, abort.signal)
-      .then((heights) => setState({ heights: lowEndFirst(heights) }))
-      .catch(() => abort.signal.aborted || setState("failed"));
-    return () => abort.abort();
-  }, [path]);
+    let gone = false;
+    heightsAt(path.points)
+      .then((heights) => {
+        if (gone) return;
+        setState(startsHigh(heights) ? { heights: [...heights].reverse(), points: [...path.points].reverse() } : { heights, points: path.points });
+      })
+      .catch(() => gone || setState("failed"));
+    return () => {
+      gone = true;
+      onTrace(null);
+    };
+  }, [path, onTrace]);
 
-  if (state === "failed") return <p className="mt-4 text-sm text-ink-faint">Elevation could not load.</p>;
-
+  if (state === "failed") {
+    return (
+      <>
+        <Stats stats={lead} />
+        <p className="mt-4 text-sm text-ink-faint">Elevation could not load.</p>
+      </>
+    );
+  }
   if (state === "loading") {
     return (
-      <div className="mt-4" aria-busy="true">
-        <div className="h-3 w-24 animate-pulse rounded bg-line" />
-        <div className="mt-3 h-24 w-full animate-pulse rounded-lg bg-line" />
+      <div aria-busy="true">
+        <Stats stats={[...lead, ...["Climb", "Highest", "Lowest"].map((label) => ({ label, value: null }))]} />
+        <div className="mt-4 h-[122px] w-full animate-pulse rounded-xl bg-raised" />
       </div>
     );
   }
 
-  const heights = state.heights;
+  const { heights, points } = state;
+  const last = heights.length - 1;
   const low = Math.min(...heights);
   const high = Math.max(...heights);
   const lines = gridLines(low * FOOT, high * FOOT);
-  const bottom = Math.min(low * FOOT, lines[0] ?? low * FOOT) - 100;
-  const top = Math.max(high * FOOT, lines[lines.length - 1] ?? high * FOOT) + 100;
-  const x = (i: number) => (i / (heights.length - 1)) * WIDTH;
+  const room = Math.max(60, (high - low) * FOOT * 0.08);
+  const bottom = low * FOOT - room;
+  const top = high * FOOT + room;
+  const x = (i: number) => (i / last) * WIDTH;
   const y = (ft: number) => HEIGHT - ((ft - bottom) / (top - bottom)) * HEIGHT;
   const line = heights.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h * FOOT).toFixed(1)}`).join("");
+  const move = (i: number | null) => {
+    setAt(i);
+    onTrace(i === null ? null : points[i]);
+  };
+  const follow = (event: React.PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    move(Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * last));
+  };
+  const step = (event: React.KeyboardEvent) => {
+    const way = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!way) return;
+    event.preventDefault();
+    move(Math.min(last, Math.max(0, (at ?? 0) + way * Math.ceil(last / KEY_STEPS))));
+  };
+  const spot = at === null ? null : `${miles((at / last) * path.meters)}, ${feet(heights[at])}`;
 
   return (
     <>
-      <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-        {[
-          ["Climb", feet(climbOf(heights))],
-          ["Highest", feet(high)],
-          ["Lowest", feet(low)],
-        ].map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-ink-faint">{label}</dt>
-            <dd className="tabular-nums">{value}</dd>
-          </div>
+      <Stats stats={[...lead, { label: "Climb", value: feet(climbOf(heights)) }, { label: "Highest", value: feet(high) }, { label: "Lowest", value: feet(low) }]} />
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT + 18}`}
+        className="mt-4 block w-full cursor-crosshair touch-pan-y overflow-visible rounded"
+        role="slider"
+        tabIndex={0}
+        aria-label="Elevation along the trail"
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={at ?? 0}
+        aria-valuetext={spot ?? `${feet(low)} to ${feet(high)}`}
+        onPointerMove={follow}
+        onPointerDown={follow}
+        onPointerLeave={() => move(null)}
+        onBlur={() => move(null)}
+        onKeyDown={step}
+      >
+        <rect width={WIDTH} height={HEIGHT} fill="transparent" />
+        {lines.map((ft) => (
+          <g key={ft}>
+            <line x1={0} x2={WIDTH} y1={y(ft)} y2={y(ft)} stroke="currentColor" strokeOpacity={0.12} />
+            <text x={0} y={y(ft) - 4} fontSize={10.5} className="fill-ink-faint tabular-nums">
+              {ft.toLocaleString("en-US")} ft
+            </text>
+          </g>
         ))}
-      </dl>
-      <section className="mt-4">
-        <h3 className="mb-1.5 text-sm text-ink-faint">Elevation</h3>
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT + 18}`} className="block w-full overflow-visible" role="img" aria-label={`Elevation from ${feet(low)} to ${feet(high)}`}>
-          {lines.map((ft, i) => (
-            <g key={ft}>
-              <line x1={0} x2={WIDTH} y1={y(ft)} y2={y(ft)} stroke="currentColor" strokeOpacity={0.08} />
-              <text x={WIDTH} y={y(ft) - 3} textAnchor="end" fontSize={10} fill="currentColor" fillOpacity={0.45} className="tabular-nums">
-                {ft.toLocaleString("en-US")}
-                {i === lines.length - 1 ? " ft" : ""}
-              </text>
-            </g>
-          ))}
-          <path d={`${line}L${WIDTH},${HEIGHT}L0,${HEIGHT}Z`} fill={color} fillOpacity={0.18} />
-          <path d={line} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" />
-          <text x={0} y={HEIGHT + 14} fontSize={10} fill="currentColor" fillOpacity={0.45}>
-            0 mi
+        <path d={`${line}L${WIDTH},${HEIGHT}L0,${HEIGHT}Z`} fill={color} fillOpacity={0.28} />
+        <path d={line} fill="none" stroke={color} strokeWidth={2.25} strokeLinejoin="round" />
+        {at !== null && (
+          <g>
+            <line x1={x(at)} x2={x(at)} y1={0} y2={HEIGHT} className="stroke-accent" strokeWidth={1.25} />
+            <circle cx={x(at)} cy={y(heights[at] * FOOT)} r={5} className="fill-accent stroke-surface" strokeWidth={2.5} />
+          </g>
+        )}
+        <text x={0} y={HEIGHT + 15} fontSize={11} className="fill-ink-faint">
+          0 mi
+        </text>
+        {spot && (
+          <text x={WIDTH / 2} y={HEIGHT + 15} textAnchor="middle" fontSize={12} fontWeight={600} className="fill-accent tabular-nums">
+            {spot}
           </text>
-          <text x={WIDTH} y={HEIGHT + 14} textAnchor="end" fontSize={10} fill="currentColor" fillOpacity={0.45}>
-            {miles(path.meters)}
-          </text>
-        </svg>
-      </section>
+        )}
+        <text x={WIDTH} y={HEIGHT + 15} textAnchor="end" fontSize={11} className="fill-ink-faint">
+          {miles(path.meters)}
+        </text>
+      </svg>
     </>
   );
 }

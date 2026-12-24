@@ -111,3 +111,12 @@ export function link(thing: Thing) {
   const url = thing.facts.url ?? thing.facts.website;
   return typeof url === "string" && /^https?:\/\//.test(url) ? url : null;
 }
+
+export type Fact = { label: string; value: string };
+
+const MOST_STATS = 4;
+
+export function splitFacts(facts: Fact[]): { stats: Fact[]; rest: Fact[] } {
+  const short = facts.filter((f) => f.label === "Grade" || /^[\d.,]+( mi| ft|°F)?$|^[\d.,]+°F$/.test(f.value)).slice(0, MOST_STATS);
+  return { stats: short, rest: facts.filter((f) => !short.includes(f)) };
+}

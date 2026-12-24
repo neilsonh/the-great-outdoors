@@ -74,6 +74,27 @@ export const MODES: { id: Mode; label: string; color: string; kinds: string[]; l
   },
 ];
 
+export const BRIGHT: Record<Mode, string> = {
+  camping: "#7fc79a",
+  hiking: "#e3a564",
+  biking: "#c39be6",
+  climbing: "#f08a5d",
+  skiing: "#7fbce8",
+  hot_springs: "#f0c25a",
+  permits: "#ec86b3",
+};
+
+export const SKY: Record<Mode | "park", { top: string; low: string; sun: string }> = {
+  park: { top: "#2f8f96", low: "#f6d99a", sun: "#fff1c4" },
+  camping: { top: "#33527e", low: "#f2a076", sun: "#ffe3a3" },
+  hiking: { top: "#4fa3b5", low: "#fbd88f", sun: "#fff3cf" },
+  biking: { top: "#5b4a8c", low: "#f7a98a", sun: "#ffe0a6" },
+  climbing: { top: "#d5633a", low: "#fbd29b", sun: "#fff0c9" },
+  skiing: { top: "#3b83bd", low: "#e2f1f7", sun: "#ffffff" },
+  hot_springs: { top: "#2b6f86", low: "#f5b98d", sun: "#ffe9b8" },
+  permits: { top: "#8a3a6e", low: "#f8b48b", sun: "#ffe4b0" },
+};
+
 export const VERY_HARD = ["5", "6"];
 
 export const HARD = { terrain: "#1f2225", satellite: "#f4f4f5" };
@@ -121,4 +142,13 @@ export function kindsAt(zoom: number, mode: Mode, lines: boolean) {
 export function colorOf(kind: string) {
   if (kind === "recreation_area") return PARK_COLOR;
   return MODES.find((m) => m.kinds.includes(kind) && !(m.id === "biking" && kind === "trail"))?.color ?? "#52525b";
+}
+
+export function modeOfKind(kind: string): Mode | "park" {
+  return kind === "recreation_area" ? "park" : (MODES.find((m) => m.kinds.includes(kind))?.id ?? "park");
+}
+
+export function brightOf(kind: string) {
+  const mode = modeOfKind(kind);
+  return BRIGHT[mode === "park" ? "camping" : mode];
 }

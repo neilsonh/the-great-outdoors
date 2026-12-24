@@ -9,10 +9,11 @@ import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/mar
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; tilted: boolean; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
+export const EXAGGERATION = 1.35;
 type Layer = Record<string, unknown>;
 const PARK_DOTS_ZOOM = 12;
 export const CHOSEN = "#ff5a36";
@@ -24,6 +25,8 @@ const TILES_VERSION = process.env.NEXT_PUBLIC_TILES_VERSION ?? "dev";
 const ITALIC = ["Noto Sans Italic"];
 
 const DANGER_COLOR = ["match", ["get", "level"], ...DANGER.flatMap((color, level) => (color ? [level, color] : [])), UNRATED];
+
+const HEIGHTS = ["interpolate", ["linear"], ["elevation"], -100, "#a8ca94", 300, "#bdd49b", 900, "#d6dcae", 1500, "#e9e0bd", 2100, "#dbd6b2", 2700, "#c8c8a4", 3200, "#c9bda6", 3600, "#d9d0c6", 4100, "#fbf9f6"];
 
 function shading(o: StyleOptions): Layer[] {
   const shade = o.basemap === "satellite" ? 0.4 : 0.34;
@@ -104,15 +107,16 @@ function base(o: StyleOptions): Layer[] {
         ...shading(o),
       ]
     : [
-        { id: "land", type: "background", paint: { "background-color": "#e9ebdc" } },
+        { id: "land", type: "background", paint: { "background-color": "#e4dfbe" } },
+        { id: "height", type: "color-relief", source: "relief", paint: { "color-relief-opacity": o.layers.includes("land") || o.layers.includes("avalanche") ? 0.35 : 0.9, "color-relief-color": HEIGHTS } },
         {
           id: "landcover",
           type: "fill",
           source: "base",
           "source-layer": "landcover",
           paint: {
-            "fill-color": ["match", ["get", "class"], "wood", "#bfd4ab", "grass", "#d8e2c1", "farmland", "#e9ead9", "ice", "#f5f9fb", "sand", "#efe5cc", "rock", "#dedad0", "wetland", "#d3e0d3", "#e4e8d8"],
-            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.85, 12, 0.7],
+            "fill-color": ["match", ["get", "class"], "wood", "#7fae78", "grass", "#bfd38d", "farmland", "#dfe0a8", "ice", "#f7fcff", "sand", "#f3d9a0", "rock", "#cdbba6", "wetland", "#a5cdb0", "rgba(0,0,0,0)"],
+            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.5, 12, 0.55],
             "fill-antialias": false,
           },
         },
@@ -121,21 +125,21 @@ function base(o: StyleOptions): Layer[] {
           type: "hillshade",
           source: "relief",
           paint: {
-            "hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 12, 0.6, 15, 0.4],
-            "hillshade-shadow-color": "#4d4a3c",
-            "hillshade-highlight-color": "#ffffff",
-            "hillshade-accent-color": "#6b6654",
+            "hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 4, 0.75, 12, 0.5, 15, 0.35],
+            "hillshade-shadow-color": "#3c4a63",
+            "hillshade-highlight-color": "#fff4d6",
+            "hillshade-accent-color": "#5b5a6e",
           },
         },
         ...shading(o),
-        { id: "water", type: "fill", source: "base", "source-layer": "water", paint: { "fill-color": "#a8cbdd" } },
+        { id: "water", type: "fill", source: "base", "source-layer": "water", paint: { "fill-color": "#5fa9c4" } },
         {
           id: "waterway",
           type: "line",
           source: "base",
           "source-layer": "waterway",
           minzoom: 8,
-          paint: { "line-color": "#9cc3d7", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 1.8] },
+          paint: { "line-color": "#5fa9c4", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 1.8] },
         },
       ];
   const roadColor = satellite ? "rgba(255,255,255,0.55)" : "#ffffff";
@@ -159,7 +163,7 @@ function base(o: StyleOptions): Layer[] {
       filter: ["all", ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]]], ["!=", ["get", "brunnel"], "tunnel"], !satellite],
       layout: { "line-cap": "round", "line-join": "round" },
       paint: {
-        "line-color": "#c9c5b8",
+        "line-color": "#b3a07c",
         "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 6, ["match", ["get", "class"], ["motorway", "trunk"], 1.4, "primary", 0.9, 0], 12, ["match", ["get", "class"], ["motorway", "trunk"], 4.5, "primary", 3.6, "secondary", 3, "tertiary", 2.6, 1.6], 16, ["match", ["get", "class"], ["motorway", "trunk"], 14, "primary", 12, "secondary", 10, 7]],
       },
     },
@@ -172,7 +176,7 @@ function base(o: StyleOptions): Layer[] {
       filter: ["all", ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]]], ["!=", ["get", "brunnel"], "tunnel"]],
       layout: { "line-cap": "round", "line-join": "round" },
       paint: {
-        "line-color": satellite ? roadColor : ["match", ["get", "class"], ["motorway", "trunk"], "#f6e3b4", roadColor],
+        "line-color": satellite ? roadColor : ["match", ["get", "class"], ["motorway", "trunk"], "#f7c765", roadColor],
         "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 6, ["match", ["get", "class"], ["motorway", "trunk"], 0.8, "primary", 0.5, 0], 12, ["match", ["get", "class"], ["motorway", "trunk"], 3, "primary", 2.4, "secondary", 1.9, "tertiary", 1.5, 0.8], 16, ["match", ["get", "class"], ["motorway", "trunk"], 11, "primary", 9.5, "secondary", 8, 5]],
       },
     },
@@ -199,7 +203,7 @@ function base(o: StyleOptions): Layer[] {
       "source-layer": "water_name",
       minzoom: 8,
       layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": ITALIC, "text-size": 11.5, "text-max-width": 7 },
-      paint: { "text-color": satellite ? "#d7ecf7" : "#4f7f99", "text-halo-color": halo, "text-halo-width": 1.2 },
+      paint: { "text-color": satellite ? "#d7ecf7" : "#1d5a75", "text-halo-color": halo, "text-halo-width": 1.2 },
     },
     {
       id: "peak",
@@ -209,13 +213,13 @@ function base(o: StyleOptions): Layer[] {
       minzoom: 9,
       filter: ["has", "name"],
       layout: {
-        "text-field": ["format", ["coalesce", ["get", "name:en"], ["get", "name"]], {}, "\n", {}, ["concat", ["to-string", ["get", "ele_ft"]], " ft"], { "font-scale": 0.85 }],
+        "text-field": ["format", ["coalesce", ["get", "name:en"], ["get", "name"]], {}, "\n", {}, ["case", ["has", "ele_ft"], ["concat", ["to-string", ["get", "ele_ft"]], " ft"], ""], { "font-scale": 0.85 }],
         "text-font": ITALIC,
         "text-size": 11,
         "text-max-width": 8,
         "symbol-sort-key": ["get", "rank"],
       },
-      paint: { "text-color": satellite ? "#f1e9dc" : "#6d5d44", "text-halo-color": halo, "text-halo-width": 1.2 },
+      paint: { "text-color": satellite ? "#f1e9dc" : "#4b3d29", "text-halo-color": halo, "text-halo-width": 1.2 },
     },
     {
       id: "road-name",
@@ -575,6 +579,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
           .map(([id, attribution]) => [id, { type: "geojson", data: `${o.origin}/api/layers/${id}`, attribution }]),
       ),
     },
+    ...(o.tilted && { terrain: { source: "terrain", exaggeration: EXAGGERATION } }),
     sky: {
       "sky-color": "#8fbde6",
       "horizon-color": "#e6eef3",

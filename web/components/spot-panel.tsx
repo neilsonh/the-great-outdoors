@@ -5,7 +5,7 @@ import type { Spot } from "@/lib/layers";
 
 export function SpotPanel({ spot, onClose, onOpen }: { spot: Spot; onClose: () => void; onOpen: (id: string) => void }) {
   return (
-    <article className="card panel max-h-full overflow-y-auto rounded-2xl p-5">
+    <article className="card panel scroller max-h-full overflow-y-auto rounded-2xl p-5">
       {spot.sections.map((s, i) => (
         <section key={`${s.key}-${s.title}`} className={i ? "mt-5 border-t border-line pt-4" : ""}>
           <div className="flex items-start justify-between gap-3">
@@ -15,7 +15,7 @@ export function SpotPanel({ spot, onClose, onOpen }: { spot: Spot; onClose: () =
             </p>
             {i === 0 && <CloseButton onClose={onClose} />}
           </div>
-          <h2 className={`mt-1.5 font-semibold leading-snug tracking-tight ${i ? "text-base" : "text-xl"}`}>{s.title}</h2>
+          <h2 className={`mt-1.5 font-display font-bold leading-tight ${i ? "text-lg" : "text-2xl"}`}>{s.title}</h2>
           {s.rows.length > 0 && <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             {s.rows.map(([label, value]) => (
               <div key={`${label}-${value}`} className="contents">
@@ -25,12 +25,12 @@ export function SpotPanel({ spot, onClose, onOpen }: { spot: Spot; onClose: () =
             ))}
           </dl>}
           {s.opens && (
-            <button onClick={() => onOpen(s.opens!)} className="press mt-3 rounded-full border border-line px-4 py-2 text-sm font-medium hover:bg-line/50">
+            <button onClick={() => onOpen(s.opens!)} className="press mt-3 rounded-full border border-line px-4 py-2 text-sm font-medium hover:bg-raised">
               See what&apos;s here
             </button>
           )}
           {s.url && (
-            <a href={s.url} target="_blank" rel="noreferrer" className="press mt-4 inline-block rounded-full bg-ink px-4 py-2 text-sm font-medium text-bg">
+            <a href={s.url} target="_blank" rel="noreferrer" className="press mt-4 inline-block rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-bg">
               Forecast
             </a>
           )}

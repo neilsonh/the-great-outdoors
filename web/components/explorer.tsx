@@ -2,18 +2,20 @@
 
 import maplibregl, { type Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Mark } from "@/components/mark";
 import { LayersPanel } from "@/components/layers-panel";
 import { PlacePanel } from "@/components/place-panel";
 import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
 import { climbOf } from "@/lib/climb-marks";
-import { MARK_OF, discOf, discUrl, dotOf } from "@/lib/marks";
+import { MARK_OF, MODE_MARK, discOf, discUrl, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
-import { HARD, KIND, MODES, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
+import { BRIGHT, HARD, KIND, MODES, brightOf, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
-import { CHOSEN, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
+import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
+import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
 import { PARK_LAYERS } from "@/lib/park-layers";
 
@@ -26,6 +28,22 @@ const MOST_FAN_ROOM = 110;
 
 function fitPadding() {
   return window.innerWidth >= 768 ? { top: 90, bottom: 90, right: 90, left: 460 } : { top: 200, bottom: 90, right: 50, left: 50 };
+}
+
+const BURIED_M = 150;
+
+function surface(instance: MapLibre) {
+  const { lng, lat } = instance.getCenter().wrap();
+  heightsAt([[lng, lat]])
+    .then(([height]) => {
+      const now = instance.getCenter().wrap();
+      const ground = height * EXAGGERATION;
+      if (!instance.getTerrain() || now.lng !== lng || now.lat !== lat || ground - instance.getCenterElevation() < BURIED_M) return;
+      instance.setCenterClampedToGround(false);
+      instance.setCenterElevation(ground);
+      instance.once("idle", () => instance.setCenterClampedToGround(true));
+    })
+    .catch(() => {});
 }
 
 const CLICK_REACH = 8;
@@ -87,7 +105,8 @@ export function Explorer() {
   const [thing, setThing] = useState<Thing | null>(null);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  const [found, setFound] = useState<{ query: string; hits: Hit[] }>({ query: "", hits: [] });
+  const tracer = useRef<maplibregl.Marker | null>(null);
   const [failed, setFailed] = useState(false);
 
   const open = useCallback((id: string | null) => {
@@ -100,6 +119,19 @@ export function Explorer() {
     if (id) url.searchParams.set("place", id);
     else url.searchParams.delete("place");
     window.history.replaceState(null, "", url);
+  }, []);
+
+  const trace = useCallback((point: [number, number] | null) => {
+    if (!point || !map.current) {
+      tracer.current?.remove();
+      tracer.current = null;
+      return;
+    }
+    if (!tracer.current) {
+      const dot = document.createElement("div");
+      dot.className = "trace";
+      tracer.current = new maplibregl.Marker({ element: dot }).setLngLat(point).addTo(map.current);
+    } else tracer.current.setLngLat(point);
   }, []);
 
   const askLand = useCallback((lon: number, lat: number) => {
@@ -125,7 +157,7 @@ export function Explorer() {
     const firstMode = modeOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", mode: firstMode, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", tilted: false, mode: firstMode, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -211,14 +243,14 @@ export function Explorer() {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, mode, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
+    map.current?.setStyle(mapStyle({ basemap, tilted, mode, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
     const url = new URL(window.location.href);
     url.searchParams.set("mode", mode);
     const shown = layersParam(layers);
     if (shown) url.searchParams.set("layers", shown);
     else url.searchParams.delete("layers");
     window.history.replaceState(null, "", url);
-  }, [basemap, mode, layers, landSelected, roadSelected, shownFocus, selected]);
+  }, [basemap, tilted, mode, layers, landSelected, roadSelected, shownFocus, selected]);
 
   useEffect(() => {
     const instance = map.current;
@@ -239,12 +271,20 @@ export function Explorer() {
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    const apply = () => {
-      instance.setTerrain(tilted ? { source: "terrain", exaggeration: 1.35 } : null);
+    const lean = () => {
       instance.easeTo({ pitch: tilted ? 58 : 0, duration: 700 });
     };
-    if (instance.isStyleLoaded()) apply();
-    else instance.once("idle", apply);
+    if (!tilted) {
+      if (instance.getPitch() > 0) lean();
+      return;
+    }
+    const rise = () => surface(instance);
+    instance.once("idle", lean);
+    instance.on("moveend", rise);
+    return () => {
+      instance.off("moveend", rise);
+      instance.off("idle", lean);
+    };
   }, [tilted]);
 
   useEffect(() => {
@@ -297,7 +337,7 @@ export function Explorer() {
     const timer = setTimeout(() => {
       fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { signal: stop.signal })
         .then((response) => (response.ok ? response.json() : []))
-        .then(setHits)
+        .then((hits: Hit[]) => setFound({ query: query.trim(), hits }))
         .catch(() => {});
     }, SEARCH_DELAY_MS);
     return () => {
@@ -313,7 +353,14 @@ export function Explorer() {
   }, [mode]);
 
   const activeMode = MODES.find((m) => m.id === mode)!;
-  const shownHits = query.trim().length < 3 ? [] : hits;
+  const asked = query.trim();
+  const shownHits = asked.length < 3 ? [] : found.hits;
+  const nothing = asked.length >= 3 && found.query === asked && found.hits.length === 0;
+  const choose = (hit: Hit) => {
+    setQuery("");
+    setFound({ query: "", hits: [] });
+    open(hit.id);
+  };
   const shownThing = selected && thing?.id === selected ? thing : null;
 
   const cardOpen = Boolean(selected || spot || menu);
@@ -325,13 +372,13 @@ export function Explorer() {
     <button
       aria-expanded={menu}
       onClick={() => setMenu(!menu)}
-      className={`press flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-medium ${menu ? "bg-ink text-bg" : "bg-bg/70 text-ink"}`}
+      className={`press flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium ${menu ? "bg-accent text-bg" : "bg-raised text-ink"}`}
     >
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
         <path d="M8 1.8 14.2 5 8 8.2 1.8 5 8 1.8ZM2 8.2l6 3.1 6-3.1M2 11.2l6 3.1 6-3.1" />
       </svg>
       Layers
-      {extra > 0 && <span className={`grid size-[18px] place-items-center rounded-full text-[11px] tabular-nums ${menu ? "bg-bg text-ink" : "bg-ink text-bg"}`}>{extra}</span>}
+      {extra > 0 && <span className={`grid size-[18px] place-items-center rounded-full text-[11px] tabular-nums ${menu ? "bg-bg text-ink" : "bg-accent text-bg"}`}>{extra}</span>}
     </button>
   );
 
@@ -341,32 +388,38 @@ export function Explorer() {
         <div ref={container} className="h-full w-full" />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-2 top-2 bottom-3 flex flex-col gap-3 md:inset-x-auto md:left-4 md:top-4 md:bottom-10 md:w-[380px]">
+      <div className="pointer-events-none absolute inset-x-2 top-2 bottom-3 flex flex-col gap-3 md:inset-x-auto md:left-4 md:top-4 md:bottom-10 md:w-[400px]">
         <div className="card pointer-events-auto shrink-0 rounded-2xl p-2 md:p-3">
-          <h1 className="hidden px-1.5 pb-2.5 text-[15px] font-semibold tracking-tight md:block">The Great Outdoors</h1>
+          <h1 className="hidden items-center gap-2 px-1 pb-3 pt-0.5 font-display text-[22px] font-bold leading-none md:flex">
+            <Mark name="peak" className="size-6 text-accent" />
+            The Great Outdoors
+          </h1>
           <div className="flex gap-2">
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && found.query === asked && shownHits[0]) choose(shownHits[0]);
+                if (event.key === "Escape") setQuery("");
+              }}
               placeholder="Search parks, trails, permits"
               aria-label="Search places"
-              className="h-10 w-full min-w-0 rounded-xl border border-line bg-bg/70 px-3.5 text-base text-ink placeholder:text-ink-faint focus:border-ink-faint focus:outline-none md:text-sm"
+              className="h-11 w-full min-w-0 rounded-xl bg-bg px-3.5 text-base text-ink placeholder:text-ink-faint md:text-sm"
             />
             {menuButton}
           </div>
           {shownHits.length > 0 && (
-            <ul className="mt-2 max-h-72 overflow-y-auto">
+            <ul className="scroller mt-2 max-h-72 overflow-y-auto">
               {shownHits.map((hit) => (
                 <li key={hit.id}>
                   <button
-                    onClick={() => {
-                      setQuery("");
-                      open(hit.id);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-line/50"
+                    onClick={() => choose(hit)}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-raised"
                   >
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(hit.kind) }} />
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: brightOf(hit.kind) }}>
+                      <Mark name={hit.kind === "recreation_area" ? "peak" : hit.kind.startsWith("ski") ? "snowflake" : (MARK_OF[hit.kind] ?? "signpost")} className="size-3.5" />
+                    </span>
                     <span className="min-w-0 flex-1 truncate">{hit.name}</span>
                     <span className="shrink-0 text-xs text-ink-faint">
                       {KIND[hit.kind]?.label}
@@ -377,36 +430,38 @@ export function Explorer() {
               ))}
             </ul>
           )}
+          {nothing && <p className="px-2 pt-3 text-sm text-ink-muted">Nothing named &ldquo;{asked}&rdquo;.</p>}
           <div
             ref={tabs}
             role="tablist"
             aria-label="Activity"
-            className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto rounded-xl bg-line/50 p-1 md:mt-2.5 md:grid md:grid-cols-12"
+            className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto md:mt-3 md:justify-between md:gap-0"
           >
-            {MODES.map((m, i) => (
+            {MODES.map((m) => (
               <button
                 key={m.id}
                 role="tab"
                 aria-selected={mode === m.id}
                 onClick={() => setMode(m.id)}
-                className={`press ${i < 4 ? "md:col-span-3" : "md:col-span-4"} flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium md:h-8 md:px-0 ${
-                  mode === m.id ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-                }`}
+                style={{ "--tone": BRIGHT[m.id] } as React.CSSProperties}
+                className={`press group flex w-[62px] shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium leading-none whitespace-nowrap md:w-auto ${mode === m.id ? "text-ink" : "text-ink-muted hover:text-ink"}`}
               >
-                <span className="size-2 rounded-full" style={{ background: m.color, opacity: mode === m.id ? 1 : 0.45 }} />
+                <span className={`grid size-10 place-items-center rounded-full transition-colors duration-150 ${mode === m.id ? "bg-(--tone) text-bg" : "bg-raised text-(--tone) group-hover:bg-line"}`}>
+                  <Mark name={MODE_MARK[m.id]} className="size-[22px]" />
+                </span>
                 {m.label}
               </button>
             ))}
           </div>
-          <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 text-xs text-ink-muted md:mt-2.5">
+          <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-ink-muted md:mt-3 md:border-t md:border-line md:pt-3">
             {activeMode.legend.map((item) => {
               const color = item.color === "hard" ? HARD[basemap] : (item.color ?? activeMode.color);
               return (
                 <li key={item.label} className="flex items-center gap-1.5">
                   {item.mark === "line" ? (
-                    <span className="h-[3px] w-3.5 rounded-full ring-1 ring-ink-faint/30" style={{ background: color }} />
+                    <span className="h-1 w-4 rounded-full ring-1 ring-ink/60" style={{ background: color }} />
                   ) : item.mark === "double" ? (
-                    <span className="flex w-3.5 flex-col gap-[2px]">
+                    <span className="flex w-4 flex-col gap-[1.5px] rounded-[3px] bg-ink/80 p-[1.5px]">
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                       <span className="h-[1.5px] rounded-full" style={{ background: color }} />
                     </span>
@@ -439,10 +494,19 @@ export function Explorer() {
               onMode={setMode}
               onClose={() => open(area && area.id !== selected ? area.id : null)}
               onOpen={open}
+              onTrace={trace}
             />
           )}
         </div>
       </div>
+
+      <button
+        aria-pressed={tilted}
+        onClick={() => setTilted(!tilted)}
+        className={`press absolute bottom-[190px] right-2.5 hidden size-[29px] place-items-center rounded-[10px] font-display text-[13px] font-bold shadow-md md:grid ${tilted ? "bg-accent text-bg" : "bg-surface text-ink"}`}
+      >
+        3D
+      </button>
 
       {failed && (
         <p className="card absolute bottom-12 left-1/2 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-ink-muted">

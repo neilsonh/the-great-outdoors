@@ -2,10 +2,13 @@
 
 import { CloseButton } from "@/components/close-button";
 import { ElevationProfile } from "@/components/elevation-profile";
-import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
+import { Mark } from "@/components/mark";
+import { Skyline } from "@/components/skyline";
+import { Stats } from "@/components/stats";
+import { accessLabel, factRows, link, managerName, miles, splitFacts } from "@/lib/facts";
 import { badgeOf } from "@/lib/badges";
-import { MARK_OF, discUrl } from "@/lib/marks";
-import { KIND, MODES, colorOf, type Mode } from "@/lib/kinds";
+import { MARK_OF, MODE_MARK } from "@/lib/marks";
+import { BRIGHT, KIND, MODES, brightOf, type Mode } from "@/lib/kinds";
 import { DANGER } from "@/lib/layers";
 import { gradeSpread, typeLabels, type GradeCount } from "@/lib/grades";
 import type { Night, Thing } from "@/lib/thing";
@@ -18,7 +21,7 @@ function Nights({ nights }: { nights: Night[] }) {
   return (
     <section className="mt-5 border-t border-line pt-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-medium">Next {nights.length} nights</h3>
+        <h3 className="font-display text-base font-semibold">Next {nights.length} nights</h3>
         <p className="text-xs tabular-nums text-ink-faint">
           {open === 0 ? "Nothing open" : `${open} with openings`}
         </p>
@@ -32,7 +35,7 @@ function Nights({ nights }: { nights: Night[] }) {
             <li
               key={n.night}
               title={`${n.night}: ${closed ? "closed" : `${n.available} open, ${n.reserved} booked`}`}
-              className="flex-1 overflow-hidden rounded-[3px] bg-line"
+              className="flex-1 overflow-hidden rounded-[3px] bg-raised"
               style={{ height: `${height}%` }}
             >
               <div className="w-full bg-accent" style={{ height: `${share * 100}%` }} />
@@ -53,12 +56,12 @@ function Grades({ grades }: { grades: GradeCount[] }) {
   const most = Math.max(1, ...spread.map((s) => s.count));
   return (
     <section className="mt-5 border-t border-line pt-4">
-      <h3 className="text-sm font-medium">Grades</h3>
+      <h3 className="font-display text-base font-semibold">Grades</h3>
       <ol className="mt-3 flex items-end gap-1" aria-label="Routes in each grade">
         {spread.map((s) => (
           <li key={s.band} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${s.band}: ${s.count.toLocaleString("en-US")} routes`}>
             <div className="flex h-14 w-full items-end">
-              <div className="w-full rounded-[3px] bg-[#b4532a]" style={{ height: s.count ? `${Math.max(6, (s.count / most) * 100)}%` : "2px", opacity: s.count ? 1 : 0.25 }} />
+              <div className="w-full rounded-[3px] bg-(--tone)" style={{ height: s.count ? `${Math.max(6, (s.count / most) * 100)}%` : "2px", opacity: s.count ? 1 : 0.25 }} />
             </div>
             <span className="whitespace-nowrap text-[10px] tracking-tighter tabular-nums leading-none text-ink-faint">{s.band}</span>
           </li>
@@ -72,7 +75,7 @@ function Stars({ stars }: { stars: number }) {
   return (
     <span className="relative inline-block text-[13px] leading-none tracking-[1px] text-line" aria-label={`${stars.toFixed(1)} of 4 stars`}>
       ★★★★
-      <span className="absolute inset-y-0 left-0 overflow-hidden text-[#b4532a]" style={{ width: `${(stars / 4) * 100}%` }}>
+      <span className="absolute inset-y-0 left-0 overflow-hidden text-accent" style={{ width: `${(stars / 4) * 100}%` }}>
         ★★★★
       </span>
     </span>
@@ -106,6 +109,7 @@ export function PlacePanel({
   onMode,
   onClose,
   onOpen,
+  onTrace,
 }: {
   thing: Thing | null;
   loading: boolean;
@@ -115,51 +119,66 @@ export function PlacePanel({
   onMode: (mode: Mode) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
+  onTrace: (point: [number, number] | null) => void;
 }) {
   if (!thing) {
     return loading ? (
-      <div className="card panel rounded-2xl p-5" aria-busy="true">
-        <div className="h-3 w-20 animate-pulse rounded bg-line" />
-        <div className="mt-3 h-6 w-3/4 animate-pulse rounded bg-line" />
-        <div className="mt-5 h-3 w-full animate-pulse rounded bg-line" />
-        <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-line" />
+      <div className="card panel overflow-hidden rounded-2xl" aria-busy="true" aria-label="Loading">
+        <div className="h-[132px] animate-pulse bg-raised" />
+        <div className="p-5">
+          <div className="h-3 w-20 animate-pulse rounded bg-raised" />
+          <div className="mt-3 h-6 w-3/4 animate-pulse rounded bg-raised" />
+          <div className="mt-5 flex gap-5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-9 w-14 animate-pulse rounded bg-raised" />
+            ))}
+          </div>
+        </div>
       </div>
     ) : null;
   }
   const kind = KIND[thing.kind];
   const rows = factRows(thing).filter(({ label }) => label !== "Runs" || !counts?.skiing);
+  const { stats, rest } = splitFacts(rows);
+  const tone = brightOf(thing.kind);
   const url = link(thing);
   const badge = badgeOf(thing);
   const land = [thing.public_land, managerName(thing.manager)].filter(Boolean).join(" · ");
   return (
-    <article key={thing.id} className="card panel max-h-full overflow-y-auto rounded-2xl p-5">
+    <article key={thing.id} className="card panel relative flex max-h-full flex-col overflow-hidden rounded-2xl" style={{ "--tone": tone } as React.CSSProperties}>
+      <CloseButton onClose={onClose} floating />
       {area && (
-        <button onClick={() => onOpen(area.id)} className="press mb-3 flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink">
-          <span aria-hidden>←</span> Back to {area.name ?? "the area"}
+        <button onClick={() => onOpen(area.id)} className="press absolute left-3 top-3 z-10 flex h-9 max-w-[70%] items-center gap-1.5 rounded-full bg-surface/85 px-3.5 text-[13px] font-medium text-ink hover:bg-surface">
+          <span aria-hidden>←</span> <span className="truncate">{area.name ?? "Back to the area"}</span>
         </button>
       )}
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
-          {!badge && (MARK_OF[thing.kind] ? <span aria-hidden className="size-5 bg-contain" style={{ backgroundImage: `url("${discUrl(MARK_OF[thing.kind], colorOf(thing.kind))}")` }} /> : <span className="size-2 rounded-full" style={{ background: colorOf(thing.kind) }} />)}
-          {kind?.label ?? thing.kind}
-          {thing.state && <span className="text-ink-faint">{thing.state}</span>}
-        </p>
-        <CloseButton onClose={onClose} />
+      <div className="scroller min-h-0 overflow-y-auto">
+      <div className="scene h-[118px] md:h-[132px]">
+        <Skyline kind={thing.kind} lon={thing.lon} lat={thing.lat} bounds={thing.bounds} />
       </div>
-      <div className={badge ? "mt-1 flex items-center gap-3" : "mt-1.5"}>
-        {badge && <span aria-hidden className="size-14 shrink-0 bg-contain bg-no-repeat" style={{ backgroundImage: `url("${badge}")` }} />}
-        <h2 className="text-xl font-semibold leading-snug tracking-tight">{thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`}</h2>
-      </div>
+      <div className="relative px-5 pb-5">
+      {badge ? (
+        <span aria-hidden className="-mt-10 mb-2 block size-[72px] bg-contain bg-no-repeat drop-shadow-[0_4px_8px_rgb(13_28_21/0.5)]" style={{ backgroundImage: `url("${badge}")` }} />
+      ) : (
+        <span aria-hidden className="-mt-7 mb-2.5 grid size-12 place-items-center rounded-full bg-(--tone) text-bg ring-4 ring-surface">
+          <Mark name={MARK_OF[thing.kind] ?? (thing.kind.startsWith("ski") ? "snowflake" : thing.kind === "trail" ? "signpost" : "peak")} className="size-7" />
+        </span>
+      )}
+      <h2 className="font-display text-[26px] font-bold leading-[1.1] text-balance">{thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`}</h2>
+      <p className="mt-1.5 text-sm text-ink-muted">
+        {kind?.label ?? thing.kind}
+        {thing.state && `, ${thing.state}`}
+      </p>
       {counts && Object.keys(counts).length > 0 && (
         <ul aria-label="What is inside" className="mt-3.5 flex flex-wrap gap-1.5">
           {MODES.filter((m) => counts[m.id]).map((m) => (
-            <li key={m.id}>
+            <li key={m.id} style={{ "--chip": BRIGHT[m.id] } as React.CSSProperties}>
               <button
                 aria-pressed={mode === m.id}
                 onClick={() => onMode(m.id)}
-                className={`press flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] ${mode === m.id ? "border-ink bg-ink text-bg" : "border-line text-ink-muted hover:text-ink"}`}
+                className={`press flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] ${mode === m.id ? "border-(--chip) bg-(--chip) text-bg" : "border-line text-ink-muted hover:text-ink"}`}
               >
-                <span className="size-2 rounded-full" style={{ background: m.color }} />
+                <Mark name={MODE_MARK[m.id]} className="size-4" />
                 {insideLabel(m.id, counts[m.id]!)}
               </button>
             </li>
@@ -179,9 +198,11 @@ export function PlacePanel({
         </p>
       )}
 
-      {rows.length > 0 && (
+      {thing.path ? <ElevationProfile key={thing.id} path={thing.path} color={tone} lead={stats} onTrace={onTrace} /> : <Stats stats={stats} />}
+
+      {rest.length > 0 && (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {rows.map((r) => (
+          {rest.map((r) => (
             <div key={r.label} className="contents">
               <dt className="text-ink-faint">{r.label}</dt>
               <dd className="tabular-nums first-letter:uppercase">{r.value}</dd>
@@ -190,18 +211,16 @@ export function PlacePanel({
         </dl>
       )}
 
-      {thing.path && <ElevationProfile path={thing.path} color={colorOf(thing.kind)} />}
-
       {spreadShown(thing) && <Grades grades={thing.grades} />}
 
       {thing.children.length > 0 && (
         <section className="mt-5 border-t border-line pt-4">
-          <h3 className="text-sm font-medium">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
+          <h3 className="font-display text-base font-semibold">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
           <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto pr-1">
             {thing.children.map((c) =>
               c.kind === "climbing_route" ? (
                 <li key={c.id}>
-                  <button onClick={() => onOpen(c.id)} className="w-full rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-line/50">
+                  <button onClick={() => onOpen(c.id)} className="w-full rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-raised">
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="min-w-0 truncate font-medium">{c.name ?? "Route"}</span>
                       <span className="shrink-0 tabular-nums">{c.detail}</span>
@@ -214,9 +233,9 @@ export function PlacePanel({
                 </li>
               ) : (
               <li key={c.id}>
-                <button onClick={() => onOpen(c.id)} className="flex w-full items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-left text-sm hover:bg-line/50">
+                <button onClick={() => onOpen(c.id)} className="flex w-full items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-left text-sm hover:bg-raised">
                   <span className="min-w-0 truncate">{c.name ?? KIND[c.kind]?.label}</span>
-                  <span className="shrink-0 tabular-nums text-ink-faint">
+                  <span className="shrink-0 tabular-nums text-ink-faint first-letter:uppercase">
                     {c.count ? `${c.count.toLocaleString("en-US")} route${c.count === 1 ? "" : "s"}` : (c.detail ?? KIND[c.kind]?.label)}
                   </span>
                 </button>
@@ -239,7 +258,7 @@ export function PlacePanel({
 
       {thing.trails.length > 0 && (
         <section className="mt-5 border-t border-line pt-4">
-          <h3 className="text-sm font-medium">Trails from here</h3>
+          <h3 className="font-display text-base font-semibold">Trails from here</h3>
           <ul className="mt-2 space-y-1">
             {thing.trails.map((t) => (
               <li key={t.id}>
@@ -255,7 +274,7 @@ export function PlacePanel({
 
       {(thing.snow || thing.avalanche) && (
         <section className="mt-5 border-t border-line pt-4">
-          <h3 className="text-sm font-medium">Conditions</h3>
+          <h3 className="font-display text-base font-semibold">Conditions</h3>
           <dl className="mt-2 space-y-1.5 text-sm">
             {thing.snow && (
               <div className="flex items-baseline justify-between gap-3">
@@ -286,7 +305,7 @@ export function PlacePanel({
 
       {(land || thing.protected_area) && (
         <section className="mt-5 border-t border-line pt-4 text-sm">
-          <h3 className="font-medium">Land</h3>
+          <h3 className="font-display text-base font-semibold">Land</h3>
           {land && <p className="mt-2 text-ink-muted">{land}</p>}
           {thing.protected_area && <p className="mt-1 text-ink-muted">{thing.protected_area}</p>}
           {accessLabel(thing.access) && <p className="mt-1 text-ink-faint">{accessLabel(thing.access)}</p>}
@@ -298,10 +317,12 @@ export function PlacePanel({
           {thing.lat.toFixed(4)}, {thing.lon.toFixed(4)}
         </p>
         {url && (
-          <a href={url} target="_blank" rel="noreferrer" className="press rounded-full bg-ink px-4 py-2 text-sm font-medium text-bg">
+          <a href={url} target="_blank" rel="noreferrer" className="press rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-bg">
             {thing.facts.booking_system ? "Book" : "Website"}
           </a>
         )}
+      </div>
+      </div>
       </div>
     </article>
   );

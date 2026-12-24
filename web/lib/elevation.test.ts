@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { climbOf, gridLines, heightOf, lowEndFirst, pixelAt, sample, tilesFor, zoomFor } from "./elevation.ts";
+import { climbOf, gridLines, heightOf, startsHigh, pixelAt, sample, tilesFor, zoomFor } from "./elevation.ts";
 
 test("terrarium colours decode to meters", () => {
   assert.equal(heightOf(128, 0, 0), 0);
@@ -18,9 +18,9 @@ test("small wobbles in the ground do not count as climbing", () => {
   assert.equal(climbOf([100, 110, 105, 120]), 25);
 });
 
-test("a profile always starts at its low end", () => {
-  assert.deepEqual(lowEndFirst([300, 200, 100]), [100, 200, 300]);
-  assert.deepEqual(lowEndFirst([100, 300]), [100, 300]);
+test("a trail drawn from its high end is spotted, so its profile can be turned round", () => {
+  assert.deepEqual(startsHigh([300, 200, 100]), true);
+  assert.deepEqual(startsHigh([100, 300]), false);
 });
 
 test("long trails drop to a coarser zoom so a card never loads many tiles", () => {
