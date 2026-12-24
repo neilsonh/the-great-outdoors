@@ -27,6 +27,7 @@ export type Thing = {
   grades: GradeCount[];
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
+  path: { meters: number; points: [number, number][] } | null;
 };
 
 const THING = `
@@ -92,6 +93,18 @@ SELECT t.id, t.name, (t.facts->>'length_m')::int AS length_m
 FROM trailhead_trails l JOIN things t ON t.id = l.trail_id
 WHERE l.trailhead_id = $1 AND t.status = 'active' ORDER BY t.name
 `;
+const PATH = `
+WITH pieces AS (
+  SELECT (ST_Dump(ST_LineMerge(ST_Multi(shape)))).geom AS g FROM things WHERE id = $1 AND kind = 'trail' AND shape IS NOT NULL
+), longest AS (
+  SELECT g, ST_Length(g::geography) AS meters FROM pieces WHERE GeometryType(g) = 'LINESTRING' ORDER BY 2 DESC LIMIT 1
+), steps AS (
+  SELECT g, meters, LEAST(400, GREATEST(2, CEIL(meters / 10)))::int AS n FROM longest WHERE meters > 50
+)
+SELECT meters, json_agg(json_build_array(ROUND(ST_X(p)::numeric, 6), ROUND(ST_Y(p)::numeric, 6)) ORDER BY i) AS points
+FROM steps, generate_series(0, n) i, ST_LineInterpolatePoint(g, i::float / n) p
+GROUP BY meters
+`;
 const NIGHTS = `
 SELECT night::text, available, reserved, walk_up, closed FROM booking_nights
 WHERE thing_id = $1 AND night >= current_date AND night < current_date + 28 ORDER BY night
@@ -100,8 +113,9 @@ WHERE thing_id = $1 AND night >= current_date AND night < current_date + 28 ORDE
 export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
   const climbing = /^(AR|CR)-/.test(id);
-  const [thing, snow, avalanche, fire, inside, trails, nights, children, grades] = await Promise.all(
-    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
+  const trail = id.startsWith("TR-");
+  const [thing, snow, avalanche, fire, inside, trails, nights, children, grades, path] = await Promise.all(
+    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
   );
   if (thing.rows.length === 0) return null;
   return {
@@ -114,5 +128,6 @@ export async function loadThing(id: string): Promise<Thing | null> {
     nights: nights.rows,
     children: children.rows,
     grades: grades.rows,
+    path: path.rows[0] ? { meters: Number(path.rows[0].meters), points: path.rows[0].points.map((p: [string, string]) => p.map(Number)) } : null,
   };
 }

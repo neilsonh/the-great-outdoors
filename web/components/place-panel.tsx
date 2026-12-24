@@ -1,6 +1,7 @@
 "use client";
 
 import { CloseButton } from "@/components/close-button";
+import { ElevationProfile } from "@/components/elevation-profile";
 import { accessLabel, factRows, link, managerName, miles } from "@/lib/facts";
 import { badgeOf } from "@/lib/badges";
 import { MARK_OF, discUrl } from "@/lib/marks";
@@ -188,6 +189,8 @@ export function PlacePanel({
           ))}
         </dl>
       )}
+
+      {thing.path && <ElevationProfile path={thing.path} color={colorOf(thing.kind)} />}
 
       {spreadShown(thing) && <Grades grades={thing.grades} />}
 
