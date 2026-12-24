@@ -17,6 +17,7 @@ import { avalancheSection, fireSection, landSection, layersFrom, layersParam, pa
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
+import { databaseHealth, tileRetry } from "@/lib/tile-retry";
 import { PARK_LAYERS } from "@/lib/park-layers";
 
 type Hit = { id: string; kind: string; name: string; lon: number; lat: number; state: string | null };
@@ -218,8 +219,17 @@ export function Explorer() {
       instance.on("mouseenter", layer, () => (instance.getCanvas().style.cursor = "pointer"));
       instance.on("mouseleave", layer, () => (instance.getCanvas().style.cursor = ""));
     }
+    const retry = tileRetry({
+      refresh: (source, tiles) => instance.getSource(source) && instance.refreshTiles(source, tiles),
+      health: databaseHealth,
+      onDown: setFailed,
+    });
     instance.on("error", (event) => {
-      if (String(event.error?.message ?? "").includes("/tiles/")) setFailed(true);
+      const { error, sourceId, tile } = event as typeof event & { sourceId?: string; tile?: maplibregl.Tile };
+      if (sourceId && tile && String(error?.message ?? "").includes(`${window.location.origin}/tiles/`)) retry.fail(sourceId, tile.tileID.canonical);
+    });
+    instance.on("sourcedata", ({ sourceId, tile }) => {
+      if (tile?.state === "loaded") retry.loaded(sourceId, tile.tileID.canonical);
     });
     queueMicrotask(() => {
       setSelected(first);
@@ -229,6 +239,7 @@ export function Explorer() {
     });
     return () => {
       styled.current = false;
+      retry.stop();
       const kept = window.location.hash;
       instance.remove();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${kept}`);
