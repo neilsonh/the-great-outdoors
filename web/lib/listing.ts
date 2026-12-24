@@ -3,7 +3,7 @@ import { miles } from "./facts.ts";
 import type { HikeLine } from "./hike.ts";
 import { KIND, type Mode } from "./kinds.ts";
 
-export type Listed = { id: string; kind: string; name: string | null; length_m?: number | null; count?: number | null; difficulty?: string | null; hike?: HikeLine | null; scrap?: boolean };
+export type Listed = { id: string; kind: string; name: string | null; length_m?: number | null; count?: number | null; difficulty?: string | null; hike?: HikeLine | null; scrap?: boolean; popular?: boolean };
 export type Near = { total: number; items: Listed[] };
 
 export const LISTED: Record<Mode, string[]> = {
@@ -45,7 +45,14 @@ export function detailOf(item: Listed) {
   return item.difficulty ?? "";
 }
 
+const STANDOUTS = 5;
+
+export function standouts<T extends { popular?: boolean }>(items: T[]): T[] {
+  const shown = new Set(items.filter((i) => i.popular).slice(0, STANDOUTS));
+  return items.map((i) => (i.popular && !shown.has(i) ? { ...i, popular: false } : i));
+}
+
 export function listedIn(mode: Mode, features: Feature[]): Listed[] {
   const items = features.filter((f) => f.properties?.mode === mode).map((f) => f.properties as Listed).filter((p) => LISTED[mode].includes(p.kind) && !p.scrap);
-  return [...items.filter((i) => i.name), ...items.filter((i) => !i.name)];
+  return standouts([...items.filter((i) => i.name), ...items.filter((i) => !i.name)]);
 }

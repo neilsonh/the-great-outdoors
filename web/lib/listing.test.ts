@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Feature } from "geojson";
-import { detailOf, listedIn, nearZoom, nounOf } from "./listing.ts";
+import { detailOf, listedIn, nearZoom, nounOf, standouts } from "./listing.ts";
 
 const place = (properties: object): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: { mode: "hiking", ...properties } });
 
@@ -28,4 +28,9 @@ test("the map lists ski areas while a ski area lists its runs", () => {
 test("the list starts where the map starts drawing", () => {
   assert.equal(nearZoom("hiking"), 10);
   assert.equal(nearZoom("camping"), 7);
+});
+
+test("only the first five popular places in a list keep the tag", () => {
+  const items = [...Array(7)].map((_, i) => ({ id: i, popular: i !== 1 }));
+  assert.deepEqual(standouts(items).filter((i) => i.popular).map((i) => i.id), [0, 2, 3, 4, 5]);
 });

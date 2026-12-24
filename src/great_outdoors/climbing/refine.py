@@ -2,7 +2,7 @@ import math
 import re
 import uuid
 
-from great_outdoors.core import things
+from great_outdoors.core import popularity, things
 
 BUILD = "climbing"
 AREA, CRAG, ROUTE = "climbing_area", "crag", "climbing_route"
@@ -103,6 +103,20 @@ LEFT JOIN state_codes sc ON sc.name = lower(c.state)
 """
 ROUTE_WALL = f"""LEFT JOIN (SELECT ac.climb_id, ac.area_id FROM src_openbeta.area_climbs ac
            JOIN src_openbeta.areas a USING (area_id) WHERE cardinality(a.path) > {CRAG_DEPTH}) w ON w.climb_id = c.climb_id"""
+ROUTE_VOTES = f"""
+SELECT id, (facts->>'votes')::bigint FROM things
+WHERE kind = '{ROUTE}' AND status = 'active' AND (facts->>'votes')::bigint > 0
+"""
+CRAG_VOTES = f"""
+WITH RECURSIVE above AS (
+    SELECT parent_id AS id, (facts->>'votes')::bigint AS votes FROM things
+    WHERE kind = '{ROUTE}' AND status = 'active' AND (facts->>'votes')::bigint > 0
+    UNION ALL
+    SELECT t.parent_id, a.votes FROM above a JOIN things t ON t.id = a.id AND t.kind = '{CRAG}'
+)
+SELECT t.id, SUM(a.votes)::bigint FROM above a
+JOIN things t ON t.id = a.id AND t.kind = '{CRAG}' AND t.status = 'active' GROUP BY t.id
+"""
 NO_WALL = "LEFT JOIN (SELECT NULL::uuid AS climb_id, NULL::uuid AS area_id) w ON false"
 VIEWS = """
 CREATE OR REPLACE VIEW climbing_routes AS
@@ -353,6 +367,16 @@ def stage_walls(conn, build_id):
     return added
 
 
+def rank_climbs(conn):
+    wall_of = popularity.PARENT_OF_KIND.format(kind=CRAG)
+    votes = conn.execute(ROUTE_VOTES).fetchall()
+    crag_votes = conn.execute(CRAG_VOTES).fetchall()
+    return {
+        "popular_routes": popularity.rank(conn, "votes", votes, [popularity.PARENT]),
+        "popular_crags": popularity.rank(conn, "crag_votes", crag_votes, [wall_of, popularity.PARK]),
+    }
+
+
 def build(conn, log=print):
     for kind in KINDS:
         things.register_kind(conn, *kind)
@@ -373,6 +397,7 @@ def build(conn, log=print):
     counts |= osm_crags(conn, build_id)
     counts |= osm_routes(conn, build_id)
     counts["gone"] = things.retire(conn, (AREA, CRAG, ROUTE), build_id)
+    counts |= rank_climbs(conn)
     conn.execute(VIEWS)
     counts["on_the_map"] = build_climbing_map(conn)
     for kind, _, _, _ in KINDS:

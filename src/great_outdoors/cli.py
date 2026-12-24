@@ -68,7 +68,8 @@ def main(argv=None):
     sn = sub.add_parser("snotel", help="read SNOTEL snow stations and their daily readings")
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
-        "load", help="load a map layer into Postgres: mvum, padus, osm, openbeta, openskimap or hotsprings"
+        "load",
+        help="load a map layer into Postgres: mvum, padus, osm, visits, wikipedia, openbeta, openskimap or hotsprings",
     )
     ld.add_argument("source", choices=sorted(loaders()))
     ld.add_argument(

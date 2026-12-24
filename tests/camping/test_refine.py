@@ -6,6 +6,7 @@ from pathlib import Path
 
 from great_outdoors.camping import refine
 from great_outdoors.core import db, pg, things
+from great_outdoors.layers import visits, wikipedia
 from tests.core.test_pg import URL
 
 OSM_PLACES = """
@@ -632,3 +633,37 @@ class CampingRulesTests(unittest.TestCase):
         after = self.conn.execute("SELECT id, name, parent_id, ST_AsText(geom) FROM things ORDER BY id").fetchall()
         self.assertEqual(after, before)
         self.assertEqual((counts["osm_campgrounds_added"], counts["gone"]), (0, 0))
+
+    def test_national_parks_are_ranked_by_visitors(self):
+        things.register_kind(self.conn, *refine.KINDS[0])
+        self.conn.execute(
+            """INSERT INTO things (id, kind, name, geom, facts) VALUES
+               ('RA-1', 'recreation_area', 'Haleakalā National Park', 'SRID=4326;POINT(-156 20)', '{"park_type": "national"}'),
+               ('RA-2', 'recreation_area', 'Zion National Park', 'SRID=4326;POINT(-113 37)', '{"park_type": "national"}')"""
+        )
+        self.conn.execute(visits.TABLE)
+        self.conn.execute("CREATE TABLE thing_land (thing_id text, state text)")
+        self.conn.execute(
+            "INSERT INTO src_nps.visits VALUES ('HALE', 'Haleakala NP', 2025, 1, 9), ('ZION', 'Zion NP', 2025, 1, 4000000)"
+        )
+        refine.rank_national_parks(self.conn)
+        rows = self.conn.execute("SELECT thing_id, amount FROM popularity ORDER BY 1").fetchall()
+        self.assertEqual(rows, [("RA-1", 9), ("RA-2", 4000000)])
+
+    def test_a_state_park_is_ranked_by_the_article_near_it(self):
+        things.register_kind(self.conn, *refine.KINDS[0])
+        self.conn.execute(
+            """INSERT INTO things (id, kind, name, geom, facts) VALUES
+               ('RA-1', 'recreation_area', 'Natural Bridge SP', 'SRID=4326;POINT(-79.5 37.6)', '{"park_type": "state"}')"""
+        )
+        self.conn.execute(wikipedia.TABLE)
+        self.conn.execute("CREATE TABLE thing_land (thing_id text, state text)")
+        self.conn.execute(
+            """INSERT INTO src_wikipedia.articles VALUES
+               ('Natural_Bridge_State_Park_(Massachusetts)', 'Natural Bridge State Park', -73.1, 42.7, 2025, 90000),
+               ('Natural_Bridge', 'Natural Bridge State Park', -79.5, 37.6, 2025, 80000),
+               ('Natural_Bridge_State_Park_(Virginia)', 'Natural Bridge State Park', -79.54, 37.63, 2025, 50000)"""
+        )
+        refine.rank_state_parks(self.conn)
+        rows = self.conn.execute("SELECT thing_id, amount FROM popularity").fetchall()
+        self.assertEqual(rows, [("RA-1", 50000)])

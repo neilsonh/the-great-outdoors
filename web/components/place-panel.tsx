@@ -5,6 +5,7 @@ import { CloseButton } from "@/components/close-button";
 import { ElevationProfile } from "@/components/elevation-profile";
 import { HikeDetails } from "@/components/hike-details";
 import { Mark } from "@/components/mark";
+import { Popular } from "@/components/popular";
 import { Skyline } from "@/components/skyline";
 import { Stats } from "@/components/stats";
 import { ListSections, type ListSection } from "@/components/thing-list";
@@ -225,6 +226,7 @@ export function PlacePanel({
           <div className="min-w-0">
             <h2 className={`font-display text-xl font-bold leading-[1.15] ${small ? "truncate" : "text-balance"}`}>{name}</h2>
             <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{listing && (small ? listing.length > 0 : listing.length > 1) ? listing.map((l) => l.title).join(", ") : small ? (thing.hike ? hikeLine(thing.hike) : summary(label, thing, climb)) : where}</p>
+            {thing.popular && !small && <p className="mt-1.5 flex"><Popular /></p>}
           </div>
         </header>
       ) : (
@@ -237,8 +239,9 @@ export function PlacePanel({
         </span>
       )}
       <h2 className="font-display text-[26px] font-bold leading-[1.1] text-balance">{name}</h2>
-      <p className="mt-1.5 text-sm text-ink-muted">
+      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
         {where}
+        {thing.popular && <Popular />}
       </p>
       </>
       )}
@@ -300,7 +303,10 @@ export function PlacePanel({
                 <li key={c.id}>
                   <button onClick={() => onOpen(c.id)} className="w-full rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-raised">
                     <span className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate font-medium">{c.name ?? "Route"}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate font-medium">{c.name ?? "Route"}</span>
+                        {c.popular && <Popular />}
+                      </span>
                       <span className="shrink-0 tabular-nums">{c.detail}</span>
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-3 text-xs text-ink-faint">
@@ -312,7 +318,10 @@ export function PlacePanel({
               ) : (
               <li key={c.id}>
                 <button onClick={() => onOpen(c.id)} className="flex w-full items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-left text-sm hover:bg-raised">
-                  <span className="min-w-0 truncate">{c.name ?? KIND[c.kind]?.label}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 truncate">{c.name ?? KIND[c.kind]?.label}</span>
+                    {c.popular && <Popular />}
+                  </span>
                   <span className="shrink-0 tabular-nums text-ink-faint first-letter:uppercase">
                     {c.count ? `${c.count.toLocaleString("en-US")} route${c.count === 1 ? "" : "s"}` : (c.detail ?? KIND[c.kind]?.label)}
                   </span>

@@ -2,6 +2,7 @@ import { STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import type { GradeCount } from "@/lib/grades";
 import type { Hike } from "@/lib/hike";
+import { standouts } from "@/lib/listing";
 
 export type Night = { night: string; available: number; reserved: number; walk_up: number; closed: number };
 
@@ -23,12 +24,13 @@ export type Thing = {
   avalanche: { zone: string; center: string; danger: string | null; danger_level: number | null; day: string } | null;
   fire: { fire: string; acres: number | null } | null;
   inside: { kind: string; count: number }[];
-  children: { id: string; kind: string; name: string | null; detail: string | null; count: number | null; stars: number | null; types: string[] | null }[];
+  children: { id: string; kind: string; name: string | null; detail: string | null; count: number | null; stars: number | null; types: string[] | null; popular: boolean }[];
   grades: GradeCount[];
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
   path: { meters: number; points: [number, number][] } | null;
   hike: Hike | null;
+  popular: boolean;
 };
 
 const THING = `
@@ -55,7 +57,8 @@ SELECT t.id, t.kind, t.name, ${STATE_LOGO} AS logo, ST_X(t.geom) AS lon, ST_Y(t.
               FROM (SELECT ST_Extent(geom) AS e FROM under) x WHERE e IS NOT NULL
             ) END AS bounds,
        CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('id', p.id, 'kind', p.kind, 'name', p.name) END AS parent,
-       l.state, l.public_land, l.manager, l.access, l.protected_area
+       l.state, l.public_land, l.manager, l.access, l.protected_area,
+       EXISTS (SELECT 1 FROM popularity f WHERE f.thing_id = t.id AND f.popular) AS popular
 FROM things t
 LEFT JOIN things p ON p.id = t.parent_id
 LEFT JOIN thing_land l ON l.thing_id = t.id
@@ -69,11 +72,12 @@ SELECT kind, COUNT(*)::int AS count FROM things WHERE parent_id = $1 AND status 
 const CHILDREN = `
 SELECT c.id, c.kind, c.name, (c.facts->>'routes')::int AS count, (c.facts->>'stars')::float AS stars, c.facts->'types' AS types,
        COALESCE(c.facts->>'grade_yds', c.facts->>'grade_vscale', c.facts->>'grade_french', c.facts->>'difficulty',
-                c.facts->>'type', c.facts->>'lift_type') AS detail
-FROM things c
+                c.facts->>'type', c.facts->>'lift_type') AS detail,
+       COALESCE(f.popular, false) AS popular
+FROM things c LEFT JOIN popularity f ON f.thing_id = c.id
 WHERE c.parent_id = $1 AND c.status = 'active' AND c.kind NOT IN ('campsite', 'ski_lift')
   AND (c.name IS NOT NULL OR c.kind <> 'permit_zone')
-ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind),
+ORDER BY array_position(ARRAY['climbing_area', 'crag', 'campground', 'permit'], c.kind), f.amount DESC NULLS LAST,
          (c.facts->>'routes')::int DESC NULLS LAST, (c.facts->>'stars')::numeric DESC NULLS LAST, c.name
 LIMIT 400
 `;
@@ -148,7 +152,7 @@ export async function loadThing(id: string): Promise<Thing | null> {
     inside: inside.rows,
     trails: trails.rows,
     nights: nights.rows,
-    children: children.rows,
+    children: standouts(children.rows),
     grades: grades.rows,
     hike: hike.rows[0] ?? null,
     path: path.rows[0] ? { meters: Number(path.rows[0].meters), points: path.rows[0].points.map((p: [string, string]) => p.map(Number)) } : null,

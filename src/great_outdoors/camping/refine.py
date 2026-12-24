@@ -1,6 +1,10 @@
+import re
+import unicodedata
+
 from great_outdoors.camping.collectors.federal.recgov import HUNTING, NO_CALENDAR, VEHICLE
 from great_outdoors.camping.scope import LISTED_AS
-from great_outdoors.core import db, things
+from great_outdoors.core import db, popularity, things
+from great_outdoors.layers import visits, wikipedia
 
 BUILD = "camping"
 AREA, CAMPGROUND, SITE, PERMIT, ZONE = "recreation_area", "campground", "campsite", "permit", "permit_zone"
@@ -379,6 +383,28 @@ UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
     ELSE 'other' END)
 WHERE kind = '{AREA}' AND status = 'active'
 """
+SAME_PARK = {"Redwood National and State Parks": "Redwood National Park"}
+PARKS_OF_TYPE = f"""
+SELECT id, name FROM things
+WHERE kind = '{AREA}' AND status = 'active' AND facts->>'park_type' = %s AND name IS NOT NULL AND geom IS NOT NULL
+"""
+PAGE_VIEWS = """
+SELECT DISTINCT ON (t.id) t.id, a.views
+FROM unnest(%s::text[], %s::text[]) AS n(id, label)
+JOIN things t ON t.id = n.id
+JOIN src_wikipedia.articles a ON a.label = n.label AND a.views IS NOT NULL AND a.title ~ '(^|_)State_'
+ AND ST_DWithin(COALESCE(t.shape, t.geom), ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326), 0.15)
+ORDER BY t.id, ST_Distance(t.geom, ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326)), a.year DESC
+"""
+BOOKINGS = f"""
+SELECT t.id, SUM(h.reservations)::bigint
+FROM {S}.history_monthly h
+JOIN {S}.facilities f ON f.id = h.facility_id
+JOIN thing_sources s ON s.source = 'booking' AND s.source_id = f.provider_id || ':' || f.ext_id
+JOIN things t ON t.id = s.thing_id AND t.kind = '{CAMPGROUND}' AND t.status = 'active'
+WHERE h.month > (SELECT to_char((MAX(month) || '-01')::date - interval '12 months', 'YYYY-MM') FROM {S}.history_monthly)
+GROUP BY t.id
+"""
 PARENT_GIVES_LOCATION = """
 WITH moved AS (
     UPDATE things c SET geom = p.geom FROM things p
@@ -495,6 +521,40 @@ def parks_from_public_land(conn, build_id):
     return {"parks_from_public_land": things.apply(conn, AREA, build_id)}
 
 
+def rank_national_parks(conn):
+    if not popularity.exists(conn, "src_nps.visits", "thing_land"):
+        return 0
+    visitors = {plain(name): total for name, total in visits.by_name(conn).items()}
+    found = [
+        (thing_id, visitors[plain(SAME_PARK.get(name, name))])
+        for thing_id, name in conn.execute(PARKS_OF_TYPE, ("national",)).fetchall()
+        if plain(SAME_PARK.get(name, name)) in visitors
+    ]
+    return popularity.rank(conn, "visitors", found, [popularity.STATE], fewest=1)
+
+
+def rank_state_parks(conn):
+    if not popularity.exists(conn, "src_wikipedia.articles", "thing_land"):
+        return 0
+    parks = conn.execute(PARKS_OF_TYPE, ("state",)).fetchall()
+    ids, names = [], []
+    for thing_id, name in parks:
+        for label in wikipedia.labels(name):
+            ids.append(thing_id)
+            names.append(label)
+    found = conn.execute(PAGE_VIEWS, (ids, names)).fetchall()
+    return popularity.rank(conn, "page_views", found, [popularity.STATE])
+
+
+def rank_campgrounds(run, conn):
+    return popularity.rank(conn, "bookings", run(BOOKINGS).fetchall(), [popularity.PARENT, popularity.PARK])
+
+
+def plain(name):
+    folded = unicodedata.normalize("NFKD", name.replace("&", "and")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]", "", folded.lower())
+
+
 def build(conn, log=print, schema=db.SCHEMA_NAME):
     def run(sql, params=None):
         return conn.execute(sql.replace(S, schema), params)
@@ -527,6 +587,9 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
     ).rowcount
     counts["relabelled"] = relabelled
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
+    counts["popular_national_parks"] = rank_national_parks(conn)
+    counts["popular_state_parks"] = rank_state_parks(conn)
+    counts["popular_campgrounds"] = rank_campgrounds(run, conn)
     run(VIEWS)
     conn.execute(STATE_PARK_GROUPS)
     counts["state_park_groups"] = conn.execute("SELECT COUNT(*) FROM state_park_groups").fetchone()[0]

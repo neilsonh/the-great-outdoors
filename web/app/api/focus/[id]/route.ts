@@ -19,13 +19,14 @@ WITH small AS (
 SELECT ST_AsGeoJSON(g, 5)::jsonb AS area, ST_AsGeoJSON(ST_Difference(ST_MakeEnvelope(-179.9, -80, 179.9, 84, 4326), g), 5)::jsonb AS mask FROM small`;
 const THINGS = `${AREA}
 SELECT t.id, t.kind, t.name, (t.facts ? 'booking_system') AS bookable, COALESCE((t.facts->>'routes')::int, 0) AS count, (t.facts->>'length_m')::float AS length_m,
-       COALESCE(t.facts->>'difficulty', t.facts->>'mtb_scale_imba', t.facts->>'mtb_scale') AS difficulty,
+       COALESCE(t.facts->>'difficulty', t.facts->>'mtb_scale_imba', t.facts->>'mtb_scale') AS difficulty, COALESCE(f.popular, false) AS popular,
        ST_AsGeoJSON(CASE WHEN t.kind = ANY($4) THEN ST_Simplify(t.shape, 0.00005) ELSE t.geom END, 5)::jsonb AS geometry
 FROM (${INSIDE}
   UNION
   SELECT t.* FROM hikes h JOIN things t ON t.id = h.trail_id WHERE h.area_id = $1 AND $2 = 'hiking' AND t.status = 'active') t
+LEFT JOIN popularity f ON f.thing_id = t.id
 WHERE (t.kind = ANY($3) OR (t.kind = ANY($4) AND t.shape IS NOT NULL)) AND ${USE}
-ORDER BY (t.kind = ANY($4)), (t.facts->>'length_m')::numeric DESC NULLS LAST, (t.facts->>'routes')::int DESC NULLS LAST LIMIT 2500`;
+ORDER BY (t.kind = ANY($4)), f.amount DESC NULLS LAST, (t.facts->>'length_m')::numeric DESC NULLS LAST, (t.facts->>'routes')::int DESC NULLS LAST LIMIT 2500`;
 const HIKES = `
 SELECT trail_id, trip, trip_m, (facts->>'climb_m')::float AS climb_m, facts ? 'permit' AS permit, facts ? 'ropes' AS ropes FROM hikes WHERE area_id = $1`;
 const COUNTS = `${AREA}

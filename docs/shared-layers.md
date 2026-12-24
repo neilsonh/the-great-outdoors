@@ -11,5 +11,7 @@ Map layers every activity uses.
 | [NRCS SNOTEL](https://www.nrcs.usda.gov/resources/data-and-reports/snow-and-water-interactive-map) | About 900 snow stations in 13 western states, with daily snow depth, snow-water equivalent, precipitation and temperature, back to when each station opened | Public domain |
 | [NIFC](https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-perimeters/about) | Current wildfire and prescribed-fire perimeters, with every attribute the agencies publish. A perimeter that leaves the feed is kept and marked no longer current. The map shows only fires still burning: not fully contained and not prescribed burns | Public domain (US Government work) |
 | [Avalanche.org](https://avalanche.org) | Every US avalanche forecast zone and its danger rating, one row per zone per day, so past forecasts are kept | Public forecasts from the US avalanche centers |
+| NPS visitor use statistics | Monthly visitor counts for every National Park Service site, for the last full year | Public domain |
+| Wikipedia page views | How often each state park's article was read in the last full year | CC0 |
 
 `great-outdoors snotel` runs as the `snotel` background job, hourly. It reads NRCS's [AWDB web service](https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html): the station list weekly, the last 30 days of readings once a day (NRCS revises recent values), and each station's history a year at a time, newest first, into `src_snotel`.

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Mark } from "@/components/mark";
+import { Popular } from "@/components/popular";
 import { HIKE_SORTS, hikeLine, type HikeSort } from "@/lib/hike";
 import { BRIGHT, KIND, type Mode } from "@/lib/kinds";
 import { detailOf, type Listed } from "@/lib/listing";
@@ -31,7 +32,10 @@ function ThingList({ items, first, onOpen }: { items: Listed[]; first: number; o
                 </span>
               ) : (
                 <>
+                  <span className="flex min-w-0 items-center gap-2">
                   <span className={`min-w-0 truncate ${item.name ? "" : "text-ink-faint"}`}>{item.name ?? `Unnamed ${KIND[item.kind]?.label.toLowerCase()}`}</span>
+                  {item.popular && <Popular />}
+                  </span>
                   <span className="shrink-0 text-sm tabular-nums text-ink-muted first-letter:uppercase">{detailOf(item)}</span>
                 </>
               )}

@@ -178,6 +178,15 @@ class WallTests(unittest.TestCase):
         self.assertEqual(self.parent_of("Gate Buttress"), ("Little Cottonwood Canyon",))
         self.assertEqual(self.parent_of("R3"), ("Little Cottonwood Canyon",))
 
+    def test_a_crag_is_ranked_by_the_votes_on_every_route_under_it(self):
+        refine.build(self.conn, lambda line: None)
+        self.conn.execute("UPDATE things SET facts = facts || '{\"votes\": 600}' WHERE name IN ('R1', 'R3')")
+        refine.rank_climbs(self.conn)
+        rows = self.conn.execute("SELECT name, amount FROM popularity JOIN things ON id = thing_id").fetchall()
+        self.assertIn(("Little Cottonwood Canyon", 1200), rows)
+        self.assertIn(("Gate Buttress", 600), rows)
+        self.assertIn(("R3", 600), rows)
+
     def test_a_wall_with_no_routes_is_left_out(self):
         refine.build(self.conn, lambda line: None)
         self.assertIsNone(self.parent_of("Egg, The"))
