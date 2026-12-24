@@ -14,7 +14,7 @@ const KEY_STEPS = 40;
 type Path = { meters: number; points: [number, number][] };
 type State = { heights: number[]; points: [number, number][] } | "loading" | "failed";
 
-export function ElevationProfile({ path, color, lead, onTrace }: { path: Path; color: string; lead: Fact[]; onTrace: (point: [number, number] | null) => void }) {
+export function ElevationProfile({ path, color, lead, onTrace, onClimb }: { path: Path; color: string; lead: Fact[]; onClimb: (climb: string) => void; onTrace: (point: [number, number] | null) => void }) {
   const [state, setState] = useState<State>("loading");
   const [at, setAt] = useState<number | null>(null);
 
@@ -23,14 +23,16 @@ export function ElevationProfile({ path, color, lead, onTrace }: { path: Path; c
     heightsAt(path.points)
       .then((heights) => {
         if (gone) return;
-        setState(startsHigh(heights) ? { heights: [...heights].reverse(), points: [...path.points].reverse() } : { heights, points: path.points });
+        const rising = startsHigh(heights) ? [...heights].reverse() : heights;
+        onClimb(feet(climbOf(rising)));
+        setState({ heights: rising, points: rising === heights ? path.points : [...path.points].reverse() });
       })
       .catch(() => gone || setState("failed"));
     return () => {
       gone = true;
       onTrace(null);
     };
-  }, [path, onTrace]);
+  }, [path, onTrace, onClimb]);
 
   if (state === "failed") {
     return (

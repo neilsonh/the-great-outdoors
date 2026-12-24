@@ -14,6 +14,7 @@
   --color-accent: #f4b942;
   --color-warn: #ffa07a;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html {
@@ -79,10 +80,44 @@ html {
 
 @media (max-width: 767px) {
   .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale,
-  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in),
-  main[data-card="open"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
     display: none;
   }
+
+  .maplibregl-ctrl-bottom-right {
+    bottom: calc(var(--sheet, 0px) + env(safe-area-inset-bottom));
+  }
+
+  .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.sheet {
+  transition: transform 320ms var(--ease-drawer);
+
+  @starting-style {
+    transform: translateY(100%) !important;
+  }
+}
+
+.sheet-body {
+  transition: transform 320ms var(--ease-drawer);
+}
+
+.drawer {
+  transform: translateX(105%);
+  visibility: hidden;
+  transition:
+    transform 200ms var(--ease-drawer),
+    visibility 0s 200ms;
+}
+
+.drawer[data-open] {
+  transform: none;
+  visibility: visible;
+  transition: transform 300ms var(--ease-drawer);
 }
 
 .panel {
@@ -100,6 +135,10 @@ html {
   .press,
   .switch-knob,
   .ridge,
+  .sheet,
+  .sheet-body,
+  .drawer,
+  .drawer[data-open],
   .panel {
     transition: none;
   }

@@ -120,3 +120,14 @@ export function splitFacts(facts: Fact[]): { stats: Fact[]; rest: Fact[] } {
   const short = facts.filter((f) => f.label === "Grade" || /^[\d.,]+( mi| ft|°F)?$|^[\d.,]+°F$/.test(f.value)).slice(0, MOST_STATS);
   return { stats: short, rest: facts.filter((f) => !short.includes(f)) };
 }
+
+export function summary(label: string, thing: Pick<Thing, "state" | "facts">, climb: string | null) {
+  const { length_m, routes, sites } = thing.facts;
+  const parts = [
+    typeof length_m === "number" && length_m > 0 ? miles(length_m) : null,
+    climb && `${climb} climb`,
+    typeof routes === "number" ? `${routes.toLocaleString("en-US")} route${routes === 1 ? "" : "s"}` : null,
+    typeof sites === "number" ? `${sites.toLocaleString("en-US")} site${sites === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  return (parts.length ? [parts.length > 1 ? null : label, ...parts] : [label, thing.state]).filter(Boolean).join(", ");
+}

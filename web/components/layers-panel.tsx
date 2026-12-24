@@ -18,6 +18,7 @@ function Switch({ on }: { on: boolean }) {
 }
 
 export function LayersPanel({
+  phone,
   basemap,
   tilted,
   layers,
@@ -27,6 +28,7 @@ export function LayersPanel({
   onLayer,
   onClose,
 }: {
+  phone: boolean;
   basemap: Basemap;
   tilted: boolean;
   layers: LayerId[];
@@ -36,14 +38,14 @@ export function LayersPanel({
   onLayer: (id: LayerId) => void;
   onClose: () => void;
 }) {
-  const row = "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-raised";
+  const row = "flex min-h-11 w-full md:min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-raised";
   return (
-    <section aria-label="Map layers" className="card panel scroller max-h-full overflow-y-auto rounded-2xl p-4">
+    <section aria-label="Map layers" className={phone ? undefined : "card panel scroller max-h-full overflow-y-auto rounded-2xl p-4"}>
       <div className="flex items-center justify-between pl-1">
         <h2 className="font-display text-base font-semibold">Base map</h2>
-        <CloseButton onClose={onClose} />
+        {!phone && <CloseButton onClose={onClose} />}
       </div>
-      <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-bg p-1">
+      <div className="mt-2 grid grid-cols-2 gap-1 md:mt-1 rounded-xl bg-bg p-1">
         {BASEMAPS.map((b) => (
           <button
             key={b.id}

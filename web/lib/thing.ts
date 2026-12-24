@@ -19,7 +19,6 @@ export type Thing = {
   manager: string | null;
   access: string | null;
   protected_area: string | null;
-  snow: { station_name: string; snow_depth_in: number; day: string; station_meters: number } | null;
   avalanche: { zone: string; center: string; danger: string | null; danger_level: number | null; day: string } | null;
   fire: { fire: string; acres: number | null } | null;
   inside: { kind: string; count: number }[];
@@ -60,7 +59,6 @@ LEFT JOIN things p ON p.id = t.parent_id
 LEFT JOIN thing_land l ON l.thing_id = t.id
 WHERE t.id = $1 AND t.status <> 'gone' AND t.geom IS NOT NULL
 `;
-const SNOW = "SELECT station_name, snow_depth_in, day::text, station_meters FROM thing_snow WHERE thing_id = $1";
 const AVALANCHE = "SELECT zone, center, danger, danger_level, day::text FROM thing_avalanche WHERE thing_id = $1";
 const FIRE = "SELECT fire, acres FROM thing_wildfire WHERE thing_id = $1 LIMIT 1";
 const INSIDE = `
@@ -114,13 +112,12 @@ export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
   const climbing = /^(AR|CR)-/.test(id);
   const trail = id.startsWith("TR-");
-  const [thing, snow, avalanche, fire, inside, trails, nights, children, grades, path] = await Promise.all(
-    [THING, SNOW, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
+  const [thing, avalanche, fire, inside, trails, nights, children, grades, path] = await Promise.all(
+    [THING, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
   );
   if (thing.rows.length === 0) return null;
   return {
     ...thing.rows[0],
-    snow: snow.rows[0] ?? null,
     avalanche: avalanche.rows[0] ?? null,
     fire: fire.rows[0] ?? null,
     inside: inside.rows,

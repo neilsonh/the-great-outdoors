@@ -7,7 +7,7 @@ import { heightsAt } from "@/lib/terrain-tiles";
 
 const MOST_TILES = 6;
 
-export function Skyline({ kind, lon, lat, bounds }: { kind: string; lon: number; lat: number; bounds: [number, number, number, number] | null }) {
+export function Skyline({ kind, lon, lat, bounds, short = false }: { short?: boolean; kind: string; lon: number; lat: number; bounds: [number, number, number, number] | null }) {
   const [ridges, setRidges] = useState<string[]>([]);
   const mode = modeOfKind(kind);
   const sky = SKY[mode];
@@ -23,7 +23,7 @@ export function Skyline({ kind, lon, lat, bounds }: { kind: string; lon: number;
   }, [lon, lat, bounds]);
 
   return (
-    <svg viewBox={`0 0 ${SCENE.width} ${SCENE.height}`} preserveAspectRatio="xMidYMax slice" className="block h-full w-full" aria-hidden>
+    <svg viewBox={`0 ${short ? 16 : 0} ${SCENE.width} ${SCENE.height - (short ? 16 : 0)}`} preserveAspectRatio={short ? "xMidYMin slice" : "xMidYMax slice"} className={`block h-full w-full ${short ? "[mask-image:linear-gradient(#000_60%,transparent)]" : ""}`} aria-hidden>
       <defs>
         <linearGradient id={`sky-${mode}`} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={sky.top} />

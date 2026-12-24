@@ -3,7 +3,7 @@ import type { Fact } from "@/lib/facts";
 export function Stats({ stats }: { stats: (Fact | { label: string; value: null })[] }) {
   if (stats.length === 0) return null;
   return (
-    <dl className="mt-4 flex gap-5">
+    <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 md:flex">
       {stats.map(({ label, value }) => {
         const [number, unit] = value?.split(" ") ?? [];
         return (
