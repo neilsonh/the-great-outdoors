@@ -9,7 +9,9 @@ import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/mar
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; tilted: boolean; mode: Mode; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
+export type StyleOptions = { basemap: Basemap; tilted: boolean; modes: Mode[]; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; origin: string };
+
+type ModeOptions = StyleOptions & { mode: Mode };
 
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const IMAGERY = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
@@ -258,7 +260,21 @@ function base(o: StyleOptions): Layer[] {
   ];
 }
 
-function colorOfLine(o: StyleOptions) {
+const layerOf = (id: string, mode: Mode) => `${id}~${mode}`;
+const BESIDE = ["interpolate", ["linear"], ["zoom"], 8, 1.4, 14, 3.6];
+
+function beside(o: ModeOptions, layers: Layer[]): Layer[] {
+  if (o.mode !== "biking" || !o.modes.includes("hiking")) return layers;
+  return layers.map((l) => (l.type === "line" ? { ...l, paint: { ...(l.paint as Layer), "line-offset": BESIDE } } : l));
+}
+
+const campingOnTop = (o: StyleOptions) => ({ ...o, modes: [...o.modes].reverse() });
+
+function eachMode(o: StyleOptions, draw: (o: ModeOptions) => Layer[]): Layer[] {
+  return o.modes.flatMap((mode) => beside({ ...o, mode }, draw({ ...o, mode })).map((l) => ({ ...l, id: layerOf(String(l.id), mode) })));
+}
+
+function colorOfLine(o: ModeOptions) {
   const satellite = o.basemap === "satellite";
   const color = MODES.find((m) => m.id === o.mode)!.color;
   if (o.mode === "hiking") return satellite ? "#ffd9a8" : color;
@@ -266,7 +282,7 @@ function colorOfLine(o: StyleOptions) {
 }
 
 function areaLayersShown(o: StyleOptions): string[] {
-  return [...o.layers, ...(o.mode === "skiing" ? ["ski"] : [])];
+  return [...o.layers, ...(o.modes.includes("skiing") ? ["ski"] : [])];
 }
 
 const AREA_COLOR = ["match", ["get", "frame"], ...Object.entries(FRAMES).flatMap(([id, f]) => [id, f.color]), PARK_COLOR];
@@ -341,14 +357,7 @@ function focusMarkSize(mode: Mode) {
 function spotlight(o: StyleOptions): Layer[] {
   if (!o.focus) return [];
   const satellite = o.basemap === "satellite";
-  const color = MODES.find((m) => m.id === o.mode)!.color;
   const round = { "line-cap": "round", "line-join": "round" };
-  const line = { type: "line", source: "focus-things", filter: ["==", ["geometry-type"], "LineString"], layout: round };
-  const run = { ...line, filter: ["all", line.filter, ["!=", ["get", "kind"], "ski_lift"]] };
-  const point = { source: "focus-things", filter: ["==", ["geometry-type"], "Point"] };
-  const near = focusMarkZoom(o.mode);
-  const plain = ["any", ["<", ["zoom"], near], ["!", HAS_MARK]];
-  const isSelected = ["==", ["get", "id"], o.selected ?? ""];
   return [
     ...(o.focus.mask
       ? [
@@ -357,17 +366,32 @@ function spotlight(o: StyleOptions): Layer[] {
           { id: "focus-edge", type: "line", source: "focus-area", layout: round, paint: { "line-color": o.focus.id.startsWith("SK") ? FRAMES.ski.color : PARK_COLOR, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.9, 9, 1.5, 11, 2.6] } },
         ]
       : []),
-    { ...run, id: "focus-line-casing", paint: { "line-color": satellite ? "rgba(0,0,0,0.6)" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 2.6, 12, 5.5, 15, 8] } },
-    { ...run, id: "focus-line", paint: { "line-color": colorOfLine(o), "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.3, 12, 3, 15, 5] } },
-    { ...line, id: "focus-lift", filter: ["all", line.filter, ["==", ["get", "kind"], "ski_lift"]], layout: {}, paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.8, "line-dasharray": [1.5, 2] } },
-    { ...line, id: "focus-line-selected", filter: ["==", ["get", "id"], o.selected ?? ""], paint: { "line-color": "#ff5a36", "line-width": 6 } },
-    { ...line, id: "focus-line-hit", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },
-    { ...run, id: "focus-line-name", type: "symbol", minzoom: 12, layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 12 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
-    ...(o.mode === "climbing" ? [] : focusPoints(o, point, near, plain, isSelected, color)),
+    ...eachMode(o, focusLines),
+    ...eachMode(campingOnTop(o), focusPoints),
   ];
 }
 
-function focusPoints(o: StyleOptions, point: Layer, near: number, plain: unknown[], isSelected: unknown[], color: string): Layer[] {
+function focusLines(o: ModeOptions): Layer[] {
+  const satellite = o.basemap === "satellite";
+  const line = { type: "line", source: "focus-things", filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "mode"], o.mode]], layout: { "line-cap": "round", "line-join": "round" } };
+  const run = { ...line, filter: ["all", line.filter, ["!=", ["get", "kind"], "ski_lift"]] };
+  return [
+    { ...run, id: "focus-line-casing", paint: { "line-color": satellite ? "rgba(0,0,0,0.6)" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 2.6, 12, 5.5, 15, 8] } },
+    { ...run, id: "focus-line", paint: { "line-color": colorOfLine(o), "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.3, 12, 3, 15, 5] } },
+    { ...line, id: "focus-lift", filter: ["all", line.filter, ["==", ["get", "kind"], "ski_lift"]], layout: {}, paint: { "line-color": satellite ? "#ffffff" : "#3f434a", "line-width": 1.8, "line-dasharray": [1.5, 2] } },
+    { ...line, id: "focus-line-selected", filter: ["all", line.filter, ["==", ["get", "id"], o.selected ?? ""]], paint: { "line-color": "#ff5a36", "line-width": 6 } },
+    { ...line, id: "focus-line-hit", paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 14 } },
+    { ...run, id: "focus-line-name", type: "symbol", minzoom: 12, layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name"], ""], "text-font": BOLD, "text-size": 12 }, paint: { "text-color": satellite ? "#ffffff" : "#1f2225", "text-halo-color": satellite ? "rgba(0,0,0,0.8)" : "#ffffff", "text-halo-width": 1.6 } },
+  ];
+}
+
+function focusPoints(o: ModeOptions): Layer[] {
+  if (o.mode === "climbing") return [];
+  const color = MODES.find((m) => m.id === o.mode)!.color;
+  const point = { source: "focus-things", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "mode"], o.mode]] };
+  const near = focusMarkZoom(o.mode);
+  const plain = ["any", ["<", ["zoom"], near], ["!", HAS_MARK]];
+  const isSelected = ["==", ["get", "id"], o.selected ?? ""];
   const satellite = o.basemap === "satellite";
   const features = o.focus!.things.features;
   return [
@@ -378,7 +402,7 @@ function focusPoints(o: StyleOptions, point: Layer, near: number, plain: unknown
   ];
 }
 
-function overlay(o: StyleOptions): Layer[] {
+function overlay(o: ModeOptions): { lines: Layer[]; places: Layer[] } {
   const satellite = o.basemap === "satellite";
   const mode = MODES.find((m) => m.id === o.mode)!;
   const source = `things-${o.mode}`;
@@ -402,9 +426,7 @@ function overlay(o: StyleOptions): Layer[] {
   const isCampground = ["==", ["get", "kind"], "campground"];
   const importance = ["case", ["==", ["get", "bookable"], true], RANK.bookable, small, RANK.minor, RANK.place];
   const picked = ["all", isSelected, ["!", ["in", ["get", "id"], ["literal", o.focus?.things.features.map((f) => f.properties?.id) ?? []]]]];
-  return [
-    ...aboveGround(o),
-    ...outlines(o),
+  const lines: Layer[] = [
     {
       id: "line-casing",
       type: "line",
@@ -453,7 +475,8 @@ function overlay(o: StyleOptions): Layer[] {
       layout: { visibility: o.focus ? "none" : "visible", "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 11.5, "symbol-spacing": 320 },
       paint: { "text-color": satellite ? "#ffffff" : "#3b3027", "text-halo-color": halo, "text-halo-width": 1.5 },
     },
-    ...snow(o),
+  ];
+  const places: Layer[] = [
     {
       id: "place-name",
       type: "symbol",
@@ -537,12 +560,15 @@ function overlay(o: StyleOptions): Layer[] {
     { id: "place-selected", type: "circle", source, "source-layer": "places", filter: ["all", picked, ["!", isCampground]], paint: { "circle-radius": 10, "circle-color": CHOSEN, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } },
     { id: "place-picked", type: "symbol", source, "source-layer": "places", filter: ["all", picked, isCampground], layout: { "icon-image": `tent|${CHOSEN}`, "icon-size": focusMarkSize("camping"), "icon-allow-overlap": true, "icon-ignore-placement": true } },
   ];
+  return { lines, places };
 }
 
+const CLIMB = layerOf("climb", "climbing");
+
 function climbOnTop(layers: Layer[]) {
-  const rest = layers.filter((l) => l.id !== "climb");
+  const rest = layers.filter((l) => l.id !== CLIMB);
   const after = rest.findIndex((l) => l.id === "badge") + 1;
-  return after > 0 ? [...rest.slice(0, after), ...layers.filter((l) => l.id === "climb"), ...rest.slice(after)] : layers;
+  return after > 0 ? [...rest.slice(0, after), ...layers.filter((l) => l.id === CLIMB), ...rest.slice(after)] : layers;
 }
 
 function climbLabel(route: unknown) {
@@ -563,7 +589,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       relief: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium", attribution: "Terrain: Mapzen, USGS" },
       terrain: { type: "raster-dem", tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: "terrarium" },
       imagery: { type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16, attribution: "Imagery: USGS" },
-      [`things-${o.mode}`]: { type: "vector", tiles: [`${o.origin}/tiles/${o.mode}/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: o.mode === "climbing" ? 18 : 15 },
+      ...Object.fromEntries(o.modes.map((mode) => [`things-${mode}`, { type: "vector", tiles: [`${o.origin}/tiles/${mode}/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: mode === "climbing" ? 18 : 15 }])),
       areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 14 },
       ...(o.focus && { "focus-things": { type: "geojson", data: o.focus.things } }),
       ...(o.focus?.mask && o.focus.area && { "focus-mask": { type: "geojson", data: o.focus.mask }, "focus-area": { type: "geojson", data: o.focus.area } }),
@@ -588,11 +614,12 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: climbOnTop([...base(o), ...overlay(o), ...badges(o), ...spotlight(o)]) as unknown as LayerSpecification[],
+    layers: climbOnTop([...base(o), ...aboveGround(o), ...outlines(o), ...eachMode(o, (one) => overlay(one).lines), ...snow(o), ...eachMode(campingOnTop(o), (one) => overlay(one).places), ...badges(o), ...spotlight(o)]) as unknown as LayerSpecification[],
   };
 }
 
 export const LAND_LAYER = "public-land";
-export const THINGS = ["climb", "focus-mark", "focus-point", "place-picked", "badge", "place-mark", "place-dot", "focus-line-hit", "line-hit"];
+const THING_LAYERS = ["climb", "focus-mark", "focus-point", "place-picked", "badge", "place-mark", "place-dot", "focus-line-hit", "line-hit"];
+export const THINGS = THING_LAYERS.flatMap((id) => (id === "badge" ? [id] : MODES.map((m) => layerOf(id, m.id))));
 export const OUTLINES = ["outline-fill"];
 export const SPOTS = ["snow", "roads-hit", "fires"];

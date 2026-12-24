@@ -3,20 +3,19 @@ import { BRIGHT, HARD, MODES, type Mode } from "@/lib/kinds";
 import type { Basemap } from "@/lib/map-style";
 import { MARK_OF, MODE_MARK, discUrl } from "@/lib/marks";
 
-export function Activities({ mode, onMode, className, counts = null, wide = false }: { counts?: Partial<Record<Mode, number>> | null; mode: Mode; onMode: (mode: Mode) => void; className: string; wide?: boolean }) {
+export function Activities({ modes, onToggle, className, counts = null, wide = false }: { counts?: Partial<Record<Mode, number>> | null; modes: Mode[]; onToggle: (mode: Mode) => void; className: string; wide?: boolean }) {
   return (
-    <div role="tablist" aria-label="Activity" className={className}>
+    <div role="group" aria-label="Activities" className={className}>
       {MODES.map((m) => (
         <button
           key={m.id}
-          role="tab"
-          aria-selected={mode === m.id}
-          disabled={Boolean(counts && !counts[m.id])}
-          onClick={() => onMode(m.id)}
+          aria-pressed={modes.includes(m.id)}
+          disabled={Boolean(counts && !counts[m.id] && !modes.includes(m.id))}
+          onClick={() => onToggle(m.id)}
           style={{ "--tone": BRIGHT[m.id] } as React.CSSProperties}
-          className={`press group flex disabled:opacity-35 flex-col items-center gap-1.5 rounded-xl py-1.5 font-medium leading-none whitespace-nowrap ${wide ? "text-xs" : "text-[11px]"} ${mode === m.id ? "text-ink" : "text-ink-muted hover:text-ink"}`}
+          className={`press group flex disabled:opacity-35 flex-col items-center gap-1.5 rounded-xl py-1.5 font-medium leading-none whitespace-nowrap ${wide ? "text-xs" : "text-[11px]"} ${modes.includes(m.id) ? "text-ink" : "text-ink-muted hover:text-ink"}`}
         >
-          <span className={`grid place-items-center rounded-full transition-colors duration-150 ${wide ? "size-12" : "size-10"} ${mode === m.id ? "bg-(--tone) text-bg" : "bg-raised text-(--tone) group-hover:bg-line"}`}>
+          <span className={`grid place-items-center rounded-full transition-colors duration-150 ${wide ? "size-12" : "size-10"} ${modes.includes(m.id) ? "bg-(--tone) text-bg" : "bg-raised text-(--tone) group-hover:bg-line"}`}>
             <Mark name={MODE_MARK[m.id]} className="size-[22px]" />
           </span>
           {m.label}
@@ -27,14 +26,13 @@ export function Activities({ mode, onMode, className, counts = null, wide = fals
   );
 }
 
-export function Legend({ mode, basemap, className }: { mode: Mode; basemap: Basemap; className: string }) {
-  const active = MODES.find((m) => m.id === mode)!;
+export function Legend({ modes, basemap, className }: { modes: Mode[]; basemap: Basemap; className: string }) {
   return (
     <ul className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted ${className}`}>
-      {active.legend.map((item) => {
+      {MODES.filter((m) => modes.includes(m.id)).flatMap((active) => active.legend.map((item) => {
         const color = item.color === "hard" ? HARD[basemap] : (item.color ?? active.color);
         return (
-          <li key={item.label} className="flex items-center gap-1.5">
+          <li key={`${active.id}-${item.label}`} className="flex items-center gap-1.5">
             {item.mark === "line" ? (
               <span className="h-1 w-4 rounded-full ring-1 ring-ink/60" style={{ background: color }} />
             ) : item.mark === "double" ? (
@@ -52,7 +50,7 @@ export function Legend({ mode, basemap, className }: { mode: Mode; basemap: Base
             {item.label}
           </li>
         );
-      })}
+      }))}
     </ul>
   );
 }

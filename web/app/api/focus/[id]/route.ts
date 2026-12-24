@@ -1,6 +1,6 @@
 import { database } from "@/lib/db";
 import { FOCUS_KINDS, fanOut } from "@/lib/focus";
-import { MODES, modeOf } from "@/lib/kinds";
+import { MODES, modesOf } from "@/lib/kinds";
 
 const USE = `(t.kind <> 'trail' OR CASE WHEN $2 = 'biking' THEN t.facts->>'use' = 'mountain biking' OR t.facts->>'bicycle' = 'true' ELSE t.facts->>'use' = 'hiking' END)`;
 const INSIDE = `
@@ -32,12 +32,11 @@ FROM (${INSIDE}) t GROUP BY 1, 2, 3`;
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^(RA|SK)-\d{7}$/.test(id)) return new Response(null, { status: 400 });
-  const mode = modeOf(new URL(request.url).searchParams.get("mode"));
-  const kinds = FOCUS_KINDS[mode];
-  const [outline, things, counted] = await Promise.all([
+  const modes = modesOf(new URL(request.url).searchParams.get("mode"));
+  const [outline, counted, ...things] = await Promise.all([
     database().query(OUTLINE, [id]),
-    database().query(THINGS, [id, mode, kinds.points, kinds.lines]),
     database().query(COUNTS, [id]),
+    ...modes.map((mode) => database().query(THINGS, [id, mode, FOCUS_KINDS[mode].points, FOCUS_KINDS[mode].lines])),
   ]);
   const counts = Object.fromEntries(
     MODES.map((m) => {
@@ -50,13 +49,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return Response.json(
     {
       id,
-      mode,
+      modes,
       area: outline.rows[0]?.area ?? null,
       mask: outline.rows[0]?.mask ?? null,
       counts,
       things: {
         type: "FeatureCollection",
-        features: fanOut(things.rows.map(({ geometry, ...properties }) => ({ type: "Feature" as const, geometry, properties })).filter((f) => f.geometry)),
+        features: fanOut(things.flatMap(({ rows }, i) => rows.map(({ geometry, ...properties }) => ({ type: "Feature" as const, geometry, properties: { ...properties, mode: modes[i] } }))).filter((f) => f.geometry)),
       },
     },
     { headers: { "Cache-Control": "public, max-age=3600" } },

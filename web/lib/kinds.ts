@@ -127,10 +127,24 @@ export function modeOf(id: string | null): Mode {
   return MODES.find((m) => m.id === id)?.id ?? "camping";
 }
 
-export function modeFor(kind: string, current: Mode): Mode {
-  const now = MODES.find((m) => m.id === current)!;
-  if (kind === "recreation_area" || now.kinds.includes(kind)) return current;
-  return MODES.find((m) => m.kinds.includes(kind))?.id ?? current;
+export function modesOf(param: string | null): Mode[] {
+  const asked = (param ?? "").split(",");
+  const known = MODES.map((m) => m.id).filter((id) => asked.includes(id));
+  return known.length ? known : ["camping"];
+}
+
+export function toggled(modes: Mode[], mode: Mode): Mode[] {
+  const next = MODES.map((m) => m.id).filter((id) => (id === mode ? !modes.includes(id) : modes.includes(id)));
+  return next.length ? next : modes;
+}
+
+export function shows(modes: Mode[], kind: string) {
+  return kind === "recreation_area" || MODES.some((m) => modes.includes(m.id) && m.kinds.includes(kind));
+}
+
+export function modesFor(kind: string, current: Mode[]): Mode[] {
+  const wanted = MODES.find((m) => m.kinds.includes(kind))?.id;
+  return shows(current, kind) || !wanted ? current : toggled(current, wanted);
 }
 
 export function kindsAt(zoom: number, mode: Mode, lines: boolean) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { feet, miles } from "./facts.ts";
-import { KIND, MODES, VERY_HARD, colorOf, kindsAt, modeFor } from "./kinds.ts";
+import { KIND, MODES, VERY_HARD, colorOf, kindsAt, modesFor, modesOf, toggled } from "./kinds.ts";
 
 test("a mode shows only its own kinds, more of them as you zoom in", () => {
   assert.deepEqual(kindsAt(6, "skiing", false), ["ski_area"]);
@@ -14,12 +14,21 @@ test("every kind but parks belongs to a mode", () => {
   assert.deepEqual(Object.keys(KIND).filter((k) => !covered.has(k)), ["recreation_area"]);
 });
 
-test("opening a place switches to a mode that shows it", () => {
-  assert.equal(modeFor("crag", "camping"), "climbing");
-  assert.equal(modeFor("trail", "biking"), "biking");
-  assert.equal(modeFor("recreation_area", "skiing"), "skiing");
-  assert.equal(modeFor("permit", "camping"), "permits");
-  assert.equal(modeFor("campground", "permits"), "camping");
+test("opening a place adds the activity that shows it", () => {
+  assert.deepEqual(modesFor("crag", ["camping"]), ["camping", "climbing"]);
+  assert.deepEqual(modesFor("trail", ["biking"]), ["biking"]);
+  assert.deepEqual(modesFor("recreation_area", ["skiing"]), ["skiing"]);
+});
+
+test("activities switch on and off, but the last one stays on", () => {
+  assert.deepEqual(toggled(["hiking"], "camping"), ["camping", "hiking"]);
+  assert.deepEqual(toggled(["camping", "hiking"], "camping"), ["hiking"]);
+  assert.deepEqual(toggled(["hiking"], "hiking"), ["hiking"]);
+});
+
+test("a link can ask for several activities", () => {
+  assert.deepEqual(modesOf("hiking,camping,nonsense"), ["camping", "hiking"]);
+  assert.deepEqual(modesOf(null), ["camping"]);
 });
 
 test("a kind takes its mode's colour", () => {

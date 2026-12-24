@@ -6,7 +6,7 @@ import { Activities, Legend } from "@/components/activities";
 import { Drawer } from "@/components/drawer";
 import { Mark } from "@/components/mark";
 import { LayersPanel } from "@/components/layers-panel";
-import { NearPanel } from "@/components/near-panel";
+import { NearPanel, type NearByMode } from "@/components/near-panel";
 import { PlacePanel, SCENE_PX } from "@/components/place-panel";
 import { Sheet } from "@/components/sheet";
 import { SpotPanel } from "@/components/spot-panel";
@@ -15,7 +15,7 @@ import { climbOf } from "@/lib/climb-marks";
 import { MARK_OF, MODE_MARK, discOf, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
-import { BRIGHT, KIND, MODES, brightOf, colorOf, modeFor, modeOf, type Mode } from "@/lib/kinds";
+import { BRIGHT, KIND, MODES, brightOf, colorOf, modesFor, modesOf, shows, toggled, type Mode } from "@/lib/kinds";
 import type { Land } from "@/lib/land";
 import { avalancheSection, fireSection, landSection, layersFrom, layersParam, parkSection, roadSection, snowSection, type LayerId, type Section, type Spot } from "@/lib/layers";
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
@@ -102,7 +102,7 @@ export function Explorer() {
   const styled = useRef(false);
   const [basemap, setBasemap] = useState<Basemap>("terrain");
   const [tilted, setTilted] = useState(false);
-  const [mode, setMode] = useState<Mode>("camping");
+  const [modes, setModes] = useState<Mode[]>(["camping"]);
   const [layers, setLayers] = useState<LayerId[]>(() => layersFrom(null));
   const [menu, setMenu] = useState(false);
   const [zoom, setZoom] = useState(START.zoom);
@@ -121,7 +121,7 @@ export function Explorer() {
   const [failed, setFailed] = useState(false);
   const [snap, setSnap] = useState<Snap>("small");
   const [view, setView] = useState<string | null>(null);
-  const [near, setNear] = useState<{ mode: Mode; found: Near } | null>(null);
+  const [near, setNear] = useState<NearByMode>({});
   const [searching, setSearching] = useState(false);
   const phone = usePhone();
 
@@ -173,10 +173,10 @@ export function Explorer() {
   useEffect(() => {
     const first = selectedFromUrl();
     const firstLayers = layersFrom(new URLSearchParams(window.location.search).get("layers"));
-    const firstMode = modeOf(new URLSearchParams(window.location.search).get("mode"));
+    const firstModes = modesOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", tilted: false, mode: firstMode, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", tilted: false, modes: firstModes, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -241,10 +241,9 @@ export function Explorer() {
       for (const color of [colorOf("campground"), CHOSEN]) addTent(instance, color);
       if (window.innerWidth < 768) container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     });
-    for (const layer of [...THINGS, ...SPOTS, "outline-name"]) {
-      instance.on("mouseenter", layer, () => (instance.getCanvas().style.cursor = "pointer"));
-      instance.on("mouseleave", layer, () => (instance.getCanvas().style.cursor = ""));
-    }
+    const tappable = [...THINGS, ...SPOTS, "outline-name"];
+    instance.on("mouseenter", tappable, () => (instance.getCanvas().style.cursor = "pointer"));
+    instance.on("mouseleave", tappable, () => (instance.getCanvas().style.cursor = ""));
     const retry = tileRetry({
       refresh: (source, tiles) => instance.getSource(source) && instance.refreshTiles(source, tiles),
       health: databaseHealth,
@@ -259,7 +258,7 @@ export function Explorer() {
     });
     queueMicrotask(() => {
       setSelected(first);
-      setMode(firstMode);
+      setModes(firstModes);
       setLayers(firstLayers);
       if (first) setSnap("medium");
       look();
@@ -281,19 +280,19 @@ export function Explorer() {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, tilted, mode, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
+    map.current?.setStyle(mapStyle({ basemap, tilted, modes, layers, landSelected, roadSelected, focus: shownFocus, selected, origin: window.location.origin }), { diff: true });
     const url = new URL(window.location.href);
-    url.searchParams.set("mode", mode);
+    url.searchParams.set("mode", modes.join());
     const shown = layersParam(layers);
     if (shown) url.searchParams.set("layers", shown);
     else url.searchParams.delete("layers");
     window.history.replaceState(null, "", url);
-  }, [basemap, tilted, mode, layers, landSelected, roadSelected, shownFocus, selected]);
+  }, [basemap, tilted, modes, layers, landSelected, roadSelected, shownFocus, selected]);
 
   useEffect(() => {
     const instance = map.current;
     if (instance && shownFocus) growTents(instance, colorOf("campground"));
-  }, [shownFocus, mode]);
+  }, [shownFocus, modes]);
 
   useEffect(() => {
     if (!shownFocus || framed.current?.id !== shownFocus.id || !thing || thing.id !== shownFocus.id) return;
@@ -335,7 +334,7 @@ export function Explorer() {
         setThing(found);
         setLoading(false);
         if (!found) return;
-        setMode((current) => modeFor(found.kind, current));
+        setModes((current) => modesFor(found.kind, current));
         const instance = map.current!;
         const within = inside.current.area !== null && (found.parent?.id === inside.current.area || inside.current.ids.has(found.id));
         if (AREA_KINDS.includes(found.kind)) setArea({ id: found.id, name: found.name });
@@ -359,7 +358,7 @@ export function Explorer() {
     inside.current = { area: areaId, ids: new Set() };
     if (!areaId) return;
     const stop = new AbortController();
-    fetch(`/api/focus/${areaId}?mode=${mode}`, { signal: stop.signal })
+    fetch(`/api/focus/${areaId}?mode=${modes.join()}`, { signal: stop.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((found: Focus | null) => {
         setFocus(found);
@@ -367,24 +366,26 @@ export function Explorer() {
       })
       .catch(() => {});
     return () => stop.abort();
-  }, [areaId, mode]);
+  }, [areaId, modes]);
 
   const browsing = !selected && !spot && !area;
-  const listable = browsing && view !== null && zoom >= nearZoom(mode);
+  const listable = browsing && view !== null ? modes.filter((m) => zoom >= nearZoom(m)).join() : "";
   useEffect(() => {
     if (!listable) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/near?mode=${mode}&box=${view}`, { signal: stop.signal })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((found: Near | null) => found && setNear({ mode, found }))
-        .catch(() => {});
+      for (const mode of listable.split(",")) {
+        fetch(`/api/near?mode=${mode}&box=${view}`, { signal: stop.signal })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((found: Near | null) => found && setNear((now) => ({ ...now, [mode]: found })))
+          .catch(() => {});
+      }
     }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
       stop.abort();
     };
-  }, [listable, view, mode]);
+  }, [listable, view]);
 
   useEffect(() => {
     if (query.trim().length < 3) return;
@@ -401,7 +402,8 @@ export function Explorer() {
     };
   }, [query]);
 
-  const modeLabel = MODES.find((m) => m.id === mode)!.label;
+  const picked = MODES.filter((m) => modes.includes(m.id));
+  const modeLabel = picked.length > 2 ? `${picked.length} activities` : picked.map((m) => m.label).join(", ");
   const closeMenu = useCallback(() => setMenu(false), []);
   const asked = query.trim();
   const shownHits = asked.length < 3 ? [] : found.hits;
@@ -413,10 +415,13 @@ export function Explorer() {
     open(hit.id);
   };
   const counts = shownFocus?.counts ?? null;
-  const switchMode = (next: Mode) => {
-    setMode(next);
-    if (selected && selected !== area?.id) open(area?.id ?? null);
-    else if (area) setSnap("medium");
+  const toggleMode = (mode: Mode) => {
+    const next = toggled(modes, mode);
+    setModes(next);
+    if (selected && thing?.id === selected && !shows(next, thing.kind) && selected !== area?.id) {
+      open(area?.id ?? null);
+      setMenu(menu);
+    }
   };
   const shownThing = selected && thing?.id === selected ? thing : null;
 
@@ -447,12 +452,12 @@ export function Explorer() {
   );
   const closeCard = () => open(area && area.id !== selected ? area.id : null);
   const cardShown = selected ? Boolean(shownThing) || loading : true;
-  const insideList = shownFocus?.mode === mode ? listedIn(mode, shownFocus.things.features) : null;
+  const insideLists = Object.fromEntries((shownFocus?.modes ?? []).map((mode) => [mode, listedIn(mode, shownFocus!.things.features)]));
   const card =
     spot && !selected ? (
       <SpotPanel phone={phone} spot={spot} onClose={() => open(null)} onOpen={open} />
     ) : !selected ? (
-      <NearPanel phone={phone} mode={mode} zoom={zoom} near={near?.mode === mode ? near.found : null} onOpen={open} />
+      <NearPanel phone={phone} modes={modes} zoom={zoom} near={near} onOpen={open} />
     ) : (
       <PlacePanel
         key={selected}
@@ -461,8 +466,8 @@ export function Explorer() {
         thing={shownThing}
         loading={Boolean(selected) && loading}
         area={area && area.id !== selected ? area : null}
-        inside={area && area.id === selected ? { items: insideList } : null}
-        mode={mode}
+        inside={area && area.id === selected ? insideLists : null}
+        modes={modes}
         onClose={area ? undefined : closeCard}
         onOpen={open}
         onTrace={trace}
@@ -491,17 +496,20 @@ export function Explorer() {
             {phone && !searching && (
               <>
                 <button
-                  aria-label={`${modeLabel}, ${area ? `inside ${area.name}` : "whole map"}. Change activity`}
+                  aria-label={`${modeLabel}, ${area ? `inside ${area.name}` : "whole map"}. Change activities`}
                   aria-expanded={menu}
                   onClick={() => setMenu(true)}
-                  style={{ "--tone": BRIGHT[mode] } as React.CSSProperties}
                   className="press flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-raised pl-1.5 pr-3 text-left"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--tone) text-bg">
-                    <Mark name={MODE_MARK[mode]} className="size-[22px]" />
+                  <span className="flex shrink-0 -space-x-3">
+                    {picked.slice(0, 3).map((m) => (
+                      <span key={m.id} className="grid size-9 place-items-center rounded-full text-bg ring-2 ring-raised" style={{ background: BRIGHT[m.id] }}>
+                        <Mark name={MODE_MARK[m.id]} className="size-[22px]" />
+                      </span>
+                    ))}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold leading-tight">{modeLabel}</span>
+                    <span className="block truncate text-[15px] font-semibold leading-tight">{modeLabel}</span>
                     <span className="block truncate text-xs leading-tight text-ink-muted">{area ? `in ${area.name ?? "this area"}` : "Whole map"}</span>
                   </span>
                   {badge}
@@ -572,8 +580,8 @@ export function Explorer() {
             </ul>
           )}
           {nothing && <p className="px-2 pt-3 text-sm text-ink-muted">Nothing named &ldquo;{asked}&rdquo;.</p>}
-          <Activities mode={mode} counts={counts} onMode={switchMode} className="mt-3 hidden justify-between md:flex" />
-          <Legend mode={mode} basemap={basemap} className="mt-3 hidden border-t border-line px-1 pt-3 md:flex" />
+          <Activities modes={modes} counts={counts} onToggle={toggleMode} className="mt-3 hidden justify-between md:flex" />
+          <Legend modes={modes} basemap={basemap} className="mt-3 hidden border-t border-line px-1 pt-3 md:flex" />
         </div>
 
         {!phone && <div className="pointer-events-auto min-h-0 [&>*]:max-h-full">{menu ? menuPanel : card}</div>}
@@ -586,18 +594,18 @@ export function Explorer() {
       )}
 
       <Drawer open={menu && phone} onClose={closeMenu}>
-        <h2 className="truncate pl-1 pr-10 font-display text-base font-semibold">{area ? `In ${area.name ?? "this area"}` : "Activity"}</h2>
+        <h2 className="truncate pl-1 pr-10 font-display text-base font-semibold">{area ? `In ${area.name ?? "this area"}` : "Activities"}</h2>
         <Activities
-          mode={mode}
+          modes={modes}
           counts={counts}
-          onMode={(next) => {
-            switchMode(next);
-            closeMenu();
-          }}
+          onToggle={toggleMode}
           wide
           className="mt-3 grid grid-cols-4 gap-y-2"
         />
-        <Legend mode={mode} basemap={basemap} className="mt-3 px-1" />
+        <Legend modes={modes} basemap={basemap} className="mt-3 px-1" />
+        <button onClick={closeMenu} className="press mt-4 h-11 w-full rounded-xl bg-accent text-sm font-semibold text-bg">
+          Done
+        </button>
         <div className="mt-4 border-t border-line pt-3.5">{phone && menuPanel}</div>
       </Drawer>
 

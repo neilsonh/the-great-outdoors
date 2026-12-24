@@ -1,19 +1,29 @@
 "use client";
 
-import { ThingList } from "@/components/thing-list";
+import { ListSections, type ListSection } from "@/components/thing-list";
 import type { Mode } from "@/lib/kinds";
 import { nearZoom, nounOf, type Near } from "@/lib/listing";
 
-export function NearPanel({ phone, mode, zoom, near, onOpen }: { phone: boolean; mode: Mode; zoom: number; near: Near | null; onOpen: (id: string) => void }) {
-  const far = zoom < nearZoom(mode);
-  const many = nounOf(mode, 2, true);
-  const title = far ? `Zoom in to list ${many}` : !near ? `Finding ${many}` : near.total ? `${near.total.toLocaleString("en-US")} ${nounOf(mode, near.total, true)} on this map` : `No ${many} on this map`;
-  const line = far ? "Or tap a park to see what's inside" : near?.total ? (near.total > near.items.length ? `The ${near.items.length} closest to the middle` : "Closest to the middle first") : near ? "Move the map or pick another activity" : "";
+export type NearByMode = Partial<Record<Mode, Near>>;
+
+export function NearPanel({ phone, modes, zoom, near, onOpen }: { phone: boolean; modes: Mode[]; zoom: number; near: NearByMode; onOpen: (id: string) => void }) {
+  const close = modes.filter((m) => zoom >= nearZoom(m));
+  const far = modes.filter((m) => !close.includes(m)).map((m) => nounOf(m, 2, true));
+  const zoomIn = far.length ? `Zoom in to list ${new Intl.ListFormat("en-US").format(far)}` : "";
+  const line = (titles: string[]) => [titles.join(", "), zoomIn].filter(Boolean).join(". ");
+  const sections: ListSection[] = close.map((mode) => {
+    const found = near[mode];
+    const total = found?.total ?? 0;
+    const title = !found ? `Finding ${nounOf(mode, 2, true)}` : total ? `${total.toLocaleString("en-US")} ${nounOf(mode, total, true)}` : `No ${nounOf(mode, 2, true)}`;
+    return { mode, title, items: found?.items ?? null, note: found && total > found.items.length ? `The ${found.items.length} closest to the middle` : undefined };
+  });
   return (
     <section aria-label="On this map" className={phone ? "px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5" : "card panel scroller max-h-full overflow-y-auto rounded-2xl p-5"}>
-      <h2 className="truncate font-display text-lg font-bold leading-tight">{title}</h2>
-      <p className="mt-0.5 min-h-5 pb-3 text-sm text-ink-muted">{line}</p>
-      {!far && near && near.items.length > 0 && <ThingList key={mode} items={near.items} onOpen={onOpen} />}
+      <h2 className="truncate font-display text-lg font-bold leading-tight">{sections.length ? "On this map" : zoomIn}</h2>
+      <p className="mt-0.5 min-h-5 truncate text-sm text-ink-muted">{sections.length ? line(sections.map((s) => s.title)) : "Or tap a park to see what's inside"}</p>
+      <div className="pt-6">
+        <ListSections sections={sections} onOpen={onOpen} />
+      </div>
     </section>
   );
 }

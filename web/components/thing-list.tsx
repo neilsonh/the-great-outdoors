@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { KIND } from "@/lib/kinds";
+import { Mark } from "@/components/mark";
+import { BRIGHT, KIND, type Mode } from "@/lib/kinds";
 import { detailOf, type Listed } from "@/lib/listing";
+import { MODE_MARK } from "@/lib/marks";
 
 const FIRST = 12;
+const FIRST_OF_SEVERAL = 3;
 
-export function ThingList({ items, onOpen }: { items: Listed[]; onOpen: (id: string) => void }) {
+export type ListSection = { mode: Mode; title: string; items: Listed[] | null; note?: string };
+
+function ThingList({ items, first, onOpen }: { items: Listed[]; first: number; onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, FIRST);
+  const shown = all ? items : items.slice(0, first);
   return (
     <>
       <ul className="-mx-2 mt-2">
@@ -30,7 +35,27 @@ export function ThingList({ items, onOpen }: { items: Listed[]; onOpen: (id: str
   );
 }
 
-export function ListSkeleton() {
+export function ListSections({ sections, onOpen }: { sections: ListSection[]; onOpen: (id: string) => void }) {
+  const several = sections.length > 1;
+  return (
+    <div className="space-y-5">
+      {sections.map(({ mode, title, items, note }) => (
+        <section key={mode} aria-label={title}>
+          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: BRIGHT[mode] }}>
+              <Mark name={MODE_MARK[mode]} className="size-4" />
+            </span>
+            {title}
+          </h3>
+          {note && <p className="mt-1 text-sm text-ink-muted">{note}</p>}
+          {items ? items.length > 0 && <ThingList items={items} first={several ? FIRST_OF_SEVERAL : FIRST} onOpen={onOpen} /> : <ListSkeleton />}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function ListSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading" className="mt-4 space-y-5">
       {[0, 1, 2, 3].map((i) => (

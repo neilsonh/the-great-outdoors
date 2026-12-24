@@ -6,7 +6,7 @@ import { ElevationProfile } from "@/components/elevation-profile";
 import { Mark } from "@/components/mark";
 import { Skyline } from "@/components/skyline";
 import { Stats } from "@/components/stats";
-import { ListSkeleton, ThingList } from "@/components/thing-list";
+import { ListSections, type ListSection } from "@/components/thing-list";
 import { accessLabel, factRows, link, managerName, miles, splitFacts, summary } from "@/lib/facts";
 import { badgeOf } from "@/lib/badges";
 import { MARK_OF } from "@/lib/marks";
@@ -98,7 +98,7 @@ export function PlacePanel({
   loading,
   area,
   inside,
-  mode,
+  modes,
   onClose,
   onOpen,
   onTrace,
@@ -108,8 +108,8 @@ export function PlacePanel({
   thing: Thing | null;
   loading: boolean;
   area: { id: string; name: string | null } | null;
-  inside: { items: Listed[] | null } | null;
-  mode: Mode;
+  inside: Partial<Record<Mode, Listed[]>> | null;
+  modes: Mode[];
   onClose?: () => void;
   onOpen: (id: string) => void;
   onTrace: (point: [number, number] | null) => void;
@@ -160,9 +160,16 @@ export function PlacePanel({
   const mark = MARK_OF[thing.kind] ?? (thing.kind.startsWith("ski") ? "snowflake" : thing.kind === "trail" ? "signpost" : "peak");
   const name = thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`;
   const label = kind?.label ?? thing.kind;
-  const listing = inside && !(thing.kind === "ski_area" && mode === "skiing") ? inside : null;
-  const found = listing?.items?.length ?? 0;
-  const foundLabel = found ? `${found.toLocaleString("en-US")} ${nounOf(mode, found)}` : `No ${nounOf(mode, 2)} here`;
+  const ownRuns = thing.kind === "ski_area" && modes.includes("skiing");
+  const listing: ListSection[] | null =
+    inside &&
+    modes
+      .filter((mode) => !(ownRuns && mode === "skiing"))
+      .map((mode) => {
+        const items = inside[mode] ?? null;
+        const title = !items ? `Finding ${nounOf(mode, 2)}` : items.length ? `${items.length.toLocaleString("en-US")} ${nounOf(mode, items.length)}` : `No ${nounOf(mode, 2)} here`;
+        return { mode, title, items };
+      });
   const where = `${label}${thing.state ? `, ${thing.state}` : ""}`;
   return (
     <article key={thing.id} className={phone ? "relative" : "card panel relative flex max-h-full flex-col overflow-hidden rounded-2xl"} style={{ "--tone": tone } as React.CSSProperties}>
@@ -188,7 +195,7 @@ export function PlacePanel({
           )}
           <div className="min-w-0">
             <h2 className={`font-display text-xl font-bold leading-[1.15] ${small ? "truncate" : "text-balance"}`}>{name}</h2>
-            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{small ? (listing?.items ? foundLabel : summary(label, thing, climb)) : where}</p>
+            <p className={`mt-0.5 text-sm text-ink-muted ${small ? "truncate" : ""}`}>{listing && (small ? listing.length > 0 : listing.length > 1) ? listing.map((l) => l.title).join(", ") : small ? summary(label, thing, climb) : where}</p>
           </div>
         </header>
       ) : (
@@ -212,17 +219,10 @@ export function PlacePanel({
         </button>
       )}
 
-      {listing && (
-        <section aria-label="What is inside" className="mt-4">
-          {listing.items ? (
-            <>
-              <h3 className="font-display text-base font-semibold">{foundLabel}</h3>
-              {found > 0 ? <ThingList key={mode} items={listing.items} onOpen={onOpen} /> : <p className="mt-1 text-sm text-ink-muted">Pick another activity at the top.</p>}
-            </>
-          ) : (
-            <ListSkeleton />
-          )}
-        </section>
+      {listing && listing.length > 0 && (
+        <div className="mt-4">
+          <ListSections sections={listing} onOpen={onOpen} />
+        </div>
       )}
 
       {thing.fire && (
@@ -247,7 +247,7 @@ export function PlacePanel({
 
       {spreadShown(thing) && <Grades grades={thing.grades} />}
 
-      {!listing && thing.children.length > 0 && (
+      {(!listing || ownRuns) && thing.children.length > 0 && (
         <section className="mt-5 border-t border-line pt-4">
           <h3 className="font-display text-base font-semibold">{CHILDREN_TITLE[thing.kind] ?? "Inside"}</h3>
           <ul className="mt-2 space-y-0.5 md:max-h-64 md:overflow-y-auto md:pr-1">

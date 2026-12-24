@@ -3,10 +3,10 @@ import { test } from "node:test";
 import type { Feature } from "geojson";
 import { detailOf, listedIn, nearZoom, nounOf } from "./listing.ts";
 
-const place = (properties: object): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties });
+const place = (properties: object): Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: { mode: "hiking", ...properties } });
 
 test("a hiking list has trails, not trailheads, with unnamed ones last", () => {
-  const items = listedIn("hiking", [place({ id: "a", kind: "trailhead", name: "Start" }), place({ id: "b", kind: "trail", name: null }), place({ id: "c", kind: "trail", name: "Rim" })]);
+  const items = listedIn("hiking", [place({ id: "a", kind: "trailhead", name: "Start" }), place({ id: "b", kind: "trail", name: null }), place({ id: "c", kind: "trail", name: "Rim" }), place({ id: "d", kind: "trail", name: "Loop", mode: "biking" })]);
   assert.deepEqual(items.map((i) => i.id), ["c", "b"]);
 });
 

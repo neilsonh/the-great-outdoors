@@ -45,6 +45,6 @@ export function detailOf(item: Listed) {
 }
 
 export function listedIn(mode: Mode, features: Feature[]): Listed[] {
-  const items = features.map((f) => f.properties as Listed).filter((p) => LISTED[mode].includes(p.kind));
+  const items = features.filter((f) => f.properties?.mode === mode).map((f) => f.properties as Listed).filter((p) => LISTED[mode].includes(p.kind));
   return [...items.filter((i) => i.name), ...items.filter((i) => !i.name)];
 }
