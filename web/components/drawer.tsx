@@ -5,7 +5,7 @@ import { CloseButton } from "@/components/close-button";
 
 const CLOSE_AT = 70;
 
-export function Drawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+export function Drawer({ open, onClose, footer, children }: { open: boolean; onClose: () => void; footer: React.ReactNode; children: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const from = useRef<{ x: number; y: number } | null>(null);
 
@@ -57,7 +57,10 @@ export function Drawer({ open, onClose, children }: { open: boolean; onClose: ()
         className="card drawer absolute inset-y-0 right-0 w-[86%] max-w-[340px] rounded-l-2xl outline-none"
       >
         <CloseButton onClose={onClose} floating />
-        <div className="scroller h-full touch-pan-y overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{children}</div>
+        <div className="flex h-full flex-col">
+          <div className="scroller min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 pt-4 pb-6">{children}</div>
+          <div className="border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{footer}</div>
+        </div>
       </div>
     </div>
   );

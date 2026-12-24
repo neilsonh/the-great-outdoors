@@ -24,17 +24,16 @@ export function HikeDetails({ hike, color, onOpen, onTrace }: { hike: Hike; colo
   const heading = "font-display text-base font-semibold";
   const facts = [
     ["Start", hike.trip && (hike.start?.name ?? "Unnamed trailhead")],
-    ["End", hike.trip === "one_way" && (hike.end?.name ?? "Another road, so plan a ride")],
+    ["End", hike.trip === "one_way" && hike.end?.name],
+    ["Gear", hike.ropes && "Ropes"],
     ["Dogs", hike.dogs && DOGS[hike.dogs]],
   ].filter((f): f is [string, string] => Boolean(f[1]));
   return (
     <>
       <Stats stats={hikeStats(hike)} />
-      {!hike.trip && <p className="mt-4 text-sm text-ink-muted">We don&apos;t know where this one starts, so the full distance isn&apos;t shown.</p>}
-      {hike.ropes && <p className="mt-4 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn">This way needs ropes. It passes anchors for lowering yourself down cliffs.</p>}
       {hike.permit && (
         <div className="mt-4 rounded-xl bg-raised px-3 py-2.5 text-sm">
-          <p className="font-medium">You need a permit</p>
+          <p className="font-medium">Permit</p>
           {hike.permits.map((p) => (
             <button key={p.id} onClick={() => onOpen(p.id)} className="block min-h-9 w-full text-left text-ink-muted underline underline-offset-4 hover:text-ink">
               {permitLabel(p.name)}
@@ -42,7 +41,7 @@ export function HikeDetails({ hike, color, onOpen, onTrace }: { hike: Hike; colo
           ))}
         </div>
       )}
-      {hike.profile ? (
+      {hike.profile && (
         <div data-chart>
           <ElevationChart
             heights={hike.profile.map((p) => p[2])}
@@ -53,8 +52,6 @@ export function HikeDetails({ hike, color, onOpen, onTrace }: { hike: Hike; colo
             onTrace={onTrace}
           />
         </div>
-      ) : (
-        hike.trip && <p className="mt-4 text-sm text-ink-muted">Climb isn&apos;t shown. Canyon walls throw off the elevation data here.</p>
       )}
       {hike.description && <p className="mt-4 text-[15px] leading-relaxed md:text-sm">{hike.description}</p>}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -88,7 +85,6 @@ export function HikeDetails({ hike, color, onOpen, onTrace }: { hike: Hike; colo
           </ul>
         </section>
       )}
-      <p className="mt-5 text-sm text-ink-muted">Closures aren&apos;t shown here. Check with the park before you go.</p>
     </>
   );
 }

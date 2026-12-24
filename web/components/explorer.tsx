@@ -642,7 +642,15 @@ export function Explorer() {
         </Sheet>
       )}
 
-      <Drawer open={menu && phone} onClose={closeMenu}>
+      <Drawer
+        open={menu && phone}
+        onClose={closeMenu}
+        footer={
+          <button onClick={closeMenu} className="press h-12 w-full rounded-xl bg-accent text-sm font-semibold text-bg">
+            Done
+          </button>
+        }
+      >
         <h2 className="truncate pl-1 pr-10 font-display text-base font-semibold">{area ? `In ${area.name ?? "this area"}` : "Activities"}</h2>
         <Activities
           modes={modes}
@@ -652,9 +660,6 @@ export function Explorer() {
           className="mt-3 grid grid-cols-4 gap-y-2"
         />
         <Legend modes={modes} basemap={basemap} className="mt-3 px-1" />
-        <button onClick={closeMenu} className="press mt-4 h-11 w-full rounded-xl bg-accent text-sm font-semibold text-bg">
-          Done
-        </button>
         <div className="mt-4 border-t border-line pt-2">
           <button aria-expanded={options} onClick={() => setOptions(!options)} className="press flex h-12 w-full items-center justify-between rounded-lg px-1 text-left font-display text-base font-semibold">
             Map options
