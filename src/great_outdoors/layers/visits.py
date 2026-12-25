@@ -10,6 +10,7 @@ HEADERS = {"Accept": "application/json", "User-Agent": "great-outdoors-map/1.0"}
 WORDS = {
     "NP": "National Park",
     "NM": "National Monument",
+    "NMEM": "National Memorial",
     "NS": "National Seashore",
     "NL": "National Lakeshore",
     "NRA": "National Recreation Area",

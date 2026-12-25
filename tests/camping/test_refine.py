@@ -396,6 +396,33 @@ class CampingRulesTests(unittest.TestCase):
             [("City of Rocks National Reserve", "national")],
         )
 
+    def test_large_national_memorials_and_scenic_rivers_come_in(self):
+        self.facility(1, "Upper Pines")
+        self.public_land(
+            [
+                ("Mount Rushmore National Memorial", "SD", "NPS", "FED", "HCA", -103.46, 43.88),
+                ("Federal Hall National Memorial", "NY", "NPS", "FED", "HCA", -74.01, 40.71),
+                ("Saint Croix National Scenic Riverway", "MN", "NPS", "FED", "WSR", -92.5, 45.9),
+                ("Saint Croix National Scenic Riverway", "WI", "NPS", "FED", "WSR", -92.49, 45.9),
+                ("Alagnak Wild River", "AK", "NPS", "FED", "WSR", -156.0, 59.1),
+                ("Niobrara National Scenic River", "NE", "NPS", "FED", "WSR", -100.1, 42.8),
+                ("Missouri National Recreational River", "NE", "NPS", "FED", "WSR", -97.4, 42.8),
+            ]
+        )
+        self.conn.execute("UPDATE src_padus.fee SET gis_acres = 50 WHERE unit_nm ~ 'Federal Hall|Niobrara'")
+        self.build()
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT name, facts->>'park_type' FROM things WHERE kind = 'recreation_area'"
+                " AND name !~ 'Yosemite' ORDER BY name"
+            ).fetchall(),
+            [
+                ("Alagnak Wild River", "other"),
+                ("Mount Rushmore National Memorial", "national"),
+                ("Saint Croix National Scenic Riverway", "other"),
+            ],
+        )
+
     def test_every_state_park_comes_in_but_a_sliver_over_the_state_line_joins_its_park(self):
         self.facility(1, "Upper Pines")
         self.public_land(

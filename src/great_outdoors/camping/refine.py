@@ -288,6 +288,9 @@ CREATE INDEX ON state_park_groups USING gist (geom);
 """
 
 NATIONAL_PARK = "National (Park( and Preserve)?|Preserve|Reserve|Monument|Recreation Area|Seashore|Lakeshore)$"
+SCENIC_RIVER = "(Wild|National Scenic) River(way)?$"
+NATIONAL_MEMORIAL = "National Memorial$"
+RIVER_ACRES, MEMORIAL_ACRES = 1000, 100
 MONUMENT = "^(?!.*(Marine|World War|Wwii)).* National (Volcanic )?Monument$"
 SLIVER_SHARE = 0.05
 STATE_LAND_DESIGNATIONS = ("SHCA", "SREC", "SRMA", "SCA")
@@ -298,7 +301,11 @@ CREATE TEMP TABLE land_parks AS
 WITH park_service AS (
     SELECT 'national' AS type, NULL AS state, f.*,
            regexp_replace(unit_nm, ' National (Park and Preserve|Park|Preserve|Monument)$', '') AS base
-    FROM src_padus.fee f WHERE mang_name = 'NPS' AND unit_nm ~ '{NATIONAL_PARK}'
+    FROM src_padus.fee f
+    WHERE mang_name = 'NPS'
+      AND (unit_nm ~ '{NATIONAL_PARK}'
+           OR (unit_nm ~ '{SCENIC_RIVER}' AND gis_acres >= {RIVER_ACRES})
+           OR (unit_nm ~ '{NATIONAL_MEMORIAL}' AND gis_acres >= {MEMORIAL_ACRES}))
 ), monuments AS (
     SELECT unit_nm, gis_acres, geom,
            btrim(regexp_replace(lower(regexp_replace(unit_nm, ' National (Volcanic )?Monument$', '')),
@@ -377,7 +384,7 @@ FROM land_parks l WHERE l.type <> 'state_land' AND NOT EXISTS (SELECT 1 FROM kno
 PARK_TYPES = f"""
 UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
     WHEN name ~* 'national (forest|grassland)' THEN 'forest'
-    WHEN name ~* 'national (parks?|preserve|reserve|(volcanic )?monument|recreation area|seashore|lakeshore|and state parks)\\M'
+    WHEN name ~* 'national (parks?|preserve|reserve|(volcanic )?monument|memorial|recreation area|seashore|lakeshore|and state parks)\\M'
         THEN 'national'
     WHEN name ~* '\\mstate\\M' OR facts->>'booking_system' !~* 'recreation.gov|county|metro|regional' THEN 'state'
     ELSE 'other' END)
