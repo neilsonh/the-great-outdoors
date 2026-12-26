@@ -2,6 +2,7 @@
 
 import maplibregl, { type Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Activities, Legend } from "@/components/activities";
 import { Drawer } from "@/components/drawer";
 import { Mark } from "@/components/mark";
@@ -12,6 +13,7 @@ import { Sheet } from "@/components/sheet";
 import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
 import { climbOf } from "@/lib/climb-marks";
+import { Compass } from "@/lib/compass";
 import { MARK_OF, MODE_MARK, discOf, dotOf } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
@@ -200,7 +202,7 @@ export function Explorer() {
       attributionControl: { compact: true },
     });
     map.current = instance;
-    instance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     instance.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "bottom-right");
     instance.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-left");
     const drawing = new Set<string>();
@@ -315,6 +317,19 @@ export function Explorer() {
     const room = fanRoom(shownFocus.things.features);
     if (room) frameArea(map.current!, framed.current.bounds, room, [thing.lon, thing.lat]);
   }, [shownFocus, thing]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const compass = new Compass(() => {
+      flushSync(() => setTilted(false));
+      instance.easeTo({ bearing: 0, pitch: 0, duration: 500 });
+    });
+    instance.addControl(compass, phone ? "bottom-right" : "top-right");
+    return () => {
+      instance.removeControl(compass);
+    };
+  }, [phone]);
 
   useEffect(() => {
     const instance = map.current;
@@ -658,7 +673,7 @@ export function Explorer() {
       <button
         aria-pressed={tilted}
         onClick={() => setTilted(!tilted)}
-        className={`press absolute bottom-[190px] right-2.5 hidden size-[29px] place-items-center rounded-[10px] font-display text-[13px] font-bold shadow-md md:grid ${tilted ? "bg-accent text-bg" : "bg-surface text-ink"}`}
+        className={`press absolute bottom-[161px] right-2.5 hidden size-[29px] place-items-center rounded-[10px] font-display text-[13px] font-bold shadow-md md:grid ${tilted ? "bg-accent text-bg" : "bg-surface text-ink"}`}
       >
         3D
       </button>

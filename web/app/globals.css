@@ -169,6 +169,36 @@ html {
   filter: invert(1) sepia(0.2);
 }
 
+.compass button,
+.compass button:not(:disabled):hover {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 8px 24px -10px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+}
+
+.compass svg {
+  display: block;
+}
+
+.compass .north {
+  fill: var(--color-accent);
+}
+
+.compass .south {
+  fill: var(--color-ink-faint);
+}
+
+.compass text {
+  fill: var(--color-ink);
+  font: 700 9px var(--font-sans);
+}
+
 .maplibregl-ctrl-scale {
   border-color: var(--color-surface);
   background: rgb(255 255 255 / 0.6);
