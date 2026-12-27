@@ -33,11 +33,9 @@
 | Quartz Mountain State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260042) |
 | Robbers Cave Lodge | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260046) |
 | Robbers Cave State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260045) |
-| Roman Nose Golf Course | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260062) |
 | Roman Nose Lodge | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260069) |
 | Roman Nose State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260031) |
 | Salt Plains State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260035) |
-| Sequoyah Golf Course | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260063) |
 | Sequoyah Lodge | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260071) |
 | Sequoyah State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260011) |
 | Spavinaw State Park | [book](https://okstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=OK&parkId=1260014) |

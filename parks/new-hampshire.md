@@ -6,7 +6,6 @@
 |---|---|
 | Bear Brook State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270003) |
 | Cannon Mountain RV Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270121) |
-| Clough State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270009) |
 | Coleman State Park | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270011) |
 | Deer Mountain Campground | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270016) |
 | Dry River Campground | [book](https://newhampshirestateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=NH&parkId=270015) |

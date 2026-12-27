@@ -7,7 +7,6 @@
 | Allis State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280011) |
 | Big Deer State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280071) |
 | Bomoseen State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280031) |
-| Boulder Beach State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280072) |
 | Branbury State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280032) |
 | Brighton State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280073) |
 | Burton Island State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280052) |
@@ -25,10 +24,8 @@
 | Half Moon Pond State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280036) |
 | Jamaica State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280016) |
 | Kettle Pond State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280077) |
-| Kill Kare State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280054) |
 | Kingsland Bay State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280037) |
 | Knight Island State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280055) |
-| Knight Point State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280056) |
 | Lake Carmi State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280057) |
 | Lake Shaftsbury State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280038) |
 | Lake St Catherine State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280039) |
@@ -48,7 +45,6 @@
 | Stone Hut | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280086) |
 | Townshend State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280023) |
 | Underhill State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280061) |
-| Waterbury Center State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280087) |
 | Waterbury Reservoir Remote Sites | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1281553) |
 | Wilgus State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280024) |
 | Woodford State Park | [book](https://vtstateparks-visit.com/campsiteCalendar.do?page=calendar&contractCode=VT&parkId=1280042) |

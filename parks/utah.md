@@ -6,7 +6,6 @@
 |---|---|
 | Antelope Island State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343031) |
 | Bear Lake State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343061) |
-| Camp Floyd Stagecoach Inn Group | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=343121) |
 | Coral Pink Sand Dunes State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=345131) |
 | Dead Horse Point State Park | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=344161) |
 | Dead Horse Point State Park - Moenkopi Yurts | [book](https://utahstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=UT&parkId=354051) |

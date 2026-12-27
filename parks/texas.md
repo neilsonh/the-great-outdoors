@@ -12,7 +12,6 @@
 | Bastrop State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200052) |
 | Bentsen-Rio Grande Valley State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200031) |
 | Big Bend Ranch State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200013) |
-| Big Spring State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200014) |
 | Blanco State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200053) |
 | Bonham State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200112) |
 | Brazos Bend State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200072) |
@@ -48,7 +47,6 @@
 | Hill Country State Natural Area | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200060) |
 | Hueco Tanks State Park and Historic Site | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200021) |
 | Huntsville State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200076) |
-| Indian Lodge State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200022) |
 | Inks Lake State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200062) |
 | Kickapoo Cavern State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200023) |
 | Lake Arrowhead State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200099) |
@@ -82,7 +80,6 @@
 | Purtis Creek State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200122) |
 | Ray Roberts Lake State Park Isle Du Bois | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200123) |
 | Ray Roberts Lake State Park Johnson Branch | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200124) |
-| Resaca de la Palma State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200045) |
 | San Angelo State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200026) |
 | Sea Rim State Park | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200083) |
 | Seminole Canyon State Park and Historic Site | [book](https://texasstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=TX&parkId=1200027) |

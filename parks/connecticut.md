@@ -22,4 +22,3 @@
 | Rocky Neck State Park | [book](https://connecticutstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=CT&parkId=100107) |
 | Salt Rock Campground | [book](https://connecticutstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=CT&parkId=100128) |
 | Selden Neck State Park River Camping | [book](https://connecticutstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=CT&parkId=100950) |
-| Sherwood Island State Park | [book](https://connecticutstateparks.reserveamerica.com/campsiteCalendar.do?page=calendar&contractCode=CT&parkId=101351) |

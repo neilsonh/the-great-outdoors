@@ -14,10 +14,8 @@
 | Elk Neck State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380108) |
 | Fort Frederick State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380109) |
 | Gambrill State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380110) |
-| Gathland State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380111) |
 | Greenbrier State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380112) |
 | Gunpowder Falls State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380113) |
-| Harriet Tubman State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380114) |
 | Herrington Manor State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380115) |
 | Janes Island State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380116) |
 | Martinak State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380117) |
@@ -33,7 +31,6 @@
 | Sang Run State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380138) |
 | Savage Highlands State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380850) |
 | Savage River State Forest | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380128) |
-| Seneca Creek State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380129) |
 | Sideling Hill Creek State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380130) |
 | Smallwood State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380131) |
 | Susquehanna State Park | [book](https://parkreservations.maryland.gov/campsiteCalendar.do?page=calendar&contractCode=MD&parkId=380132) |
