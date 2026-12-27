@@ -1,10 +1,12 @@
+import csv
 import re
 import unicodedata
+from pathlib import Path
 
 from great_outdoors.camping.collectors.federal.recgov import HUNTING, NO_CALENDAR, VEHICLE
 from great_outdoors.camping.scope import LISTED_AS
 from great_outdoors.core import db, popularity, things
-from great_outdoors.layers import visits, wikipedia
+from great_outdoors.layers import visits, wikimedia, wikipedia
 
 BUILD = "camping"
 AREA, CAMPGROUND, SITE, PERMIT, ZONE = "recreation_area", "campground", "campsite", "permit", "permit_zone"
@@ -390,6 +392,7 @@ UPDATE things SET facts = facts || jsonb_build_object('park_type', CASE
     ELSE 'other' END)
 WHERE kind = '{AREA}' AND status = 'active'
 """
+HAND_PHOTOS = Path(__file__).parent / "hand_photos.csv"
 SAME_PARK = {"Redwood National and State Parks": "Redwood National Park"}
 PARKS_OF_TYPE = f"""
 SELECT id, name FROM things
@@ -403,6 +406,37 @@ JOIN src_wikipedia.articles a ON a.label = n.label AND a.views IS NOT NULL AND a
  AND ST_DWithin(COALESCE(t.shape, t.geom), ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326), 0.15)
 ORDER BY t.id, ST_Distance(t.geom, ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326)), a.year DESC
 """
+PARK_PHOTOS = """
+INSERT INTO thing_photos (thing_id, url, page, author, license, license_url)
+SELECT DISTINCT ON (t.id) t.id, p.url, p.page,
+       CASE WHEN p.author !~* '^(myself|me|self|own work|unknown.*)$' THEN p.author END, p.license, p.license_url
+FROM unnest(%(ids)s::text[], %(labels)s::text[]) AS n(id, label)
+JOIN things t ON t.id = n.id
+JOIN src_wikimedia.photos p ON p.label = n.label
+ AND ST_DWithin(COALESCE(t.shape, t.geom), ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326), 0.15)
+LEFT JOIN unnest(%(chosen_ids)s::text[], %(chosen_files)s::text[]) AS h(id, file) ON h.id = t.id AND h.file = p.file
+WHERE p.mime IN ('image/jpeg', 'image/png') AND p.width >= 480
+  AND p.license ~* '^(cc[ -]?(by|0)|public domain|attribution|copyrighted free use|fal)'
+  AND p.file !~* '\\m(map|logo|seal|locator|sentinel|landsat|satellite)\\M'
+  AND (p.label ~ '\\m(State|National)\\M' OR p.kinds !~* '\\m(town|city|village|community|census-designated place)\\M')
+ORDER BY t.id, h.id IS NOT NULL DESC, p.label ~ '\\m(State|National)\\M' DESC, p.width >= p.height DESC, p.width >= 960 DESC,
+         p.is_lead DESC, ST_Distance(t.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)), p.width DESC, p.file
+"""
+CAMPGROUND_PHOTOS = f"""
+INSERT INTO thing_photos (thing_id, url, page, author)
+SELECT DISTINCT ON (t.id) t.id, p.url, 'https://www.recreation.gov/camping/campgrounds/' || p.facility_id,
+       COALESCE(p.credits, 'Recreation.gov')
+FROM things t
+JOIN thing_sources s ON s.thing_id = t.id AND s.source = 'booking' AND s.source_id LIKE 'recgov:%%'
+JOIN src_ridb.photos p ON p.facility_id = split_part(s.source_id, ':', 2)
+WHERE t.kind = '{CAMPGROUND}' AND t.status = 'active' AND p.width >= 700 AND p.width BETWEEN p.height * 1.2 AND p.height * 3
+  AND concat_ws(' ', p.title, CASE WHEN NOT p.is_primary THEN p.description END) !~* %(not_a_view)s
+ORDER BY t.id, concat_ws(' ', p.title, p.description) ~* '\\m(entrance|entry|signs?|signage|kiosk)\\M', p.is_primary DESC, p.is_preview DESC, p.width DESC, p.media_id
+"""
+NOT_A_VIEW = (
+    r"\m(maps?|kiosks?|signs?|signage|offices?|logos?|playgrounds?|restrooms?|bathrooms?|toilets?|showers?|flyers?|posters?"
+    r"|rules|layout|diagram|dumpsters?|dump station|fee station|pay station|parking|closed|closure|construction)\M"
+)
 BOOKINGS = f"""
 SELECT t.id, SUM(h.reservations)::bigint
 FROM {S}.history_monthly h
@@ -553,6 +587,34 @@ def rank_state_parks(conn):
     return popularity.rank(conn, "page_views", found, [popularity.STATE])
 
 
+def photograph_parks(conn):
+    if not popularity.exists(conn, "src_wikimedia.photos", "thing_photos"):
+        return 0
+    ids, labels = [], []
+    for park_type in ("national", "state"):
+        for thing_id, name in conn.execute(PARKS_OF_TYPE, (park_type,)).fetchall():
+            for label in wikimedia.spellings(name, park_type):
+                ids.append(thing_id)
+                labels.append(label)
+    with HAND_PHOTOS.open(newline="") as f:
+        chosen = list(csv.DictReader(f))
+    conn.execute("DELETE FROM thing_photos p USING things t WHERE t.id = p.thing_id AND t.kind = %s", (AREA,))
+    found = {
+        "ids": ids,
+        "labels": labels,
+        "chosen_ids": [r["thing_id"] for r in chosen],
+        "chosen_files": [r["file"] for r in chosen],
+    }
+    return conn.execute(PARK_PHOTOS, found).rowcount
+
+
+def photograph_campgrounds(conn):
+    if not popularity.exists(conn, "src_ridb.photos", "thing_photos"):
+        return 0
+    conn.execute("DELETE FROM thing_photos p USING things t WHERE t.id = p.thing_id AND t.kind = %s", (CAMPGROUND,))
+    return conn.execute(CAMPGROUND_PHOTOS, {"not_a_view": NOT_A_VIEW}).rowcount
+
+
 def rank_campgrounds(run, conn):
     return popularity.rank(conn, "bookings", run(BOOKINGS).fetchall(), [popularity.PARENT, popularity.PARK])
 
@@ -596,6 +658,8 @@ def build(conn, log=print, schema=db.SCHEMA_NAME):
     counts["gone"] = things.retire(conn, [kind for kind, _, _, _ in KINDS], build_id)
     counts["popular_national_parks"] = rank_national_parks(conn)
     counts["popular_state_parks"] = rank_state_parks(conn)
+    counts["park_photos"] = photograph_parks(conn)
+    counts["campground_photos"] = photograph_campgrounds(conn)
     counts["popular_campgrounds"] = rank_campgrounds(run, conn)
     run(VIEWS)
     conn.execute(STATE_PARK_GROUPS)

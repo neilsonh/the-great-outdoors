@@ -4,9 +4,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from great_outdoors.camping import refine
+from great_outdoors.camping import refine, ridb_photos
 from great_outdoors.core import db, pg, things
-from great_outdoors.layers import visits, wikipedia
+from great_outdoors.layers import visits, wikimedia, wikipedia
 from tests.core.test_pg import URL
 
 OSM_PLACES = """
@@ -676,6 +676,71 @@ class CampingRulesTests(unittest.TestCase):
         refine.rank_national_parks(self.conn)
         rows = self.conn.execute("SELECT thing_id, amount FROM popularity ORDER BY 1").fetchall()
         self.assertEqual(rows, [("RA-1", 9), ("RA-2", 4000000)])
+
+    def test_a_park_gets_one_free_photo_and_never_a_map_or_the_town_beside_it(self):
+        things.register_kind(self.conn, *refine.KINDS[0])
+        self.conn.execute(
+            """INSERT INTO things (id, kind, name, geom, facts) VALUES
+               ('RA-1', 'recreation_area', 'Zion National Park', 'SRID=4326;POINT(-113 37.3)', '{"park_type": "national"}'),
+               ('RA-2', 'recreation_area', 'Oracle', 'SRID=4326;POINT(-110.7 32.6)', '{"park_type": "state"}')"""
+        )
+        self.conn.execute(wikimedia.TABLE)
+        self.conn.execute(
+            """INSERT INTO src_wikimedia.photos VALUES
+               ('Q1', 'Zion National Park', -113, 37.3, 'national park', 'Zion map.jpg', false, 'm', 'm', 'image/jpeg', 3000, 2000, 'A', 'CC0'),
+               ('Q1', 'Zion National Park', -113, 37.3, 'national park', 'Tall.jpg', false, 't', 't', 'image/jpeg', 2000, 3000, 'A', 'CC0'),
+               ('Q1', 'Zion National Park', -113, 37.3, 'national park', 'Tiny.jpg', false, 'x', 'x', 'image/jpeg', 200, 100, 'A', 'CC0'),
+               ('Q1', 'Zion National Park', -113, 37.3, 'national park', 'Unfree.jpg', false, 'u', 'u', 'image/jpeg', 4000, 100, 'A', 'Fair use'),
+               ('Q1', 'Zion National Park', -113, 37.3, 'national park', 'Wide.jpg', false, 'w', 'w', 'image/jpeg', 1500, 1000, 'A', 'CC BY 2.0'),
+               ('Q2', 'Oracle', -110.7, 32.6, 'census-designated place', 'Oracle.jpg', false, 'o', 'o', 'image/jpeg', 2000, 1000, 'A', 'CC0'),
+               ('Q3', 'Oracle State Park', -80, 32.6, 'state park', 'Far.jpg', false, 'f', 'f', 'image/jpeg', 2000, 1000, 'A', 'CC0')"""
+        )
+        self.assertEqual(refine.photograph_parks(self.conn), 1)
+        rows = self.conn.execute("SELECT thing_id, url, license FROM thing_photos").fetchall()
+        self.assertEqual(rows, [("RA-1", "w", "CC BY 2.0")])
+
+    def test_a_park_prefers_the_article_lead_and_a_hand_pick_beats_both(self):
+        things.register_kind(self.conn, *refine.KINDS[0])
+        self.conn.execute(
+            """INSERT INTO things (id, kind, name, geom, facts) VALUES
+               ('RA-1', 'recreation_area', 'Zion National Park', 'SRID=4326;POINT(-113 37.3)', '{"park_type": "national"}'),
+               ('RA-0001021', 'recreation_area', 'Yellowstone National Park', 'SRID=4326;POINT(-110 44)', '{"park_type": "national"}')"""
+        )
+        self.conn.execute(wikimedia.TABLE)
+        self.conn.execute(
+            """INSERT INTO src_wikimedia.photos VALUES
+               ('Q1', 'Zion National Park', -113, 37.3, 'park', 'Big.jpg', false, 'big', 'p', 'image/jpeg', 9000, 6000, 'A', 'CC0'),
+               ('Q1', 'Zion National Park', -113, 37.3, 'park', 'Lead.jpg', true, 'lead', 'p', 'image/jpeg', 1000, 700, 'myself', 'CC0'),
+               ('Q2', 'Yellowstone National Park', -110, 44, 'park', 'Falls.jpg', true, 'falls', 'p', 'image/jpeg', 4000, 3000, 'A', 'CC0'),
+               ('Q2', 'Yellowstone National Park', -110, 44, 'park', 'Grand Prismatic Spring 2013.jpg', false, 'spring', 'p', 'image/jpeg', 4000, 3000, 'A', 'CC0')"""
+        )
+        refine.photograph_parks(self.conn)
+        rows = self.conn.execute("SELECT thing_id, url, author FROM thing_photos ORDER BY url").fetchall()
+        self.assertEqual(rows, [("RA-1", "lead", None), ("RA-0001021", "spring", "A")])
+
+    def test_a_campground_gets_its_own_main_photo_and_never_a_map_or_sign(self):
+        things.register_kind(self.conn, *refine.KINDS[1])
+        self.conn.execute(
+            """INSERT INTO things (id, kind, name, geom) VALUES
+               ('CG-1', 'campground', 'Pines', 'SRID=4326;POINT(-113 37.3)'),
+               ('CG-2', 'campground', 'Maps Only', 'SRID=4326;POINT(-113 37.3)')"""
+        )
+        self.conn.execute(
+            """INSERT INTO thing_sources (thing_id, source, source_id, matched_by) VALUES
+               ('CG-1', 'booking', 'recgov:10', 'booking'), ('CG-2', 'booking', 'recgov:20', 'booking')"""
+        )
+        self.conn.execute(ridb_photos.TABLE)
+        self.conn.execute(
+            """INSERT INTO src_ridb.photos VALUES
+               ('1', '10', 'Campground map', null, 'map', 1440, 960, 'USFS', true, true),
+               ('2', '10', 'Site 4', null, 'site', 1440, 960, null, false, false),
+               ('3', '10', 'River', null, 'river', 1440, 810, 'USFS', true, false),
+               ('5', '10', 'Pines', 'Entrance sign', 'gate', 1440, 960, 'USFS', true, true),
+               ('4', '20', 'Entrance sign', null, 'sign', 1440, 960, 'USFS', false, false)"""
+        )
+        self.assertEqual(refine.photograph_campgrounds(self.conn), 1)
+        rows = self.conn.execute("SELECT thing_id, url, page, author, license FROM thing_photos").fetchall()
+        self.assertEqual(rows, [("CG-1", "river", "https://www.recreation.gov/camping/campgrounds/10", "USFS", None)])
 
     def test_a_state_park_is_ranked_by_the_article_near_it(self):
         things.register_kind(self.conn, *refine.KINDS[0])

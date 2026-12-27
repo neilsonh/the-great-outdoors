@@ -69,7 +69,7 @@ def main(argv=None):
     sn.add_argument("--seconds", type=int, default=3000)
     ld = sub.add_parser(
         "load",
-        help="load a map layer into Postgres: mvum, padus, osm, visits, wikipedia, openbeta, openskimap or hotsprings",
+        help="load a map layer into Postgres: mvum, padus, osm, visits, wikimedia, wikipedia, openbeta, openskimap, hotsprings or ridb_photos",
     )
     ld.add_argument("source", choices=sorted(loaders()))
     ld.add_argument(

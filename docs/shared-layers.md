@@ -13,5 +13,7 @@ Map layers every activity uses.
 | [Avalanche.org](https://avalanche.org) | Every US avalanche forecast zone and its danger rating, one row per zone per day, so past forecasts are kept | Public forecasts from the US avalanche centers |
 | NPS visitor use statistics | Monthly visitor counts for every National Park Service site, for the last full year | Public domain |
 | Wikipedia page views | How often each state park's article was read in the last full year | CC0 |
+| [Wikimedia Commons](https://commons.wikimedia.org), found through Wikidata and Wikipedia | One photo for each national and state park, with the photographer and license. Only the link is stored | Free licenses, listed per photo |
+| [Recreation.gov](https://ridb.recreation.gov) photo list | One photo for each federal campground, with its credit. Only the link is stored | No license listed |
 
 `great-outdoors snotel` runs as the `snotel` background job, hourly. It reads NRCS's [AWDB web service](https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html): the station list weekly, the last 30 days of readings once a day (NRCS revises recent values), and each station's history a year at a time, newest first, into `src_snotel`.

@@ -66,6 +66,10 @@ html {
   }
 }
 
+.photo {
+  transition: opacity 260ms var(--ease-out);
+}
+
 .switch-knob {
   transition: transform 150ms var(--ease-out);
 }

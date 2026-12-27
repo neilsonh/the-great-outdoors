@@ -6,7 +6,7 @@ import { ElevationProfile } from "@/components/elevation-profile";
 import { HikeDetails } from "@/components/hike-details";
 import { Mark } from "@/components/mark";
 import { Popular } from "@/components/popular";
-import { Skyline } from "@/components/skyline";
+import { Scene } from "@/components/scene";
 import { Stats } from "@/components/stats";
 import { ListSections, type ListSection } from "@/components/thing-list";
 import { accessLabel, factRows, link, managerName, miles, splitFacts, summary } from "@/lib/facts";
@@ -20,6 +20,7 @@ import { nounOf, type Listed } from "@/lib/listing";
 import type { Night, Thing } from "@/lib/thing";
 
 export const SCENE_PX = 80;
+const PHOTO_PX = 200;
 const SWIPE_PX = 60;
 
 export type Steps = { at: number; of: number; before: string | null; after: string | null };
@@ -210,9 +211,7 @@ export function PlacePanel({
         </button>
       )}
       <div className={phone ? undefined : "scroller min-h-0 overflow-y-auto"}>
-      <div className="scene" style={{ height: phone ? SCENE_PX : 132 }}>
-        <Skyline short={phone} kind={thing.kind} lon={thing.lon} lat={thing.lat} bounds={thing.bounds} />
-      </div>
+      <Scene thing={thing} phone={phone} height={phone ? (thing.photo && !small ? PHOTO_PX : SCENE_PX) : thing.photo ? PHOTO_PX : 132} credit={!small} />
       <div className="relative px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-5">
       {phone ? (
         <header className={`flex items-center gap-3 pt-4 ${small ? "pb-6 pr-10" : ""}`}>
