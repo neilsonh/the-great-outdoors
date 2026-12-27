@@ -98,6 +98,13 @@ class ReserveAmericaTests(unittest.TestCase):
         with self.assertRaisesRegex(IOError, "layout changed or no sites listed"):
             read()
 
+    def test_a_place_booked_by_phone_or_lottery_is_never_asked_for(self):
+        fetcher = unittest.mock.Mock()
+        for park in ("1280083", "1280086"):
+            read = ra.read_month(None, {"id": "reserveamerica:VT"}, {"ext_id": park}, "2027-01", TODAY, fetcher)
+            self.assertEqual(read, ([], "", "[]", 0))
+        fetcher.assert_not_called()
+
     def test_status_letter_is_found_whatever_classes_surround_it(self):
         row = ra_row("101", "A01", "Loop", "a").replace("'td status a'", "'td status sat r'")
         self.assertEqual(ra.parse_calendar(ra_calendar(8, 1, [row]), date(2026, 12, 8))[0]["status"], "reserved")

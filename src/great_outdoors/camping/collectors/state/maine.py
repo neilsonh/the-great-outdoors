@@ -2,7 +2,7 @@ import re
 from datetime import date, timedelta
 
 from great_outdoors.core.db import upsert_facility, upsert_place, upsert_provider
-from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, fetch, paused_until
+from great_outdoors.core.fetch import HUMAN_PACE_DELAY, Blocked, Unreadable, fetch, paused_until
 
 API = SOURCE = "maine"
 NAME = "Maine State Parks"
@@ -14,6 +14,8 @@ HOME = BASE + "/index"
 SEARCH = BASE + "/new-step01"
 BOOKING = "https://www.campwithme.com/"
 OUT_OF_SEASON = re.compile(r"You must search within the reservation season|The minimum arrival date is")
+CLOSED_FOR_SEASON = "Reservations Call Center is closed for the season"
+SEARCH_FORM = 'action="new-step01"'
 PARK = re.compile(r'<option value="([^"]+)"\s*>')
 COORDS = {
     "Aroostook": (46.615453, -68.008184),
@@ -32,7 +34,7 @@ COORDS = {
 
 
 def parse_parks(page):
-    form = page[page.find('action="new-step01"') :]
+    form = page[page.find(SEARCH_FORM) :]
     return list(dict.fromkeys(PARK.findall(form[: form.find("</select>")])))
 
 
@@ -42,7 +44,11 @@ def first_night(month, today):
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
-    fetcher(conn, provider["id"], HOME, None)
+    home = fetcher(conn, provider["id"], HOME, None)
+    if SEARCH_FORM not in home:
+        if CLOSED_FOR_SEASON in " ".join(home.split()):
+            return [], home, "[]", 1
+        raise Unreadable(f"{API}: layout changed: no search form and no closed notice", home)
     start = first_night(month, today)
     body = {"park": facility["ext_id"], "datepicker": start.strftime("%m/%d/%Y"), "submit": "Search"}
     page = fetcher(conn, provider["id"], SEARCH, body)

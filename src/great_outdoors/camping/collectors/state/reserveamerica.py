@@ -35,6 +35,7 @@ DAY_USE = re.compile(
     r"pavilion|picnic|party tent|tent shelter|day use|boat slip|marina|dock|mooring|parking|golf|banquet|hall|room",
     re.I,
 )
+NOT_BOOKED_ONLINE = {("VT", "1280083"): "Seyon Lodge State Park", ("VT", "1280086"): "Stone Hut"}
 NO_SITES = "No matching site found"
 ALL_ZERO = "ALL (0)"
 DAYS = 14
@@ -250,6 +251,8 @@ def load(conn, code, fetcher=None, delay=HUMAN_PACE_DELAY):
 
 
 def read_month(conn, provider, facility, month, today, fetcher):
+    if (provider["id"].split(":")[1], facility["ext_id"]) in NOT_BOOKED_ONLINE:
+        return [], "", "[]", 0
     asked = 0
 
     def counted(*args, **kw):
