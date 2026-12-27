@@ -213,6 +213,33 @@ html {
   color: #1c2b23;
 }
 
+.town-pin {
+  width: 40px;
+  color: var(--color-bg);
+  pointer-events: none;
+}
+
+.town-pin svg {
+  display: block;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 0 1.5px var(--color-ink));
+}
+
+.town-pin span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .trace {
   width: 18px;
   height: 18px;

@@ -1,3 +1,5 @@
+from great_outdoors.layers import towns
+
 SNOW_STATION, AVALANCHE_ZONE = "snow_station", "avalanche_zone"
 STATE, PUBLIC_LAND, PROTECTED_AREA = "state", "public_land", "protected_area"
 NEEDS = {
@@ -108,6 +110,9 @@ def build(conn, log=print):
             conn.execute(STATE_PIECES)
         conn.execute("DELETE FROM thing_layers WHERE layer = %s", (layer,))
         counts[layer] = conn.execute(stamp).rowcount
+    found = towns.build(conn)
+    if found is not None:
+        counts["towns"] = found
     conn.execute(VIEWS)
     conn.commit()
     log(f"layers: {counts}")

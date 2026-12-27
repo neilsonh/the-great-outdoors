@@ -40,6 +40,7 @@ local places = osm2pgsql.define_table({
 
 local PARK = { park = true, nature_reserve = true }
 local PROTECTED = { protected_area = true, national_park = true }
+local TOWN = { city = true, town = true, village = true, hamlet = true }
 local FOOTWAY_IN_TOWN = { sidewalk = true, crossing = true, access_aisle = true, traffic_island = true }
 local CLOSED = { no = true, private = true }
 
@@ -92,6 +93,8 @@ function osm2pgsql.process_node(object)
     local kind = place_kind(object.tags)
     if kind then
         add_place(kind, object.tags, object:as_point())
+    elseif TOWN[object.tags.place] and object.tags.name then
+        add_place('town', object.tags, object:as_point())
     end
 end
 

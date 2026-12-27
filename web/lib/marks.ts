@@ -10,6 +10,7 @@ export const MARKS: Record<string, string> = {
   bike: `<circle cx="6" cy="15.5" r="4" fill="none" stroke="INK" stroke-width="2"/><circle cx="18" cy="15.5" r="4" fill="none" stroke="INK" stroke-width="2"/>${line("M6 15.5 9.6 9h6l-3.4 6.5H6M9.6 9l2.6 6.5M18 15.5 15 6.5h2.6M8 8.6h3", 1.8)}`,
   snowflake: line("M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M9.2 4.4 12 7l2.8-2.6M9.2 19.6 12 17l2.8 2.6M3.9 10.8l3.6-1.2-.8-3.8M20.1 13.2l-3.6 1.2.8 3.8M20.1 10.8l-3.6-1.2.8-3.8M3.9 13.2l3.6 1.2-.8 3.8", 1.9),
   peak: `<path fill="INK" d="M1.5 20 9 6.5l4 6.6 2.4-3.6L22.5 20Z"/>`,
+  pin: `<path fill="INK" fill-rule="evenodd" d="M12 2.2a7.3 7.3 0 0 0-7.3 7.3c0 5.2 7.3 12.3 7.3 12.3s7.3-7.1 7.3-12.3A7.3 7.3 0 0 0 12 2.2Zm0 4.6a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4Z"/>`,
   ticket: `<path fill="INK" fill-rule="evenodd" d="M3.5 6.5h17v3.6a2 2 0 0 0 0 3.8v3.6h-17v-3.6a2 2 0 0 0 0-3.8ZM14 8.4v1.8h1.6V8.4Zm0 2.7v1.8h1.6v-1.8Zm0 2.7v1.8h1.6v-1.8Z"/>`,
 };
 

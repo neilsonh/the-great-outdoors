@@ -1,4 +1,8 @@
-from great_outdoors.core import things
+import csv
+from pathlib import Path
+
+from great_outdoors.core import popularity, things
+from great_outdoors.layers import wikimedia
 
 BUILD = "hotsprings"
 SPRING, POOL = "hot_spring", "hot_spring_pool"
@@ -88,6 +92,59 @@ SELECT t.id, t.name, t.parent_id, t.status, t.facts->>'access' AS access, t.geom
 FROM things t WHERE t.kind = '{POOL}';
 """
 
+HAND_PHOTOS = Path(__file__).parent / "hand_photos.csv"
+SAME_NAME_METERS = 2000
+SAME_SPOT_METERS = 25
+FILLER = "(hot|warm|spring|springs|geyser|pool)"
+NOT_THE_SPRING = (
+    "(menu|hotel|building|collage|booklet|postcard|sign[^a-z]|maps?[^a-z]|DPLA|LCCN|NARA|LADWP|HESTER|CURTIS"
+    "|(^|[^0-9])1[89][0-9][0-9]([^0-9]|$))"
+)
+FORGET_PHOTOS = (
+    f"DELETE FROM thing_photos p USING things t WHERE t.id = p.thing_id AND t.kind IN ('{SPRING}', '{POOL}')"
+)
+PHOTOS = f"""
+INSERT INTO thing_photos (thing_id, url, page, author, license, license_url)
+SELECT DISTINCT ON (t.id) t.id, p.url, p.page,
+       CASE WHEN p.author !~* '^(myself|me|self|own work|unknown.*)$' THEN p.author END, p.license, p.license_url
+FROM things t
+JOIN src_wikimedia.photos p ON ST_DWithin(t.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326), 0.03)
+CROSS JOIN LATERAL (
+    SELECT ST_Distance(t.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography) AS meters,
+           name_likeness(t.name, regexp_replace(p.label, ',.*$', ''), '{FILLER}') AS likeness
+) near
+LEFT JOIN unnest(%(chosen_ids)s::text[], %(chosen_files)s::text[]) AS h(id, file) ON h.id = t.id AND h.file = p.file
+WHERE t.kind IN ('{SPRING}', '{POOL}') AND t.status = 'active' AND {wikimedia.USABLE}
+  AND (h.id IS NOT NULL OR (
+      p.kinds ~* '(spring|geyser|mudpot|hot lake|oasis)'
+      AND p.kinds !~* '\\m(town|city|village|community|settlement|hamlet|county seat|census-designated place)\\M'
+      AND p.file !~* '{NOT_THE_SPRING}'
+      AND (near.likeness >= 0.8 AND near.meters <= {SAME_NAME_METERS}
+           OR t.name IS NULL AND near.meters <= {SAME_SPOT_METERS} AND t.id = (
+               SELECT c.id FROM things c
+               WHERE c.kind IN ('{SPRING}', '{POOL}') AND c.status = 'active'
+                 AND ST_DWithin(c.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326), 0.001)
+               ORDER BY ST_Distance(c.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography), c.id
+               LIMIT 1))))
+  AND t.id <> ALL(%(without)s::text[])
+ORDER BY t.id, h.id IS NOT NULL DESC, near.likeness DESC NULLS LAST, round(near.meters), p.width >= p.height DESC,
+         p.is_lead DESC, p.width DESC, p.file
+"""
+
+
+def photograph(conn):
+    if not popularity.exists(conn, "src_wikimedia.photos", "thing_photos"):
+        return 0
+    with HAND_PHOTOS.open(newline="") as f:
+        chosen = list(csv.DictReader(f))
+    conn.execute(FORGET_PHOTOS)
+    found = {
+        "chosen_ids": [r["thing_id"] for r in chosen],
+        "chosen_files": [r["file"] for r in chosen],
+        "without": [r["thing_id"] for r in chosen if not r["file"]],
+    }
+    return conn.execute(PHOTOS, found).rowcount
+
 
 def build(conn, log=print):
     for kind in KINDS:
@@ -110,6 +167,7 @@ def build(conn, log=print):
     counts["pools_added"] = things.apply(conn, POOL, build_id)
     counts["gone"] = things.retire(conn, (SPRING, POOL), build_id)
     conn.execute(VIEWS)
+    counts["photos"] = photograph(conn)
     for kind, _, _, _ in KINDS:
         counts[kind] = conn.execute(
             "SELECT COUNT(*) FROM things WHERE kind = %s AND status = 'active'", (kind,)

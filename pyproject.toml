@@ -18,7 +18,7 @@ great-outdoors = "great_outdoors.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-great_outdoors = ["camping/data/map/*", "core/migrations/*.sql", "core/*.csv", "camping/*.csv", "layers/*.lua"]
+great_outdoors = ["camping/data/map/*", "core/migrations/*.sql", "core/*.csv", "camping/*.csv", "hot_springs/*.csv", "layers/*.lua"]
 
 [tool.ruff]
 line-length = 120

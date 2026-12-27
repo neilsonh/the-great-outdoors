@@ -406,7 +406,7 @@ JOIN src_wikipedia.articles a ON a.label = n.label AND a.views IS NOT NULL AND a
  AND ST_DWithin(COALESCE(t.shape, t.geom), ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326), 0.15)
 ORDER BY t.id, ST_Distance(t.geom, ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326)), a.year DESC
 """
-PARK_PHOTOS = """
+PARK_PHOTOS = f"""
 INSERT INTO thing_photos (thing_id, url, page, author, license, license_url)
 SELECT DISTINCT ON (t.id) t.id, p.url, p.page,
        CASE WHEN p.author !~* '^(myself|me|self|own work|unknown.*)$' THEN p.author END, p.license, p.license_url
@@ -415,9 +415,7 @@ JOIN things t ON t.id = n.id
 JOIN src_wikimedia.photos p ON p.label = n.label
  AND ST_DWithin(COALESCE(t.shape, t.geom), ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326), 0.15)
 LEFT JOIN unnest(%(chosen_ids)s::text[], %(chosen_files)s::text[]) AS h(id, file) ON h.id = t.id AND h.file = p.file
-WHERE p.mime IN ('image/jpeg', 'image/png') AND p.width >= 480
-  AND p.license ~* '^(cc[ -]?(by|0)|public domain|attribution|copyrighted free use|fal)'
-  AND p.file !~* '\\m(map|logo|seal|locator|sentinel|landsat|satellite)\\M'
+WHERE {wikimedia.USABLE}
   AND (p.label ~ '\\m(State|National)\\M' OR p.kinds !~* '\\m(town|city|village|community|census-designated place)\\M')
 ORDER BY t.id, h.id IS NOT NULL DESC, p.label ~ '\\m(State|National)\\M' DESC, p.width >= p.height DESC, p.width >= 960 DESC,
          p.is_lead DESC, ST_Distance(t.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)), p.width DESC, p.file

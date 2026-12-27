@@ -26,6 +26,7 @@ FILTER = [
     "nwr/leisure=park,nature_reserve",
     "nwr/boundary=protected_area,national_park",
     "r/admin_level=4",
+    "n/place=city,town,village,hamlet",
 ]
 
 

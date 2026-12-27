@@ -3,6 +3,7 @@ import unittest
 
 from great_outdoors.core import pg
 from great_outdoors.hot_springs import noaa, refine
+from great_outdoors.layers import wikimedia
 from tests.core.test_pg import URL
 
 OSM_PLACES = """
@@ -45,6 +46,32 @@ class HotSpringRulesTests(unittest.TestCase):
     def springs(self):
         rows = self.conn.execute("SELECT name, temp_f, pools, ST_Y(geom) FROM hot_springs ORDER BY id").fetchall()
         return [(name, temp, pools, round(lat, 4)) for name, temp, pools, lat in rows]
+
+    def photo(self, label, lat, lon, kinds, file):
+        self.conn.execute(
+            """INSERT INTO src_wikimedia.photos VALUES
+               (%s, %s, %s, %s, %s, %s, false, %s, 'p', 'image/jpeg', 2000, 1000, 'A', 'CC0')""",
+            (file, label, lon, lat, kinds, file, file),
+        )
+
+    def test_a_spring_gets_its_own_photo_and_never_the_town_named_after_it(self):
+        self.conn.execute(wikimedia.TABLE)
+        self.osm(1, "Granite Hot Spring", 43.0, -110.0)
+        self.osm(2, None, 44.0, -110.0)
+        self.osm(3, None, 45.0, -110.0)
+        self.osm(6, None, 44.0002, -110.0)
+        self.osm(7, "Bagby Hot Springs", 44.9, -122.1)
+        self.osm(4, "Steamboat Springs", 40.5, -106.8)
+        self.osm(5, "Scenic Hot Springs", 47.7, -121.1)
+        self.photo("Granite Hot Springs, Wyoming", 43.005, -110.0, "hot spring", "Granite.jpg")
+        self.photo("Fifth Water Hot Springs", 44.0001, -110.0, "hot spring", "Fifth.jpg")
+        self.photo("Down The Road Spring", 45.002, -110.0, "hot spring", "Other.jpg")
+        self.photo("Bagby Hot Springs", 44.9, -122.1, "hot spring", "BagbyHotSpringsSign.jpg")
+        self.photo("Steamboat Springs", 40.5, -106.8, "city in the United States", "Main street.jpg")
+        self.photo("Scenic Hot Springs", 47.7, -121.1, "hot spring", "Baths, ca 1900.jpg")
+        self.assertEqual(refine.build(self.conn, lambda line: None)["photos"], 2)
+        rows = self.conn.execute("SELECT url FROM thing_photos ORDER BY url").fetchall()
+        self.assertEqual(rows, [("Fifth.jpg",), ("Granite.jpg",)])
 
     def test_one_osm_point_beside_a_noaa_spring_is_the_same_spring(self):
         self.noaa("Goldbug Hot Springs", 44.905, -113.93)

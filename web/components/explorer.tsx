@@ -14,7 +14,7 @@ import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
 import { climbOf } from "@/lib/climb-marks";
 import { Compass } from "@/lib/compass";
-import { MARK_OF, MODE_MARK, discOf, dotOf } from "@/lib/marks";
+import { MARK_OF, MODE_MARK, discOf, dotOf, markSvg } from "@/lib/marks";
 import { addTent, growTents } from "@/lib/tent";
 import { AREA_KINDS, fanRoom, type Focus } from "@/lib/focus";
 import { BRIGHT, KIND, MODES, brightOf, colorOf, modesFor, modesOf, shows, toggled, type Mode } from "@/lib/kinds";
@@ -23,6 +23,7 @@ import { avalancheSection, fireSection, landSection, layersFrom, layersParam, pa
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
 import { beside, boundsOf, sorted, type HikeSort } from "@/lib/hike";
 import { listedIn, nearZoom, type Listed, type Near } from "@/lib/listing";
+import { TOWN_ZOOM, isTown, type Hit } from "@/lib/search";
 import { mediumOf, type Snap } from "@/lib/sheet";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
@@ -30,7 +31,6 @@ import { databaseHealth, tileRetry } from "@/lib/tile-retry";
 import { usePhone } from "@/lib/use-phone";
 import { PARK_LAYERS } from "@/lib/park-layers";
 
-type Hit = { id: string; kind: string; name: string; lon: number; lat: number; state: string | null };
 
 const START = { center: [-111.2, 39.6] as [number, number], zoom: 5.6 };
 const SEARCH_DELAY_MS = 180;
@@ -122,6 +122,7 @@ export function Explorer() {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; hits: Hit[] }>({ query: "", hits: [] });
   const tracer = useRef<maplibregl.Marker | null>(null);
+  const townPin = useRef<maplibregl.Marker | null>(null);
   const [failed, setFailed] = useState(false);
   const [snap, setSnap] = useState<Snap>("small");
   const [view, setView] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export function Explorer() {
 
   const open = useCallback((id: string | null) => {
     asking.current?.abort();
+    townPin.current?.remove();
     setSpot(null);
     setSnap(id ? "medium" : "small");
     if (id) setMenu(false);
@@ -453,7 +455,16 @@ export function Explorer() {
     setQuery("");
     setSearching(false);
     setFound({ query: "", hits: [] });
-    open(hit.id);
+    if (!isTown(hit)) return open(hit.id);
+    open(null);
+    if (!map.current) return;
+    const pin = document.createElement("div");
+    pin.className = "town-pin";
+    pin.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${markSvg("pin")}</svg><span></span>`;
+    pin.querySelector("span")!.textContent = hit.name;
+    townPin.current = new maplibregl.Marker({ element: pin, anchor: "bottom" }).setLngLat([hit.lon, hit.lat]).addTo(map.current);
+    const padding = window.innerWidth >= 768 ? { top: 80, bottom: 80, right: 80, left: 460 } : phonePadding();
+    map.current.flyTo({ center: [hit.lon, hit.lat], zoom: TOWN_ZOOM[hit.kind], padding, duration: 1100 });
   };
   const counts = shownFocus?.counts ?? null;
   const toggleMode = (mode: Mode) => {
@@ -596,7 +607,7 @@ export function Explorer() {
                     setSearching(false);
                   }
                 }}
-                placeholder="Search parks, trails, permits"
+                placeholder="Search parks, trails, towns"
                 aria-label="Search places"
                 className="h-12 w-full min-w-0 rounded-xl bg-bg px-3.5 text-ellipsis text-base text-ink placeholder:text-ink-faint md:h-11 md:text-sm"
               />
@@ -622,13 +633,12 @@ export function Explorer() {
                     onClick={() => choose(hit)}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-raised"
                   >
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: brightOf(hit.kind) }}>
-                      <Mark name={hit.kind === "recreation_area" ? "peak" : hit.kind.startsWith("ski") ? "snowflake" : (MARK_OF[hit.kind] ?? "signpost")} className="size-3.5" />
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: isTown(hit) ? "var(--color-ink-muted)" : brightOf(hit.kind) }}>
+                      <Mark name={isTown(hit) ? "pin" : hit.kind === "recreation_area" ? "peak" : hit.kind.startsWith("ski") ? "snowflake" : (MARK_OF[hit.kind] ?? "signpost")} className="size-3.5" />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{hit.name}</span>
                     <span className="shrink-0 text-xs text-ink-faint">
-                      {KIND[hit.kind]?.label}
-                      {hit.state ? `, ${hit.state}` : ""}
+                      {[isTown(hit) ? "Town" : KIND[hit.kind]?.label, hit.state].filter(Boolean).join(", ")}
                     </span>
                   </button>
                 </li>

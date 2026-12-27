@@ -38,6 +38,13 @@ PARKS = """
 SELECT name, facts->>'park_type' FROM things WHERE kind = 'recreation_area' AND status = 'active'
   AND facts->>'park_type' IN ('national', 'state') AND name IS NOT NULL AND geom IS NOT NULL
 """
+SPRINGS = """
+SELECT DISTINCT name FROM things WHERE kind IN ('hot_spring', 'hot_spring_pool') AND status = 'active' AND name ~* 'spring'
+"""
+US_SPRINGS = "{ ?item wdt:P31/wdt:P279* wd:Q124714 } UNION { ?item wdt:P31/wdt:P279* wd:Q83471 } ?item wdt:P17 wd:Q30; rdfs:label ?label. FILTER(lang(?label) = 'en')"
+USABLE = """p.mime IN ('image/jpeg', 'image/png') AND p.width >= 480
+  AND p.license ~* '^(cc[ -]?(by|0)|public domain|attribution|copyrighted free use|fal)'
+  AND p.file !~* '\\m(map|logo|seal|locator|sentinel|landsat|satellite)\\M'"""
 FACTS = "LicenseShortName|LicenseUrl|Artist"
 
 
@@ -51,12 +58,16 @@ def spellings(name, park_type):
     return list(dict.fromkeys(found))
 
 
-def question(names):
+def named(names):
     values = " ".join(f"{json.dumps(n, ensure_ascii=False)}@en" for n in names)
+    return f"VALUES ?label {{ {values} }} ?item rdfs:label|skos:altLabel ?label."
+
+
+def question(which):
     return (
         "SELECT ?item ?label ?image ?article (SAMPLE(?point) AS ?where) (GROUP_CONCAT(DISTINCT ?kind; separator='|') AS ?kinds)"
-        f" WHERE {{ VALUES ?label {{ {values} }}"
-        " ?item rdfs:label|skos:altLabel ?label; wdt:P625 ?point. OPTIONAL { ?item wdt:P18 ?image }"
+        f" WHERE {{ {which}"
+        " ?item wdt:P625 ?point. OPTIONAL { ?item wdt:P18 ?image }"
         " OPTIONAL { ?article schema:about ?item; schema:isPartOf <https://en.wikipedia.org/> }"
         " OPTIONAL { ?item wdt:P31/rdfs:label ?kind. FILTER(lang(?kind) = 'en') } }"
         " GROUP BY ?item ?label ?image ?article"
@@ -146,13 +157,14 @@ def batches(items, size):
 
 def load(conn, log=print):
     conn.execute(TABLE)
-    names = sorted({s for name, kind in conn.execute(PARKS).fetchall() for s in spellings(name, kind)})
+    names = {s for name, kind in conn.execute(PARKS).fetchall() for s in spellings(name, kind)}
+    names = sorted(names | {name for (name,) in conn.execute(SPRINGS).fetchall()})
     run = pg.start_run(conn, "wikimedia", "Wikidata photos")
     try:
         found = [
             p
-            for some in batches(names, NAMES_AT_ONCE)
-            for p in places(ask(wikipedia.SPARQL, {"query": question(some)}))
+            for which in [US_SPRINGS, *(named(some) for some in batches(names, NAMES_AT_ONCE))]
+            for p in places(ask(wikipedia.SPARQL, {"query": question(which)}))
         ]
         leads = {}
         for titles in batches(sorted({p["article"] for p in found if p["article"]}), PAGES_AT_ONCE):
