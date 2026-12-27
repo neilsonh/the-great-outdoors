@@ -77,6 +77,7 @@ local function trail_kind(t)
     local hw = t.highway
     if hw == 'path' or hw == 'bridleway' then return hw end
     if hw == 'footway' and not FOOTWAY_IN_TOWN[t.footway] then return 'footway' end
+    if hw == 'cycleway' and (t['mtb:scale'] or t['mtb:scale:imba']) then return 'cycleway' end
     if hw == 'track' and (t['mtb:scale'] or t['mtb:scale:imba'] or t.sac_scale or t.name) then return 'track' end
     return nil
 end

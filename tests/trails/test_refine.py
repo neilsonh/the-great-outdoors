@@ -39,8 +39,16 @@ class TrailRulesTests(unittest.TestCase):
 
     def way(self, way_id, name, west, east, kind="path", lat=38.6, **columns):
         self.conn.execute(
-            "INSERT INTO src_osm.trails (way_id, kind, name, mtb_scale, sac_scale, geom) VALUES (%s, %s, %s, %s, %s, %s)",
-            (way_id, kind, name, columns.get("mtb_scale"), columns.get("sac_scale"), line(west, east, lat)),
+            "INSERT INTO src_osm.trails (way_id, kind, name, mtb_scale, sac_scale, surface, geom) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (
+                way_id,
+                kind,
+                name,
+                columns.get("mtb_scale"),
+                columns.get("sac_scale"),
+                columns.get("surface"),
+                line(west, east, lat),
+            ),
         )
 
     def route(self, relation_id, name, west, east, route="hiking"):
@@ -65,6 +73,26 @@ class TrailRulesTests(unittest.TestCase):
         row = self.conn.execute("SELECT use, mtb_scale, length_m FROM trails WHERE name = 'Slickrock Trail'").fetchone()
         self.assertEqual(row[:2], ("mountain biking", "3"))
         self.assertGreater(row[2], 1500)
+
+    def test_a_bike_only_trail_counts_when_graded_and_a_paved_or_ungraded_bike_path_does_not(self):
+        self.way(11, "Vertigo", -109.60, -109.59, kind="cycleway", mtb_scale="2", surface="ground")
+        self.way(12, "River Parkway", -109.50, -109.49, kind="cycleway", surface="asphalt")
+        self.way(13, "City Bikeway", -109.40, -109.39, kind="cycleway", mtb_scale="0", surface="concrete")
+        self.way(14, "Creek Bikeway", -109.30, -109.29, kind="cycleway", mtb_scale="0", surface="wood")
+        self.way(15, "Skinny Line", -109.20, -109.19, kind="cycleway", mtb_scale="4", surface="wood")
+        self.build()
+        self.assertEqual(
+            self.conn.execute("SELECT name, use FROM trails ORDER BY name DESC").fetchall(),
+            [("Vertigo", "mountain biking"), ("Skinny Line", "mountain biking")],
+        )
+
+    def test_a_trail_keeps_its_id_when_an_older_bike_only_piece_joins_it(self):
+        self.way(20, "Rush Trail", -109.60, -109.59)
+        self.build()
+        before = self.conn.execute("SELECT id FROM trails").fetchall()
+        self.way(10, "Rush Trail", -109.59, -109.58, kind="cycleway", mtb_scale="2")
+        self.build()
+        self.assertEqual(self.conn.execute("SELECT id FROM trails WHERE status = 'active'").fetchall(), before)
 
     def test_the_same_name_far_apart_is_two_trails(self):
         self.way(11, "Blue Trail", -109.60, -109.59)

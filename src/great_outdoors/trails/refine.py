@@ -16,7 +16,10 @@ SAME_TRAIL_GAP = 0.002
 SAME_AS_ROUTE_GAP = 0.001
 SAME_AS_ROUTE_LIKENESS = 0.9
 A_TRAIL = """name IS NOT NULL AND (kind IN ('path', 'footway', 'bridleway')
-    OR (kind = 'track' AND COALESCE(mtb_scale, mtb_scale_imba, sac_scale) IS NOT NULL))"""
+    OR (kind = 'track' AND COALESCE(mtb_scale, mtb_scale_imba, sac_scale) IS NOT NULL)
+    OR (kind = 'cycleway' AND COALESCE(mtb_scale, mtb_scale_imba) IS NOT NULL
+        AND COALESCE(surface, '') !~ '^(asphalt|concrete|paved|paving_stones|chipseal)'
+        AND NOT (surface IS NOT DISTINCT FROM 'wood' AND COALESCE(mtb_scale, mtb_scale_imba) = '0')))"""
 ROUTES = f"""
 INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
 SELECT '{ROUTE}', relation_id::text, name, ST_PointOnSurface(geom), geom,
@@ -38,7 +41,7 @@ WITH pieces AS (
            ST_ClusterDBSCAN(geom, {SAME_TRAIL_GAP}, 1) OVER (PARTITION BY match_name(name)) AS part
     FROM src_osm.trails WHERE {A_TRAIL}
 )
-SELECT MIN(way_id)::text AS source_id, mode() WITHIN GROUP (ORDER BY name) AS name, ST_Collect(geom) AS geom,
+SELECT (array_agg(way_id ORDER BY kind = 'cycleway', way_id))[1]::text AS source_id, mode() WITHIN GROUP (ORDER BY name) AS name, ST_Collect(geom) AS geom,
        array_agg(way_id) AS way_ids, COUNT(*) AS pieces, ROUND(SUM(ST_Length(geom::geography))) AS length_m,
        MAX(sac_scale) AS sac_scale, MAX(mtb_scale) AS mtb_scale, MAX(mtb_scale_imba) AS mtb_scale_imba,
        mode() WITHIN GROUP (ORDER BY surface) AS surface,

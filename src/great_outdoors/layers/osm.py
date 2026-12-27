@@ -8,6 +8,8 @@ EXTRACT = "us-latest.osm.pbf"
 FILTER = [
     "r/route=mtb,hiking,foot,ski,piste,bicycle",
     "w/highway=path,footway,bridleway,track",
+    "w/mtb:scale",
+    "w/mtb:scale:imba",
     "w/piste:type",
     "nwr/highway=trailhead",
     "nwr/natural=hot_spring",
