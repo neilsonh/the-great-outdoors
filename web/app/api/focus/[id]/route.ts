@@ -1,8 +1,9 @@
 import { database } from "@/lib/db";
 import { FOCUS_KINDS, fanOut } from "@/lib/focus";
 import { MODES, modesOf } from "@/lib/kinds";
+import { BIKING_SQL, HIKING_SQL, openTo } from "@/lib/trail-use";
 
-const USE = `(t.kind <> 'trail' OR CASE WHEN $2 = 'biking' THEN t.facts->>'use' = 'mountain biking' OR t.facts->>'bicycle' = 'true' ELSE t.facts->>'use' = 'hiking' END)`;
+const USE = openTo("$2");
 const INSIDE = `
   SELECT t.* FROM area a JOIN things t ON t.parent_id = a.id WHERE (a.kind = 'ski_area' OR t.kind = 'campground') AND t.status = 'active'
   UNION
@@ -30,8 +31,8 @@ ORDER BY (t.kind = ANY($4)), f.amount DESC NULLS LAST, (t.facts->>'length_m')::n
 const HIKES = `
 SELECT trail_id, trip, trip_m, (facts->>'climb_m')::float AS climb_m, facts ? 'permit' AS permit, facts ? 'ropes' AS ropes FROM hikes WHERE area_id = $1`;
 const COUNTS = `${AREA}
-SELECT t.kind, t.kind = 'trail' AND t.facts->>'use' = 'hiking' AS hike,
-       t.kind = 'trail' AND (t.facts->>'use' = 'mountain biking' OR t.facts->>'bicycle' = 'true') AS bike, count(*)::int AS count
+SELECT t.kind, t.kind = 'trail' AND ${HIKING_SQL} AS hike,
+       t.kind = 'trail' AND ${BIKING_SQL} AS bike, count(*)::int AS count
 FROM (${INSIDE}) t GROUP BY 1, 2, 3`;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

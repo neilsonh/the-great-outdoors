@@ -1,4 +1,5 @@
 import { LEVEL } from "./levels.ts";
+import { trailMode } from "./trail-use.ts";
 
 export type Mode = "camping" | "hiking" | "biking" | "climbing" | "skiing" | "hot_springs" | "permits";
 
@@ -142,7 +143,11 @@ export function shows(modes: Mode[], kind: string) {
   return kind === "recreation_area" || MODES.some((m) => modes.includes(m.id) && m.kinds.includes(kind));
 }
 
-export function modesFor(kind: string, current: Mode[]): Mode[] {
+export function modesFor(kind: string, current: Mode[], facts?: Record<string, unknown>): Mode[] {
+  if (kind === "trail" && facts) {
+    const needed = trailMode(facts, current);
+    return current.includes(needed) ? current : toggled(current, needed);
+  }
   const wanted = MODES.find((m) => m.kinds.includes(kind))?.id;
   return shows(current, kind) || !wanted ? current : toggled(current, wanted);
 }

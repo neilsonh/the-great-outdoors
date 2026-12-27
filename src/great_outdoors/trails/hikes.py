@@ -252,7 +252,7 @@ def lines_of(shape):
 AREA_TRAILS = """
 SELECT t.id, t.name, ST_AsGeoJSON(t.shape, 7)::jsonb
 FROM things t JOIN things a ON a.id = %s AND t.shape && a.shape AND ST_Intersects(t.shape, a.shape)
-WHERE t.kind = 'trail' AND t.status = 'active' AND t.name IS NOT NULL AND t.facts->>'use' = 'hiking'
+WHERE t.kind = 'trail' AND t.status = 'active' AND t.name IS NOT NULL AND t.facts->>'hiking' = 'true'
 """
 AREA_TRAILHEADS = """
 SELECT t.id, ST_X(t.geom), ST_Y(t.geom)

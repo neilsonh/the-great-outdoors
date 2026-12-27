@@ -1,6 +1,7 @@
 import { database } from "@/lib/db";
 import { modeOf } from "@/lib/kinds";
 import { nearKinds, type Near } from "@/lib/listing";
+import { openTo } from "@/lib/trail-use";
 
 const NEAR = `
 WITH box AS (SELECT ST_MakeEnvelope($1, $2, $3, $4, 4326) AS b),
@@ -10,7 +11,7 @@ hits AS (
          EXISTS (SELECT 1 FROM popularity f WHERE f.thing_id = t.id AND f.popular) AS popular
   FROM box, things t LEFT JOIN hikes h ON h.trail_id = t.id
   WHERE t.status = 'active' AND t.name IS NOT NULL AND t.kind = ANY($5) AND (t.geom && b OR t.shape && b)
-    AND (t.kind <> 'trail' OR CASE WHEN $6 = 'biking' THEN t.facts->>'use' = 'mountain biking' OR t.facts->>'bicycle' = 'true' ELSE t.facts->>'use' = 'hiking' END)
+    AND ${openTo("$6")}
     AND ($6 <> 'hiking' OR h.trail_id IS NOT NULL
          OR NOT EXISTS (SELECT 1 FROM things a WHERE a.id IN (SELECT area_id FROM hikes) AND a.shape && t.geom AND ST_Intersects(a.shape, t.geom)))
 )

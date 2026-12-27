@@ -20,33 +20,56 @@ A_TRAIL = """name IS NOT NULL AND (kind IN ('path', 'footway', 'bridleway')
     OR (kind = 'cycleway' AND COALESCE(mtb_scale, mtb_scale_imba) IS NOT NULL
         AND COALESCE(surface, '') !~ '^(asphalt|concrete|paved|paving_stones|chipseal)'
         AND NOT (surface IS NOT DISTINCT FROM 'wood' AND COALESCE(mtb_scale, mtb_scale_imba) = '0')))"""
+ALLOWED = "('yes', 'designated', 'permissive', 'permit')"
+MOTOR_ROAD = f"""kind = 'track' AND (COALESCE(tags->>'4wd_only', '') IN ('yes', 'recommended')
+    OR COALESCE(tags->>'motor_vehicle', '') IN {ALLOWED})"""
+WALKABLE = f"""CASE WHEN foot IN {ALLOWED} THEN true WHEN foot IN ('no', 'private') THEN false
+    ELSE NOT (COALESCE(mtb_scale, mtb_scale_imba) IS NOT NULL
+              AND (kind = 'cycleway' OR bicycle IS NOT DISTINCT FROM 'designated')) END"""
 ROUTES = f"""
 INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
 SELECT '{ROUTE}', relation_id::text, name, ST_PointOnSurface(geom), geom,
        jsonb_strip_nulls(jsonb_build_object(
            'use', CASE WHEN route = 'mtb' THEN 'mountain biking' ELSE 'hiking' END, 'network', network,
+           'hiking', route <> 'mtb' OR COALESCE(on_it.hiking, false), 'biking', route = 'mtb',
+           'four_wheel', CASE WHEN route = 'mtb' AND on_it.four_wheel THEN true END,
            'mtb_scale', mtb_scale, 'mtb_scale_imba', mtb_scale_imba, 'website', tags->>'website',
            'length_m', ROUND(ST_Length(geom::geography)))),
        jsonb_strip_nulls(jsonb_build_object(
            'name', CASE WHEN name IS NOT NULL THEN 'osm' END, 'location', 'osm', 'use', 'osm', 'length_m', 'osm',
            'network', CASE WHEN network IS NOT NULL THEN 'osm' END,
            'mtb_scale', CASE WHEN mtb_scale IS NOT NULL THEN 'osm' END))
-FROM src_osm.routes WHERE route = ANY(%s) AND geom IS NOT NULL
+FROM src_osm.routes r
+LEFT JOIN LATERAL (
+    SELECT SUM(w.length_m) FILTER (WHERE w.hiking) * 2 >= SUM(w.length_m) AS hiking,
+           SUM(w.length_m) FILTER (WHERE w.four_wheel) * 2 > SUM(w.length_m) AS four_wheel
+    FROM way_trails w
+    WHERE r.route = 'mtb' AND ST_DWithin(r.geom, w.geom, {SAME_AS_ROUTE_GAP})
+      AND name_likeness(w.name, r.name) >= {SAME_AS_ROUTE_LIKENESS}
+) on_it ON true
+WHERE route = ANY(%s) AND geom IS NOT NULL
 """
 WAY_TRAILS = f"""
 CREATE TEMP TABLE way_trails AS
 WITH pieces AS (
     SELECT way_id, name, kind, sac_scale, mtb_scale, mtb_scale_imba, bicycle, surface, geom,
+           ST_Length(geom::geography) AS meters, {MOTOR_ROAD} AS motor, {WALKABLE} AS walkable,
            match_name(name) AS key,
            ST_ClusterDBSCAN(geom, {SAME_TRAIL_GAP}, 1) OVER (PARTITION BY match_name(name)) AS part
     FROM src_osm.trails WHERE {A_TRAIL}
-)
+), joined AS (
 SELECT (array_agg(way_id ORDER BY kind = 'cycleway', way_id))[1]::text AS source_id, mode() WITHIN GROUP (ORDER BY name) AS name, ST_Collect(geom) AS geom,
-       array_agg(way_id) AS way_ids, COUNT(*) AS pieces, ROUND(SUM(ST_Length(geom::geography))) AS length_m,
+       array_agg(way_id) AS way_ids, COUNT(*) AS pieces, ROUND(SUM(meters)) AS length_m,
        MAX(sac_scale) AS sac_scale, MAX(mtb_scale) AS mtb_scale, MAX(mtb_scale_imba) AS mtb_scale_imba,
        mode() WITHIN GROUP (ORDER BY surface) AS surface,
-       bool_or(bicycle IN ('yes', 'designated', 'permissive')) AS bicycle
+       bool_or(bicycle IN {ALLOWED}) AS bicycle, bool_and(bicycle IS NOT DISTINCT FROM 'no') AS no_bikes,
+       COALESCE(SUM(meters) FILTER (WHERE motor), 0) * 2 > SUM(meters) AS four_wheel,
+       COALESCE(SUM(meters) FILTER (WHERE walkable), 0) * 2 >= SUM(meters) AS walkable
 FROM pieces WHERE key IS NOT NULL GROUP BY key, part
+)
+SELECT *, walkable AND (NOT four_wheel OR no_bikes) AS hiking,
+       COALESCE(mtb_scale, mtb_scale_imba) IS NOT NULL OR COALESCE(bicycle, false) OR four_wheel AND NOT no_bikes AS biking
+FROM joined
 """
 FORGET_OLD_JOINS = f"DELETE FROM thing_sources WHERE source = '{WAYS}' AND matched_by <> %s"
 JOIN_ROUTES = f"""
@@ -64,7 +87,8 @@ INSERT INTO stage (source, source_id, name, geom, shape, facts, field_sources)
 SELECT '{WAYS}', w.source_id, w.name, ST_PointOnSurface(w.geom), w.geom,
        jsonb_strip_nulls(jsonb_build_object(
            'use', CASE WHEN w.mtb_scale IS NOT NULL OR w.mtb_scale_imba IS NOT NULL THEN 'mountain biking'
-                       ELSE 'hiking' END,
+                       WHEN w.hiking THEN 'hiking' WHEN w.biking THEN 'mountain biking' END,
+           'hiking', w.hiking, 'biking', w.biking, 'four_wheel', CASE WHEN w.four_wheel THEN true END,
            'sac_scale', w.sac_scale, 'mtb_scale', w.mtb_scale, 'mtb_scale_imba', w.mtb_scale_imba,
            'surface', w.surface, 'bicycle', w.bicycle, 'pieces', w.pieces, 'length_m', w.length_m)),
        jsonb_strip_nulls(jsonb_build_object(
@@ -114,7 +138,9 @@ CREATE OR REPLACE VIEW trails AS
 SELECT t.id, t.name, t.status, t.facts->>'use' AS use, t.facts->>'network' AS network,
        (t.facts->>'length_m')::integer AS length_m, t.facts->>'sac_scale' AS sac_scale,
        t.facts->>'mtb_scale' AS mtb_scale, t.facts->>'mtb_scale_imba' AS mtb_scale_imba,
-       t.facts->>'surface' AS surface, (t.facts->>'bicycle')::boolean AS bicycle, t.geom, t.shape
+       t.facts->>'surface' AS surface, (t.facts->>'bicycle')::boolean AS bicycle, t.geom, t.shape,
+       (t.facts->>'hiking')::boolean AS hiking, (t.facts->>'biking')::boolean AS biking,
+       COALESCE((t.facts->>'four_wheel')::boolean, false) AS four_wheel
 FROM things t WHERE t.kind = '{TRAIL}';
 CREATE OR REPLACE VIEW trailheads AS
 SELECT t.id, t.name, t.status, t.facts->>'operator' AS operator, t.facts->>'fee' AS fee, t.geom
@@ -132,11 +158,11 @@ def build(conn, log=print):
     build_id = things.start_build(conn, BUILD)
     counts = {}
     things.empty_stage(conn)
-    conn.execute(ROUTES, (list(TRAIL_ROUTES),))
-    counts["routes_added"] = things.apply(conn, TRAIL, build_id)
     conn.execute("DROP TABLE IF EXISTS way_trails")
     conn.execute(WAY_TRAILS)
     conn.execute("CREATE INDEX ON way_trails USING gist (geom)")
+    conn.execute(ROUTES, (list(TRAIL_ROUTES),))
+    counts["routes_added"] = things.apply(conn, TRAIL, build_id)
     conn.execute(FORGET_OLD_JOINS, (things.OWN_RECORD,))
     counts["named_trails_on_a_route"] = conn.execute(
         JOIN_ROUTES, (things.NAME_AND_DISTANCE, list(TRAIL_ROUTES))

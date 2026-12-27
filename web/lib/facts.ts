@@ -1,3 +1,4 @@
+import { usesOf } from "./trail-use.ts";
 import type { Thing } from "./thing.ts";
 
 const MANAGERS: Record<string, string> = {
@@ -62,7 +63,7 @@ export function factRows(thing: Thing): { label: string; value: string }[] {
   const number = (key: string) => (typeof f[key] === "number" ? (f[key] as number) : null);
   if (thing.kind === "trail") {
     rows.push(["Length", number("length_m") ? miles(number("length_m")!) : null]);
-    rows.push(["Use", text(f.use)]);
+    rows.push(["Use", usesOf(f)]);
     rows.push(["Surface", text(f.surface)]);
     rows.push(["Bike difficulty", text(f.mtb_scale_imba) ?? text(f.mtb_scale)]);
   }

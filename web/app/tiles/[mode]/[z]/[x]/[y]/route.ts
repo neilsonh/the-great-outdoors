@@ -2,6 +2,7 @@ import { PARK_LAYER_AROUND, STATE_LOGO } from "@/lib/booking";
 import { database } from "@/lib/db";
 import { CLIMB_TYPES } from "@/lib/grades";
 import { MODES, kindsAt } from "@/lib/kinds";
+import { openTo } from "@/lib/trail-use";
 
 const LAST_GROUP_ZOOM = 16;
 
@@ -41,9 +42,7 @@ WITH env AS (
   FROM things t, env
   WHERE t.status = 'active' AND t.shape && env.b AND t.kind = ANY($5)
     AND (t.kind <> 'trail' OR (t.facts->>'length_m')::numeric >= $7)
-    AND (t.kind <> 'trail' OR CASE $8 WHEN 'biking'
-          THEN t.facts->>'use' = 'mountain biking' OR t.facts->>'bicycle' = 'true'
-          ELSE t.facts->>'use' = 'hiking' END)
+    AND ${openTo("$8")}
 )
 SELECT COALESCE((SELECT ST_AsMVT(places, 'places', 4096, 'geom') FROM places WHERE geom IS NOT NULL), '') ||
        COALESCE((SELECT ST_AsMVT(lines, 'lines', 4096, 'geom') FROM lines WHERE geom IS NOT NULL), '') AS tile

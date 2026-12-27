@@ -11,8 +11,9 @@ import { Stats } from "@/components/stats";
 import { ListSections, type ListSection } from "@/components/thing-list";
 import { accessLabel, factRows, link, managerName, miles, splitFacts, summary } from "@/lib/facts";
 import { badgeOf } from "@/lib/badges";
-import { MARK_OF } from "@/lib/marks";
-import { KIND, brightOf, type Mode } from "@/lib/kinds";
+import { MARK_OF, MODE_MARK } from "@/lib/marks";
+import { BRIGHT, KIND, brightOf, type Mode } from "@/lib/kinds";
+import { FOUR_WHEEL_LABEL, trailMode } from "@/lib/trail-use";
 import { hikeLine, type HikeSort } from "@/lib/hike";
 import { DANGER } from "@/lib/layers";
 import { gradeSpread, typeLabels, type GradeCount } from "@/lib/grades";
@@ -169,13 +170,14 @@ export function PlacePanel({
   const kind = KIND[thing.kind];
   const rows = factRows(thing);
   const { stats, rest } = splitFacts(rows);
-  const tone = brightOf(thing.kind);
+  const trailLook = thing.kind === "trail" ? trailMode(thing.facts, modes) : null;
+  const tone = trailLook ? BRIGHT[trailLook] : brightOf(thing.kind);
   const url = link(thing);
   const badge = badgeOf(thing);
   const land = [thing.public_land, managerName(thing.manager)].filter(Boolean).join(" · ");
-  const mark = MARK_OF[thing.kind] ?? (thing.kind.startsWith("ski") ? "snowflake" : thing.kind === "trail" ? "signpost" : "peak");
+  const mark = MARK_OF[thing.kind] ?? (thing.kind.startsWith("ski") ? "snowflake" : trailLook ? MODE_MARK[trailLook] : "peak");
   const name = thing.name ?? `Unnamed ${(kind?.label ?? "place").toLowerCase()}`;
-  const label = kind?.label ?? thing.kind;
+  const label = thing.facts.four_wheel === true ? FOUR_WHEEL_LABEL : (kind?.label ?? thing.kind);
   const ownRuns = thing.kind === "ski_area" && modes.includes("skiing");
   const listing: ListSection[] | null =
     inside &&

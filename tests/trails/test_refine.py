@@ -1,6 +1,8 @@
 import os
 import unittest
 
+from psycopg.types.json import Jsonb
+
 from great_outdoors.core import pg
 from great_outdoors.trails import refine
 from tests.core.test_pg import URL
@@ -39,7 +41,7 @@ class TrailRulesTests(unittest.TestCase):
 
     def way(self, way_id, name, west, east, kind="path", lat=38.6, **columns):
         self.conn.execute(
-            "INSERT INTO src_osm.trails (way_id, kind, name, mtb_scale, sac_scale, surface, geom) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            "INSERT INTO src_osm.trails (way_id, kind, name, mtb_scale, sac_scale, surface, bicycle, foot, tags, geom) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 way_id,
                 kind,
@@ -47,6 +49,9 @@ class TrailRulesTests(unittest.TestCase):
                 columns.get("mtb_scale"),
                 columns.get("sac_scale"),
                 columns.get("surface"),
+                columns.get("bicycle"),
+                columns.get("foot"),
+                Jsonb(columns.get("tags", {})),
                 line(west, east, lat),
             ),
         )
@@ -93,6 +98,55 @@ class TrailRulesTests(unittest.TestCase):
         self.way(10, "Rush Trail", -109.59, -109.58, kind="cycleway", mtb_scale="2")
         self.build()
         self.assertEqual(self.conn.execute("SELECT id FROM trails WHERE status = 'active'").fetchall(), before)
+
+    def uses(self):
+        rows = self.conn.execute("SELECT name, hiking, biking, four_wheel FROM trails ORDER BY name").fetchall()
+        return {name: tuple(rest) for name, *rest in rows}
+
+    def test_a_trail_is_listed_under_every_use_it_is_open_to(self):
+        self.way(11, "Shared", -109.1, -109.09, mtb_scale="1", foot="yes")
+        self.way(12, "Graded", -109.2, -109.19, mtb_scale="1")
+        self.way(13, "Bikes Only", -109.3, -109.29, mtb_scale="1", foot="no", bicycle="designated")
+        self.way(14, "Flow", -109.4, -109.39, mtb_scale="1", bicycle="designated")
+        self.way(15, "Quiet", -109.5, -109.49)
+        self.way(16, "Horses", -109.6, -109.59, kind="bridleway", foot="no", bicycle="no")
+        self.build()
+        self.assertEqual(
+            self.uses(),
+            {
+                "Shared": (True, True, False),
+                "Graded": (True, True, False),
+                "Bikes Only": (False, True, False),
+                "Flow": (False, True, False),
+                "Quiet": (True, False, False),
+                "Horses": (False, False, False),
+            },
+        )
+
+    def test_a_road_mostly_open_to_vehicles_is_a_hike_only_when_bikes_are_banned(self):
+        jeep = {"kind": "track", "sac_scale": "hiking", "tags": {"4wd_only": "yes"}}
+        self.way(11, "White Rim Road", -109.9, -109.8, foot="permit", bicycle="permit", **jeep)
+        self.way(12, "Butler Flat Road", -109.7, -109.6, **jeep)
+        self.way(13, "Closed Wash Road", -109.5, -109.4, bicycle="no", **jeep)
+        self.way(14, "Mostly Trail", -109.3, -109.2)
+        self.way(15, "Mostly Trail", -109.2, -109.19, **jeep)
+        self.build()
+        self.assertEqual(
+            self.uses(),
+            {
+                "White Rim Road": (False, True, True),
+                "Butler Flat Road": (False, True, True),
+                "Closed Wash Road": (True, False, True),
+                "Mostly Trail": (True, False, False),
+            },
+        )
+
+    def test_a_bike_route_is_a_hike_only_when_the_trail_under_it_is(self):
+        self.route(1, "Whole Enchilada", -109.4, -109.3, route="mtb")
+        self.route(2, "Slickrock", -109.6, -109.5, route="mtb")
+        self.way(11, "Whole Enchilada", -109.4, -109.3, mtb_scale="3", foot="yes")
+        self.build()
+        self.assertEqual(self.uses(), {"Slickrock": (False, True, False), "Whole Enchilada": (True, True, False)})
 
     def test_the_same_name_far_apart_is_two_trails(self):
         self.way(11, "Blue Trail", -109.60, -109.59)

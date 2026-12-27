@@ -28,6 +28,7 @@ import { mediumOf, type Snap } from "@/lib/sheet";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
 import { databaseHealth, tileRetry } from "@/lib/tile-retry";
+import { FOUR_WHEEL_LABEL, trailMode } from "@/lib/trail-use";
 import { usePhone } from "@/lib/use-phone";
 import { PARK_LAYERS } from "@/lib/park-layers";
 
@@ -367,7 +368,7 @@ export function Explorer() {
         setThing(found);
         setLoading(false);
         if (!found) return;
-        setModes((current) => modesFor(found.kind, current));
+        setModes((current) => modesFor(found.kind, current, found.facts));
         const instance = map.current!;
         const within = inside.current.area !== null && (found.parent?.id === inside.current.area || inside.current.ids.has(found.id));
         if (AREA_KINDS.includes(found.kind)) setArea({ id: found.id, name: found.name });
@@ -633,12 +634,12 @@ export function Explorer() {
                     onClick={() => choose(hit)}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-raised"
                   >
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: isTown(hit) ? "var(--color-ink-muted)" : brightOf(hit.kind) }}>
-                      <Mark name={isTown(hit) ? "pin" : hit.kind === "recreation_area" ? "peak" : hit.kind.startsWith("ski") ? "snowflake" : (MARK_OF[hit.kind] ?? "signpost")} className="size-3.5" />
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full text-bg" style={{ background: isTown(hit) ? "var(--color-ink-muted)" : hit.kind === "trail" ? BRIGHT[trailMode(hit, modes)] : brightOf(hit.kind) }}>
+                      <Mark name={isTown(hit) ? "pin" : hit.kind === "recreation_area" ? "peak" : hit.kind.startsWith("ski") ? "snowflake" : (MARK_OF[hit.kind] ?? MODE_MARK[trailMode(hit, modes)])} className="size-3.5" />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{hit.name}</span>
                     <span className="shrink-0 text-xs text-ink-faint">
-                      {[isTown(hit) ? "Town" : KIND[hit.kind]?.label, hit.state].filter(Boolean).join(", ")}
+                      {[isTown(hit) ? "Town" : hit.four_wheel ? FOUR_WHEEL_LABEL : KIND[hit.kind]?.label, hit.state].filter(Boolean).join(", ")}
                     </span>
                   </button>
                 </li>
