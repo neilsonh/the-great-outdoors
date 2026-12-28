@@ -80,12 +80,12 @@ function drawBadge(instance: MapLibre, id: string) {
   image.src = url;
 }
 
-function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number, point: [number, number]) {
+function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number, point: [number, number], always = false) {
   const wide = window.innerWidth >= 768;
   const more = Math.min(room, MOST_FAN_ROOM);
   const padding = wide ? { top: 80 + more, bottom: 80 + more, right: 80 + more, left: 460 + more } : phonePadding();
   const camera = instance.cameraForBounds([bounds[0], bounds[1], bounds[2], bounds[3]], { padding, maxZoom: 14 });
-  if (camera?.zoom !== undefined && camera.zoom < instance.getZoom() && instance.getBounds().contains(point)) return;
+  if (!always && camera?.zoom !== undefined && camera.zoom < instance.getZoom() && instance.getBounds().contains(point)) return;
   instance.fitBounds([bounds[0], bounds[1], bounds[2], bounds[3]], { padding, maxZoom: 14, duration: 900 });
 }
 
@@ -131,6 +131,8 @@ export function Explorer() {
   const [searching, setSearching] = useState(false);
   const [sort, setSort] = useState<HikeSort>("shortest");
   const onHike = useRef(false);
+  const sought = useRef<string | null>(null);
+  const [searches, setSearches] = useState(0);
   const loaded = useRef(new Map<string, Promise<Thing | null>>());
   const phone = usePhone();
 
@@ -381,13 +383,15 @@ export function Explorer() {
           instance.fitBounds([w, s, e, n], { padding: around, maxZoom: 15.5, duration: 700 });
           return;
         }
-        if (within && instance.getBounds().contains([found.lon, found.lat])) return;
+        const always = sought.current === found.id;
+        sought.current = null;
+        if (!always && within && instance.getBounds().contains([found.lon, found.lat])) return;
         const wide = window.innerWidth >= 768;
         const padding = wide ? { top: 80, bottom: 80, right: 80, left: 460 } : phonePadding();
         if (found.bounds) {
           framed.current = { id: found.id, bounds: found.bounds };
-          frameArea(instance, found.bounds, 0, [found.lon, found.lat]);
-        } else if (!instance.getBounds().contains([found.lon, found.lat]) || instance.getZoom() < KIND[found.kind].minZoom) {
+          frameArea(instance, found.bounds, 0, [found.lon, found.lat], always);
+        } else if (always || !instance.getBounds().contains([found.lon, found.lat]) || instance.getZoom() < KIND[found.kind].minZoom) {
           instance.flyTo({ center: [found.lon, found.lat], zoom: Math.max(instance.getZoom(), KIND[found.kind].minZoom + 1.5, 11), padding, duration: 1100 });
         }
       })
@@ -395,7 +399,7 @@ export function Explorer() {
     return () => {
       gone = true;
     };
-  }, [selected, load]);
+  }, [selected, load, searches]);
 
   const areaId = area?.id ?? null;
   useEffect(() => {
@@ -456,7 +460,11 @@ export function Explorer() {
     setQuery("");
     setSearching(false);
     setFound({ query: "", hits: [] });
-    if (!isTown(hit)) return open(hit.id);
+    if (!isTown(hit)) {
+      sought.current = hit.id;
+      setSearches((n) => n + 1);
+      return open(hit.id);
+    }
     open(null);
     if (!map.current) return;
     const pin = document.createElement("div");
