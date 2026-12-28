@@ -198,7 +198,7 @@ export function Explorer() {
     const firstModes = modesOf(new URLSearchParams(window.location.search).get("mode"));
     const instance = new maplibregl.Map({
       container: container.current!,
-      style: mapStyle({ basemap: "terrain", tilted: false, modes: firstModes, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, trip: null, origin: window.location.origin }),
+      style: mapStyle({ basemap: "terrain", tilted: false, modes: firstModes, layers: firstLayers, landSelected: null, roadSelected: null, focus: null, selected: first, trip: null, line: null, origin: window.location.origin }),
       ...START,
       minZoom: 3,
       maxZoom: 17,
@@ -297,20 +297,21 @@ export function Explorer() {
   const landSelected = spot?.landId ?? null;
   const roadSelected = spot?.roadId ?? null;
   const trip = (selected && thing?.id === selected && thing.hike?.path) || null;
+  const line = (selected && !trip && thing?.id === selected && thing.line) || null;
   const shownFocus = focus && focus.id === area?.id ? focus : null;
   useEffect(() => {
     if (!styled.current) {
       styled.current = true;
       return;
     }
-    map.current?.setStyle(mapStyle({ basemap, tilted, modes, layers, landSelected, roadSelected, focus: shownFocus, selected, trip, origin: window.location.origin }), { diff: true });
+    map.current?.setStyle(mapStyle({ basemap, tilted, modes, layers, landSelected, roadSelected, focus: shownFocus, selected, trip, line, origin: window.location.origin }), { diff: true });
     const url = new URL(window.location.href);
     url.searchParams.set("mode", modes.join());
     const shown = layersParam(layers);
     if (shown) url.searchParams.set("layers", shown);
     else url.searchParams.delete("layers");
     window.history.replaceState(null, "", url);
-  }, [basemap, tilted, modes, layers, landSelected, roadSelected, shownFocus, selected, trip]);
+  }, [basemap, tilted, modes, layers, landSelected, roadSelected, shownFocus, selected, trip, line]);
 
   useEffect(() => {
     const instance = map.current;

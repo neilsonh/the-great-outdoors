@@ -31,6 +31,7 @@ export type Thing = {
   trails: { id: string; name: string | null; length_m: number | null }[];
   nights: Night[];
   path: { meters: number; points: [number, number][] } | null;
+  line: [number, number][][] | null;
   hike: Hike | null;
   popular: boolean;
   photo: Photo | null;
@@ -114,6 +115,10 @@ SELECT meters, json_agg(json_build_array(ROUND(ST_X(p)::numeric, 6), ROUND(ST_Y(
 FROM steps, generate_series(0, n) i, ST_LineInterpolatePoint(g, i::float / n) p
 GROUP BY meters
 `;
+const LINE = `
+SELECT ST_AsGeoJSON(ST_Multi(ST_Simplify(shape, 0.0003, true)), 4)::jsonb->'coordinates' AS line
+FROM things WHERE id = $1 AND kind = 'trail' AND shape IS NOT NULL
+`;
 const HIKE = `
 SELECT h.trip, h.trip_m, (h.facts->>'climb_m')::float AS climb_m, h.facts ? 'permit' AS permit, h.facts ? 'ropes' AS ropes,
        h.facts->>'dogs' AS dogs, h.facts->>'description' AS description, COALESCE(h.facts->'sights', '[]') AS sights, h.facts->'profile' AS profile,
@@ -146,8 +151,8 @@ export async function loadThing(id: string): Promise<Thing | null> {
   const db = database();
   const climbing = /^(AR|CR)-/.test(id);
   const trail = id.startsWith("TR-");
-  const [thing, avalanche, fire, inside, trails, nights, children, grades, path, hike] = await Promise.all(
-    [THING, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null, trail ? HIKE : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
+  const [thing, avalanche, fire, inside, trails, nights, children, grades, path, line, hike] = await Promise.all(
+    [THING, AVALANCHE, FIRE, INSIDE, TRAILS, NIGHTS, CHILDREN, climbing ? GRADES : null, trail ? PATH : null, trail ? LINE : null, trail ? HIKE : null].map((sql) => (sql ? db.query(sql, [id]) : { rows: [] })),
   );
   if (thing.rows.length === 0) return null;
   return {
@@ -159,6 +164,7 @@ export async function loadThing(id: string): Promise<Thing | null> {
     nights: nights.rows,
     children: standouts(children.rows),
     grades: grades.rows,
+    line: line.rows[0]?.line ?? null,
     hike: hike.rows[0] ?? null,
     path: path.rows[0] ? { meters: Number(path.rows[0].meters), points: path.rows[0].points.map((p: [string, string]) => p.map(Number)) } : null,
   };

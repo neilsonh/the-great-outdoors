@@ -10,7 +10,7 @@ import { DISC_SIZE, DOT_RADIUS, HAS_MARK, MARK_ZOOM, discImage } from "@/lib/mar
 import { DANGER, FIRE, SNOW, SNOW_STEPS, UNRATED, VEHICLES, type LayerId } from "@/lib/layers";
 
 export type Basemap = "terrain" | "satellite";
-export type StyleOptions = { basemap: Basemap; tilted: boolean; modes: Mode[]; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; trip: [number, number][] | null; origin: string };
+export type StyleOptions = { basemap: Basemap; tilted: boolean; modes: Mode[]; layers: LayerId[]; landSelected: number | null; roadSelected: number | null; focus: Focus | null; selected: string | null; trip: [number, number][] | null; line: [number, number][][] | null; origin: string };
 
 type ModeOptions = StyleOptions & { mode: Mode };
 
@@ -266,6 +266,15 @@ const faded = (o: StyleOptions, l: Layer): Layer => {
   if (!o.trip || l.type !== "line" || String(l.id).endsWith("-hit")) return l;
   return { ...l, paint: { ...(l.paint as Layer), "line-opacity": FADED } };
 };
+
+function farLine(o: StyleOptions): Layer[] {
+  if (!o.line) return [];
+  const line = { type: "line", source: "far-line", maxzoom: LEVEL.trail + 1, layout: { "line-cap": "round", "line-join": "round" } };
+  return [
+    { ...line, id: "far-line-casing", paint: { "line-color": "#ffffff", "line-width": 7 } },
+    { ...line, id: "far-line", paint: { "line-color": CHOSEN, "line-width": 4.5 } },
+  ];
+}
 
 function trip(o: StyleOptions): Layer[] {
   if (!o.trip) return [];
@@ -618,6 +627,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       areas: { type: "vector", tiles: [`${o.origin}/tiles/areas/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 14 },
       ...(o.focus && { "focus-things": { type: "geojson", data: o.focus.things } }),
       ...(o.trip && { trip: { type: "geojson", data: tripData(o.trip) } }),
+      ...(o.line && { "far-line": { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: o.line } } } }),
       ...(o.focus?.mask && o.focus.area && { "focus-mask": { type: "geojson", data: o.focus.mask }, "focus-area": { type: "geojson", data: o.focus.area } }),
       ...(o.layers.includes("land") && {
         land: { type: "vector", tiles: [`${o.origin}/tiles/land/{z}/{x}/{y}?v=${TILES_VERSION}`], minzoom: 4, maxzoom: 13, attribution: "Public land: USGS PAD-US" },
@@ -640,7 +650,7 @@ export function mapStyle(o: StyleOptions): StyleSpecification {
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.2,
     },
-    layers: climbOnTop([...base(o), ...aboveGround(o), ...outlines(o), ...eachMode(o, (one) => overlay(one).lines), ...snow(o), ...eachMode(campingOnTop(o), (one) => overlay(one).places), ...badges(o), ...spotlight(o), ...trip(o)]) as unknown as LayerSpecification[],
+    layers: climbOnTop([...base(o), ...aboveGround(o), ...outlines(o), ...farLine(o), ...eachMode(o, (one) => overlay(one).lines), ...snow(o), ...eachMode(campingOnTop(o), (one) => overlay(one).places), ...badges(o), ...spotlight(o), ...trip(o)]) as unknown as LayerSpecification[],
   };
 }
 
