@@ -63,7 +63,7 @@ Each kind has a view with typed columns over `things` (`climbing_routes`, `crags
 
 ## Climbing
 
-`great-outdoors refine climbing` builds areas, crags and routes; the `climbs` job reruns it after reading Mountain Project pages.
+`great-outdoors refine climbing` builds areas, crags and routes.
 
 - OpenBeta's region and area names become climbing areas and its crags become crags, each a child of the level above. Routes are children of their crag.
 - Mountain Project and OpenBeta routes join by shared ID. Mountain Project wins length, pitches, location, stars and votes; OpenBeta gives the rest.

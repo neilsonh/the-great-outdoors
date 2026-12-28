@@ -235,10 +235,6 @@ def run(seconds, log=print):
                 except (Blocked, IOError) as e:
                     log(f"{SOURCE} stopped: {e}")
                     break
-            if done.get("route read"):
-                from great_outdoors.climbing import refine
-
-                refine.build(conn, lambda line: None)
     finally:
         pacing.close()
         lock.close()
