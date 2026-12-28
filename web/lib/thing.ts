@@ -6,7 +6,7 @@ import { standouts } from "@/lib/listing";
 
 export type Night = { night: string; available: number; reserved: number; walk_up: number; closed: number };
 
-export type Photo = { url: string; page: string; author: string | null; license: string | null; license_url: string | null };
+export type Photo = { url: string; page: string; author: string | null; license: string | null; license_url: string | null; of: string | null };
 
 export type Thing = {
   id: string;
@@ -63,10 +63,14 @@ SELECT t.id, t.kind, t.name, ${STATE_LOGO} AS logo, ST_X(t.geom) AS lon, ST_Y(t.
        CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('id', p.id, 'kind', p.kind, 'name', p.name) END AS parent,
        l.state, l.public_land, l.manager, l.access, l.protected_area,
        EXISTS (SELECT 1 FROM popularity f WHERE f.thing_id = t.id AND f.popular) AS popular,
-       CASE WHEN h.thing_id IS NOT NULL THEN jsonb_build_object('url', h.url, 'page', h.page, 'author', h.author, 'license', h.license, 'license_url', h.license_url) END AS photo
+       CASE WHEN h.thing_id IS NOT NULL THEN jsonb_build_object('url', h.url, 'page', h.page, 'author', h.author, 'license', h.license, 'license_url', h.license_url, 'of', CASE WHEN h.thing_id <> t.id THEN p.name END) END AS photo
 FROM things t
-LEFT JOIN thing_photos h ON h.thing_id = t.id
 LEFT JOIN things p ON p.id = t.parent_id
+LEFT JOIN LATERAL (
+  SELECT * FROM thing_photos
+  WHERE thing_id = t.id OR (t.kind = 'campground' AND p.kind = 'recreation_area' AND p.status = 'active' AND p.name IS NOT NULL AND thing_id = p.id)
+  ORDER BY thing_id = t.id DESC LIMIT 1
+) h ON true
 LEFT JOIN thing_land l ON l.thing_id = t.id
 WHERE t.id = $1 AND t.status <> 'gone' AND t.geom IS NOT NULL
 `;
