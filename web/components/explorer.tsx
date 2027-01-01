@@ -12,6 +12,7 @@ import { PlacePanel, SCENE_PX } from "@/components/place-panel";
 import { Sheet } from "@/components/sheet";
 import { SpotPanel } from "@/components/spot-panel";
 import { imageOf } from "@/lib/badges";
+import { imageRetry } from "@/lib/image-retry";
 import { climbOf } from "@/lib/climb-marks";
 import { Compass } from "@/lib/compass";
 import { MARK_OF, MODE_MARK, discOf, dotOf, markSvg } from "@/lib/marks";
@@ -70,14 +71,19 @@ function drawBadge(instance: MapLibre, id: string) {
   const { size: shown, url } = id.startsWith("mark|") ? discOf(id) : id.startsWith("climb|") ? climbOf(id) : id.startsWith("dot|") ? dotOf(id) : imageOf(id);
   const size = shown * 2;
   const image = new Image(size, size);
-  image.onload = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const pen = canvas.getContext("2d")!;
-    pen.drawImage(image, 0, 0, size, size);
-    if (instance.style && !instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
-  };
-  image.src = url;
+  return new Promise<void>((resolve, reject) => {
+    image.onload = () => {
+      if (!instance.style) return reject(new Error("map not ready"));
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const pen = canvas.getContext("2d")!;
+      pen.drawImage(image, 0, 0, size, size);
+      if (!instance.hasImage(id)) instance.addImage(id, pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
+      resolve();
+    };
+    image.onerror = reject;
+    image.src = url;
+  });
 }
 
 function frameArea(instance: MapLibre, bounds: NonNullable<Thing["bounds"]>, room: number, point: [number, number], always = false) {
@@ -210,12 +216,11 @@ export function Explorer() {
     instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     instance.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "bottom-right");
     instance.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-left");
-    const drawing = new Set<string>();
+    const images = imageRetry((id) => drawBadge(instance, id));
     instance.on("styleimagemissing", ({ id }) => {
       if (id.startsWith("tent|")) return addTent(instance, id.split("|")[1]);
-      if (!/^(badge|art|mark|climb|dot)\|/.test(id) || drawing.has(id)) return;
-      drawing.add(id);
-      drawBadge(instance, id);
+      if (!/^(badge|art|mark|climb|dot)\|/.test(id)) return;
+      images.ask(id);
     });
     instance.on("click", (event) => {
       const reach = event.originalEvent instanceof PointerEvent && event.originalEvent.pointerType === "touch" ? TOUCH_REACH : CLICK_REACH;
@@ -288,6 +293,7 @@ export function Explorer() {
     return () => {
       styled.current = false;
       retry.stop();
+      images.stop();
       const kept = window.location.hash;
       instance.remove();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${kept}`);
