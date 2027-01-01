@@ -28,6 +28,20 @@ html {
   outline-offset: 2px;
 }
 
+.status-strip {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .status-strip {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(env(safe-area-inset-top) + 12px);
+    background-color: #e4dfbe;
+  }
+}
+
 .card {
   background: var(--color-surface);
   box-shadow:

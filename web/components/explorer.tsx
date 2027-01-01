@@ -568,6 +568,7 @@ export function Explorer() {
       <div className="absolute inset-0 isolate">
         <div ref={container} className="h-full w-full" />
       </div>
+      <div aria-hidden className="status-strip" />
 
       <div className="pointer-events-none absolute inset-x-2 top-[calc(0.5rem+env(safe-area-inset-top))] bottom-3 flex flex-col gap-3 md:inset-x-auto md:left-4 md:top-4 md:bottom-10 md:w-[400px]">
         <div className="card pointer-events-auto shrink-0 rounded-2xl p-1.5 md:p-3">
