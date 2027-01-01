@@ -24,7 +24,7 @@ import { avalancheSection, fireSection, landSection, layersFrom, layersParam, pa
 import { CHOSEN, EXAGGERATION, LAND_LAYER, OUTLINES, SPOTS, THINGS, mapStyle, type Basemap } from "@/lib/map-style";
 import { beside, boundsOf, sorted, type HikeSort } from "@/lib/hike";
 import { listedIn, nearZoom, type Listed, type Near } from "@/lib/listing";
-import { TOWN_ZOOM, isTown, type Hit } from "@/lib/search";
+import { NEARBY_ZOOM, TOWN_ZOOM, isTown, type Hit } from "@/lib/search";
 import { mediumOf, type Snap } from "@/lib/sheet";
 import { heightsAt } from "@/lib/terrain-tiles";
 import type { Thing } from "@/lib/thing";
@@ -446,7 +446,13 @@ export function Explorer() {
     if (query.trim().length < 3) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { signal: stop.signal })
+      const params = new URLSearchParams({ q: query.trim() });
+      const center = map.current && map.current.getZoom() >= NEARBY_ZOOM ? map.current.getCenter().wrap() : null;
+      if (center) {
+        params.set("lon", center.lng.toFixed(3));
+        params.set("lat", center.lat.toFixed(3));
+      }
+      fetch(`/api/search?${params}`, { signal: stop.signal })
         .then((response) => (response.ok ? response.json() : []))
         .then((hits: Hit[]) => setFound({ query: query.trim(), hits }))
         .catch(() => {});
